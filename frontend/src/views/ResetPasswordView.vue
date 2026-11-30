@@ -42,7 +42,7 @@ async function submitReset(): Promise<void> {
 </script>
 
 <template>
-  <main class="grid min-h-screen min-h-[100svh] place-items-center bg-white px-6 font-sans text-gray-dark">
+  <main class="grid flex-1 place-items-center bg-white px-6 font-sans text-gray-dark">
     <section class="w-full max-w-[340px]" aria-labelledby="reset-heading">
       <p class="mb-3 text-[11px] font-bold text-brand uppercase">Rekvisit Register</p>
       <h1 id="reset-heading" class="text-xl font-bold">Vælg ny adgangskode</h1>
