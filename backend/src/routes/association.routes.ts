@@ -1,3 +1,4 @@
+import { rateLimit } from 'express-rate-limit'
 import { Router, raw } from 'express'
 import {
   getCurrentAssociation,
@@ -24,9 +25,20 @@ import {
   postCurrentAssociationUserInvitation,
 } from '../controllers/association-user.controller.ts'
 import { getCurrentAssociationLoan, getCurrentAssociationLoans, patchCurrentAssociationLoan } from '../controllers/loan.controller.ts'
+import { getPublicPropSearchResults } from '../controllers/public-prop-search.controller.ts'
 
 const associationRouter = Router()
+const publicPropSearchRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_request, response) => {
+    response.status(429).json({ error: 'For mange søgninger. Prøv igen senere.' })
+  },
+})
 
+associationRouter.get('/props/search', publicPropSearchRateLimit, getPublicPropSearchResults)
 associationRouter.get('/associations/current', requireAuthentication, getCurrentAssociation)
 associationRouter.get(
   '/associations/current/loans',

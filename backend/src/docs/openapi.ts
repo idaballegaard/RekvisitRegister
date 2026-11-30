@@ -7,6 +7,79 @@ export const openApiDocument = {
   },
   servers: [{ url: '/', description: 'Samme server som Swagger UI' }],
   paths: {
+    '/props/search': {
+      get: {
+        summary: 'Søg offentligt i rekvisitter på tværs af foreninger',
+        description: 'Søg på navn eller beskrivelse. Når både fra- og til-dato er angivet, udelades rekvisitter med overlappende reservationer eller godkendte lån. Start- og slutdato er inkluderet.',
+        parameters: [
+          {
+            name: 'q',
+            in: 'query',
+            required: false,
+            schema: { type: 'string', minLength: 1, maxLength: 100 },
+            description: 'Søgetekst. Mindst q eller associationId skal angives.',
+          },
+          {
+            name: 'associationId',
+            in: 'query',
+            required: false,
+            schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            description: 'Filtrér til en forening.',
+          },
+          {
+            name: 'fromDate',
+            in: 'query',
+            required: false,
+            schema: { type: 'string', format: 'date' },
+            description: 'Inklusiv startdato. Skal angives sammen med toDate.',
+          },
+          {
+            name: 'toDate',
+            in: 'query',
+            required: false,
+            schema: { type: 'string', format: 'date' },
+            description: 'Inklusiv slutdato. Skal angives sammen med fromDate.',
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'Højst 50 matchende rekvisitter med offentlige kortoplysninger.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['results'],
+                  properties: {
+                    results: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'name', 'description', 'association'],
+                        properties: {
+                          id: { type: 'string' },
+                          name: { type: 'string' },
+                          description: { type: 'string' },
+                          association: {
+                            type: 'object',
+                            required: ['id', 'name'],
+                            properties: {
+                              id: { type: 'string' },
+                              name: { type: 'string' },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': { description: 'Søgetekst, forenings-id eller datointerval er ugyldigt.' },
+          '429': { description: 'For mange søgninger fra samme klient.' },
+        },
+      },
+    },
     '/health': {
       get: {
         summary: 'Kontrollér backendens databaseforbindelse',
