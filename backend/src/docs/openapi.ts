@@ -9,8 +9,9 @@ export const openApiDocument = {
   paths: {
     '/props/search': {
       get: {
-        summary: 'Søg offentligt i rekvisitter på tværs af foreninger',
+        summary: 'Søg i rekvisitter på tværs af foreninger',
         description: 'Søg på navn eller beskrivelse. Når både fra- og til-dato er angivet, udelades rekvisitter med overlappende reservationer eller godkendte lån. Start- og slutdato er inkluderet.',
+        security: [{ bearerAuth: [] }],
         parameters: [
           {
             name: 'q',
@@ -76,6 +77,7 @@ export const openApiDocument = {
             },
           },
           '400': { description: 'Søgetekst, forenings-id eller datointerval er ugyldigt.' },
+          '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
           '429': { description: 'For mange søgninger fra samme klient.' },
         },
       },

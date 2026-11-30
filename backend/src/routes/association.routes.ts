@@ -38,7 +38,12 @@ const publicPropSearchRateLimit = rateLimit({
   },
 })
 
-associationRouter.get('/props/search', publicPropSearchRateLimit, getPublicPropSearchResults)
+associationRouter.get(
+  '/props/search',
+  requireAuthentication,
+  publicPropSearchRateLimit,
+  getPublicPropSearchResults,
+)
 associationRouter.get('/associations/current', requireAuthentication, getCurrentAssociation)
 associationRouter.get(
   '/associations/current/loans',

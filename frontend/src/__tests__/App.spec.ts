@@ -14,7 +14,7 @@ const { routerPush, routerReplace, routeState } = vi.hoisted(() => ({
   routerReplace: vi.fn(),
   routeState: {
     params: { propId: '6b002a5c3c49f74ff7188de8' },
-    query: { token: 'a'.repeat(64), tab: '', q: 'stol' },
+    query: { token: 'a'.repeat(64), tab: '', q: 'stol', redirect: '' },
   },
 }))
 
@@ -100,6 +100,7 @@ describe('LoginView', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     routerPush.mockReset()
+    routeState.query.redirect = ''
     sessionStorage.clear()
   })
 
@@ -152,6 +153,32 @@ describe('LoginView', () => {
       body: JSON.stringify({ userName: 'ada.l', password: 'a-long-passphrase' }),
     })
     expect(sessionStorage.getItem('rekvisit-register.access-token')).toBe('test-access-token')
+  })
+
+  it('returns to the requested internal page after logging in', async () => {
+    routeState.query.redirect = '/'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      tokenType: 'Bearer',
+      expiresIn: 900,
+      accessToken: 'test-access-token',
+      user: {
+        userId: '0123456789abcdef01234567',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        userName: 'ada.l',
+        role: 'associationAdmin',
+        associationId: 'fedcba9876543210fedcba98',
+      },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+    const wrapper = mount(LoginView)
+
+    await wrapper.get('input[name="userName"]').setValue('ada.l')
+    await wrapper.get('input[name="password"]').setValue('a-long-passphrase')
+    await wrapper.get('form').trigger('submit')
+
+    await vi.waitFor(() => {
+      expect(routerPush).toHaveBeenCalledWith('/')
+    })
   })
 
   it('shows backend login errors', async () => {

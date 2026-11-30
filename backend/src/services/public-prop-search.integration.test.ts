@@ -11,14 +11,18 @@ import type { LoanDocument } from '../models/loan.model.ts'
 import type { PropDocument } from '../models/prop.model.ts'
 import type { ReservationDocument } from '../models/reservation.model.ts'
 import associationRouter from '../routes/association.routes.ts'
+import { createAccessToken } from './access-token.service.ts'
 
 const originalEnvironment = new Map(
-  ['MONGODB_URI', 'MONGODB_DB_NAME'].map((key) => [key, process.env[key]]),
+  ['MONGODB_URI', 'MONGODB_DB_NAME', 'AUTH_TOKEN_SECRET']
+    .map((key) => [key, process.env[key]]),
 )
+const searchTestSecret = 'public-search-test-secret-has-at-least-32-bytes'
 
 let mongoServer: MongoMemoryServer | undefined
 let httpServer: Server | undefined
 let baseUrl: string
+let accessToken: string
 let associationId: ObjectId
 let otherAssociationId: ObjectId
 let propIds: {
@@ -56,6 +60,7 @@ before(async () => {
   mongoServer = await MongoMemoryServer.create()
   process.env.MONGODB_URI = mongoServer.getUri()
   process.env.MONGODB_DB_NAME = 'public_prop_search_test'
+  process.env.AUTH_TOKEN_SECRET = searchTestSecret
   await connectToDatabase()
 
   associationId = new ObjectId()
@@ -100,6 +105,14 @@ before(async () => {
     endDate: new Date('2027-01-15T00:00:00.000Z'),
     status: 'Godkendt',
   })
+  accessToken = await createAccessToken({
+    userId: new ObjectId().toHexString(),
+    firstName: 'Search',
+    lastName: 'Tester',
+    userName: 'search.tester',
+    role: 'searchUser',
+    associationId: associationId.toHexString(),
+  })
 
   const app = express()
   app.use(associationRouter)
@@ -125,7 +138,9 @@ after(async () => {
 })
 
 test('public search matches names and descriptions and returns only public card fields', async () => {
-  const response = await fetch(`${baseUrl}/props/search?q=brass`)
+  const response = await fetch(`${baseUrl}/props/search?q=brass`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
 
   assert.equal(response.status, 200)
   const body = await response.json() as { results: Array<Record<string, unknown>> }
@@ -149,6 +164,7 @@ test('public search matches names and descriptions and returns only public card 
 test('public search filters by association and respects inclusive reservation and approved-loan dates', async () => {
   const associationResponse = await fetch(
     `${baseUrl}/props/search?q=lamp&associationId=${associationId.toHexString()}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
   )
   const associationBody = await associationResponse.json() as { results: Array<{ id: string }> }
   assert.deepEqual(
@@ -158,6 +174,7 @@ test('public search filters by association and respects inclusive reservation an
 
   const dateResponse = await fetch(
     `${baseUrl}/props/search?q=lamp&fromDate=2027-01-12&toDate=2027-01-12`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
   )
   const dateBody = await dateResponse.json() as { results: Array<{ id: string }> }
   assert.deepEqual(
@@ -174,14 +191,25 @@ test('public search rejects invalid, incomplete and unbounded queries', async ()
     'q=lamp&fromDate=2027-02-01&toDate=2027-01-01',
     `q=${'x'.repeat(101)}`,
   ]) {
-    const response = await fetch(`${baseUrl}/props/search?${query}`)
+    const response = await fetch(`${baseUrl}/props/search?${query}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
     assert.equal(response.status, 400, query)
   }
 })
 
 test('public search treats regular-expression syntax as literal text', async () => {
-  const response = await fetch(`${baseUrl}/props/search?q=${encodeURIComponent('.*')}`)
+  const response = await fetch(`${baseUrl}/props/search?q=${encodeURIComponent('.*')}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
 
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { results: [] })
+})
+
+test('public search requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/props/search?q=lamp`)
+
+  assert.equal(response.status, 401)
+  assert.deepEqual(await response.json(), { error: 'Login er påkrævet' })
 })
