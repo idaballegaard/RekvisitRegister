@@ -51,7 +51,7 @@ async function submitForgotPassword(): Promise<void> {
 
 <template>
   <div
-    class="flex min-h-screen min-h-[100svh] flex-col border-t-[6px] border-brand bg-white font-sans text-gray-dark"
+    class="flex flex-1 flex-col border-t-[6px] border-brand bg-white font-sans text-gray-dark"
   >
     <header
       class="flex min-h-[78px] items-center justify-between border-b border-[#e2e0e0] px-[4.3%] max-[540px]:min-h-[68px] max-[540px]:px-5"
@@ -179,25 +179,5 @@ async function submitForgotPassword(): Promise<void> {
       </section>
     </main>
 
-    <footer
-      id="support"
-      class="flex min-h-[169px] items-start justify-between gap-8 bg-brand px-[4.3%] py-[34px] text-white max-[540px]:flex-col max-[540px]:gap-[30px] max-[540px]:px-[22px] max-[540px]:pt-7 max-[540px]:pb-8"
-    >
-      <div>
-        <h2 class="text-xl leading-[1.3] font-bold">Rekvisit Register</h2>
-        <p class="mt-3 text-sm leading-[1.4]">Et fælles overblik. Mere plads til teater.</p>
-        <p class="mt-[14px] text-[13px]">Esbjerg Amatørteater Råd</p>
-      </div>
-      <div class="min-w-[215px] max-[540px]:min-w-0">
-        <h2 class="text-base leading-[1.3] font-bold">Har du brug for hjælp?</h2>
-        <p class="mt-3 text-sm leading-[1.4]">Kontakt din foreningsansvarlige.</p>
-        <a
-          class="mt-4 inline-flex items-center gap-3 text-sm underline-offset-[3px] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-white"
-          href="#login"
-        >
-          Find din forening <span aria-hidden="true">→</span>
-        </a>
-      </div>
-    </footer>
   </div>
 </template>

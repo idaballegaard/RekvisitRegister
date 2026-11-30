@@ -141,7 +141,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen min-h-[100svh] bg-white font-sans text-gray-dark">
+  <div class="bg-white font-sans text-gray-dark">
     <main class="px-[4.3%] pt-[27px] pb-8 max-[540px]:px-5 max-[540px]:pt-6">
       <header class="border-b border-[#e2e0e0] pb-[22px]">
         <p class="mb-1.5 text-[10px] font-bold tracking-[0.16em] text-brand uppercase">
