@@ -3,6 +3,7 @@ import { Router, raw } from 'express'
 import {
   getCurrentAssociation,
   getCurrentAssociationProps,
+  getAssociations,
   postCurrentAssociationProp,
   patchCurrentAssociationProp,
   deleteCurrentAssociationProp,
@@ -44,6 +45,7 @@ associationRouter.get(
   publicPropSearchRateLimit,
   getPublicPropSearchResults,
 )
+associationRouter.get('/associations', requireAuthentication, getAssociations)
 associationRouter.get('/associations/current', requireAuthentication, getCurrentAssociation)
 associationRouter.get(
   '/associations/current/loans',

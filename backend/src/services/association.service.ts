@@ -3,6 +3,7 @@ import type { AssociationDocument } from '../models/association.model.ts'
 import {
   createStorageLocationForAssociation,
   findAssociationById,
+  findAssociations,
   findStorageLocationsByIds,
   removeStorageLocationFromAssociation,
   updateAssociationById,
@@ -20,6 +21,11 @@ export interface AssociationProfile {
   name: string
   contactPerson: AssociationContactPerson | null
   storageLocations: StorageLocation[]
+}
+
+export interface AssociationDirectoryEntry {
+  id: string
+  name: string
 }
 
 export interface StorageLocation {
@@ -109,6 +115,14 @@ export function validateUpdateAssociationInput(input: unknown): UpdateAssociatio
 export async function getAssociationProfile(associationId: string): Promise<AssociationProfile> {
   const association = await findAssociation(associationId)
   return toAssociationProfile(association)
+}
+
+export async function getAssociationDirectory(): Promise<AssociationDirectoryEntry[]> {
+  const associations = await findAssociations()
+  return associations.map((association) => ({
+    id: association._id.toHexString(),
+    name: association.name,
+  }))
 }
 
 export async function updateAssociationProfile(

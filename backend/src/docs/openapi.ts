@@ -7,6 +7,39 @@ export const openApiDocument = {
   },
   servers: [{ url: '/', description: 'Samme server som Swagger UI' }],
   paths: {
+    '/associations': {
+      get: {
+        summary: 'Hent foreningernes id og navn til søgefilteret',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Foreninger sorteret efter navn.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['associations'],
+                  properties: {
+                    associations: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'name'],
+                        properties: {
+                          id: { type: 'string' },
+                          name: { type: 'string' },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
+        },
+      },
+    },
     '/props/search': {
       get: {
         summary: 'Søg i rekvisitter på tværs af foreninger',

@@ -21,11 +21,21 @@ import {
   addAssociationStorageLocation,
   deleteAssociationStorageLocation,
   editAssociationStorageLocation,
+  getAssociationDirectory,
   getAssociationProfile,
   updateAssociationProfile,
   validateCreateStorageLocationInput,
   validateUpdateAssociationInput,
 } from '../services/association.service.ts'
+
+export const getAssociations: RequestHandler = async (_request, response, next) => {
+  try {
+    const associations = await getAssociationDirectory()
+    response.json({ associations })
+  } catch (error) {
+    next(error)
+  }
+}
 
 export const getCurrentAssociation: RequestHandler = async (request, response, next) => {
   try {
