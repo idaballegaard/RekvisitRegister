@@ -9,6 +9,7 @@ const navigation = ref<HTMLElement | null>(null)
 const menuButton = ref<HTMLButtonElement | null>(null)
 let mobileQuery: MediaQueryList | undefined
 const activeSection = computed(() => {
+  if (route.name === 'home') return 'home'
   if (route.name === 'profile') return 'profile'
   if (route.name === 'admin' || route.name === 'admin-prop-create' || route.name === 'admin-prop-detail') {
     return 'admin'
@@ -82,13 +83,17 @@ onBeforeUnmount(() => {
         class="flex flex-wrap items-center gap-x-7 max-[700px]:absolute max-[700px]:top-full max-[700px]:right-5 max-[700px]:z-50 max-[700px]:w-[min(18rem,calc(100vw-2.5rem))] max-[700px]:flex-col max-[700px]:items-stretch max-[700px]:gap-0 max-[700px]:rounded max-[700px]:border max-[700px]:border-[#e2e0e0] max-[700px]:bg-white max-[700px]:p-3 max-[700px]:shadow-lg"
         :class="menuOpen ? 'max-[700px]:flex' : 'max-[700px]:hidden'"
       >
-        <span
-          aria-disabled="true"
-          title="Rekvisitsiden er ikke tilgængelig endnu"
-          class="inline-flex min-h-[56px] items-center border-b-[3px] border-transparent text-lg text-gray-medium max-[700px]:min-h-11 max-[700px]:px-3"
+        <RouterLink
+          :to="{ name: 'home' }"
+          :aria-current="activeSection === 'home' ? 'page' : undefined"
+          class="inline-flex min-h-[56px] items-center border-b-[3px] text-lg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand max-[700px]:min-h-11 max-[700px]:px-3"
+          :class="activeSection === 'home'
+            ? 'border-brand font-bold text-brand'
+            : 'border-transparent text-gray-medium hover:text-brand'"
+          @click="closeMenu"
         >
           Rekvisitter
-        </span>
+        </RouterLink>
         <span
           aria-disabled="true"
           title="Teaterforeninger er ikke tilgængelig endnu"
