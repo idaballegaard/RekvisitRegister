@@ -8,6 +8,18 @@ describe('router authentication guard', () => {
     await router.push('/')
   })
 
+  it('shows the public search home without requiring authentication', async () => {
+    await router.push('/')
+
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
+  it('keeps the login page available at its own route', async () => {
+    await router.push('/login')
+
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
   it('redirects to login when the profile has no access token', async () => {
     await router.push('/profile')
 
