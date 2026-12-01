@@ -6,11 +6,16 @@ import {
   AssociationLoanNotFoundError,
   AssociationLoansError,
   InvalidLoanDecisionError,
+  InvalidLoanRequestError,
   LoanDecisionConflictError,
+  LoanRequestConflictError,
+  LoanRequestNotFoundError,
   decideAssociationLoan,
   getAssociationLoan,
   getAssociationLoans,
+  requestPropLoan,
   validateLoanDecision,
+  validateLoanRequestInput,
 } from '../services/loan.service.ts'
 
 export const getCurrentAssociationLoans: RequestHandler = async (request, response, next) => {
@@ -53,6 +58,7 @@ export const patchCurrentAssociationLoan: RequestHandler = async (request, respo
       response.status(403).json({ error: 'Du har ikke adgang til denne handling' })
       return
     }
+
     await decideAssociationLoan(user.associationId, String(request.params.loanId), status)
     response.json({ status })
   } catch (error) {
@@ -70,6 +76,30 @@ export const patchCurrentAssociationLoan: RequestHandler = async (request, respo
     }
     if (error instanceof AssociationLoansError) {
       response.status(500).json({ error: error.message })
+      return
+    }
+    next(error)
+  }
+}
+
+export const postPublicPropLoanRequest: RequestHandler = async (request, response, next) => {
+  try {
+    const user = getAuthenticatedUser(request)
+    const input = validateLoanRequestInput(request.body)
+    const propId = typeof request.params.propId === 'string' ? request.params.propId : ''
+    const loan = await requestPropLoan(user.associationId, propId, input)
+    response.status(201).json({ message: 'Låneanmodningen er sendt.', loan })
+  } catch (error) {
+    if (error instanceof InvalidLoanRequestError) {
+      response.status(400).json({ error: error.message })
+      return
+    }
+    if (error instanceof LoanRequestNotFoundError) {
+      response.status(404).json({ error: 'Rekvisitten blev ikke fundet.' })
+      return
+    }
+    if (error instanceof LoanRequestConflictError) {
+      response.status(409).json({ error: error.message })
       return
     }
     next(error)

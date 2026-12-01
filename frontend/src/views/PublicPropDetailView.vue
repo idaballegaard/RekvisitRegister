@@ -1,0 +1,316 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import PropImage from '../components/PropImage.vue'
+import {
+  getPublicPropDetail,
+  requestPublicPropLoan,
+  type PublicPropDetail,
+} from '../services/association.service'
+import { getCurrentUser, UnauthorizedError, type CurrentUserProfile } from '../services/auth.service'
+
+const route = useRoute()
+const router = useRouter()
+const prop = ref<PublicPropDetail | null>(null)
+const profile = ref<CurrentUserProfile | null>(null)
+const isLoading = ref(true)
+const loadError = ref('')
+const fromDate = ref('')
+const toDate = ref('')
+const requestError = ref('')
+const requestSuccess = ref('')
+const isRequesting = ref(false)
+const imageIndex = ref(0)
+const propId = computed(() => typeof route.params.propId === 'string' ? route.params.propId : '')
+const today = new Date().toISOString().slice(0, 10)
+const isOwnAssociation = computed(() => (
+  !!prop.value && !!profile.value
+  && prop.value.association.id.toLowerCase() === profile.value.associationId.toLowerCase()
+))
+const overlappingPeriods = computed(() => {
+  if (!fromDate.value || !toDate.value || fromDate.value > toDate.value) return []
+  return (prop.value?.occupiedPeriods ?? []).filter((period) => (
+    period.startDate <= toDate.value && period.endDate >= fromDate.value
+  ))
+})
+const canRequestLoan = computed(() => (
+  !!fromDate.value
+  && !!toDate.value
+  && fromDate.value <= toDate.value
+  && fromDate.value >= today
+  && overlappingPeriods.value.length === 0
+  && !isRequesting.value
+  && !isOwnAssociation.value
+))
+const displayedImageId = computed(() => prop.value?.imageIds[imageIndex.value] ?? '')
+const backPath = router.options.history.state.back
+
+async function loadDetails(): Promise<void> {
+  isLoading.value = true
+  loadError.value = ''
+  try {
+    const [details, currentProfile] = await Promise.all([
+      getPublicPropDetail(propId.value),
+      getCurrentUser(),
+    ])
+    prop.value = details
+    profile.value = currentProfile
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login', query: { redirect: route.fullPath } })
+      return
+    }
+    loadError.value = error instanceof Error ? error.message : 'Rekvisitten kunne ikke hentes.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+function goBack(): void {
+  if (typeof backPath === 'string' && backPath.startsWith('/')) {
+    router.back()
+  } else {
+    void router.replace({ name: 'home' })
+  }
+}
+
+async function submitLoanRequest(): Promise<void> {
+  requestError.value = ''
+  requestSuccess.value = ''
+  if (!fromDate.value || !toDate.value || fromDate.value > toDate.value) {
+    requestError.value = 'Vælg en gyldig fra- og til-dato.'
+    return
+  }
+  if (fromDate.value < today) {
+    requestError.value = 'Fra-datoen skal være i dag eller senere.'
+    return
+  }
+  if (overlappingPeriods.value.length) {
+    requestError.value = 'Rekvisitten er optaget i den valgte periode. Vælg andre datoer.'
+    return
+  }
+  if (isOwnAssociation.value) {
+    requestError.value = 'Du kan ikke anmode om lån af en rekvisit fra din egen forening.'
+    return
+  }
+
+  isRequesting.value = true
+  try {
+    await requestPublicPropLoan(propId.value, {
+      startDate: fromDate.value,
+      endDate: toDate.value,
+    })
+    requestSuccess.value = 'Din låneanmodning er sendt til foreningen.'
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login', query: { redirect: route.fullPath } })
+      return
+    }
+    requestError.value = error instanceof Error
+      ? error.message
+      : 'Låneanmodningen kunne ikke sendes.'
+  } finally {
+    isRequesting.value = false
+  }
+}
+
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat('da-DK', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${value}T00:00:00.000Z`))
+}
+
+onMounted(loadDetails)
+</script>
+
+<template>
+  <main class="mx-auto w-full max-w-[1280px] flex-1 px-8 py-8 font-sans max-[700px]:px-5 max-[700px]:py-6">
+    <button
+      type="button"
+      class="mb-7 cursor-pointer text-sm text-gray-medium hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      @click="goBack"
+    >
+      ← Tilbage til søgeresultater
+    </button>
+
+    <p v-if="isLoading" class="py-12 text-center text-base text-gray-medium" role="status">
+      Henter rekvisit…
+    </p>
+    <div v-else-if="loadError" class="py-8" role="alert">
+      <p class="text-base text-brand">{{ loadError }}</p>
+      <button type="button" class="mt-3 text-brand underline" @click="loadDetails">Prøv igen</button>
+    </div>
+    <p v-else-if="!prop" class="py-12 text-center text-base text-gray-medium" role="status">
+      Rekvisitten blev ikke fundet eller er ikke længere tilgængelig.
+    </p>
+    <article v-else aria-labelledby="public-prop-heading">
+      <p class="mb-2 text-xs font-bold tracking-[0.16em] text-brand uppercase">
+        {{ prop.association.name }}
+      </p>
+      <h1 id="public-prop-heading" class="mb-7 text-3xl font-bold max-[540px]:text-2xl">
+        {{ prop.name }}
+      </h1>
+
+      <div class="grid gap-8 lg:grid-cols-2">
+        <div>
+          <div class="relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-md bg-[#f4f2ef]">
+            <PropImage
+              v-if="displayedImageId"
+              :key="displayedImageId"
+              :prop-id="prop.id"
+              :image-id="displayedImageId"
+              :alt="`Billede ${imageIndex + 1} af ${prop.name}`"
+              fit="contain"
+              source="search"
+            />
+            <div v-else class="grid justify-items-center gap-3 text-sm text-gray-medium" role="img" :aria-label="`Intet billede af ${prop.name}`">
+              <svg class="size-6 text-gray-medium" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+                <circle cx="8.5" cy="9" r="1.5" />
+                <path d="m20.5 15-5-5L6 19.5" />
+              </svg>
+              Rekvisittens billede
+            </div>
+          </div>
+          <div v-if="prop.imageIds.length > 1" class="mt-3 flex items-center justify-between">
+            <button type="button" class="text-sm text-brand underline disabled:text-gray-medium" :disabled="imageIndex === 0" @click="imageIndex--">
+              Forrige billede
+            </button>
+            <span class="text-sm text-gray-medium">{{ imageIndex + 1 }} / {{ prop.imageIds.length }}</span>
+            <button type="button" class="text-sm text-brand underline disabled:text-gray-medium" :disabled="imageIndex >= prop.imageIds.length - 1" @click="imageIndex++">
+              Næste billede
+            </button>
+          </div>
+          <section class="mt-7" aria-labelledby="about-prop-heading">
+            <h2 id="about-prop-heading" class="mb-3 text-lg font-bold text-brand">Om rekvisitten</h2>
+            <p class="whitespace-pre-line text-base leading-7 text-gray-dark">
+              {{ prop.description || 'Ingen beskrivelse' }}
+            </p>
+            <ul v-if="prop.tags.length" class="mt-4 flex flex-wrap gap-2" aria-label="Tags">
+              <li v-for="tag in prop.tags" :key="tag" class="rounded bg-[#f4f2ef] px-3 py-1 text-sm text-gray-medium">
+                {{ tag }}
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <div>
+          <section aria-labelledby="prop-information-heading">
+            <h2 id="prop-information-heading" class="mb-4 text-lg font-bold text-brand">Oplysninger</h2>
+            <dl class="grid grid-cols-2 gap-x-6 gap-y-5 max-[500px]:grid-cols-1">
+              <div>
+                <dt class="text-sm text-gray-medium">Mål (B × D × H)</dt>
+                <dd class="mt-1 text-base">
+                  B {{ prop.dimensions.width }} × D {{ prop.dimensions.depth }} ×
+                  H {{ prop.dimensions.height }} {{ prop.dimensions.unit }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-sm text-gray-medium">Antal</dt>
+                <dd class="mt-1 text-base">{{ prop.quantity }} stk.</dd>
+              </div>
+              <div>
+                <dt class="text-sm text-gray-medium">Farve</dt>
+                <dd class="mt-1 text-base">{{ prop.colour || 'Ikke angivet' }}</dd>
+              </div>
+              <div>
+                <dt class="text-sm text-gray-medium">Tidsalder / stil</dt>
+                <dd class="mt-1 text-base">{{ prop.historicalPeriod || 'Ikke angivet' }}</dd>
+              </div>
+              <div class="col-span-2 max-[500px]:col-span-1">
+                <dt class="text-sm text-gray-medium">Stand</dt>
+                <dd class="mt-1 text-base">{{ prop.condition || 'Ikke angivet' }}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="mt-6 border-t border-[#e2e0e0] pt-5" aria-labelledby="association-heading">
+            <h2 id="association-heading" class="mb-3 text-lg font-bold text-brand">Ejerforening</h2>
+            <p class="font-semibold">{{ prop.association.name }}</p>
+            <template v-if="prop.association.contactPerson">
+              <p class="mt-2 text-sm text-gray-medium">
+                Kontaktperson: {{ prop.association.contactPerson.name }}
+              </p>
+              <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <a v-if="prop.association.contactPerson.email" class="text-brand underline" :href="`mailto:${prop.association.contactPerson.email}`">
+                  {{ prop.association.contactPerson.email }}
+                </a>
+                <a v-if="prop.association.contactPerson.phone" class="text-brand underline" :href="`tel:${prop.association.contactPerson.phone}`">
+                  {{ prop.association.contactPerson.phone }}
+                </a>
+              </div>
+            </template>
+            <p v-else class="mt-2 text-sm text-gray-medium">Foreningen har ikke angivet en kontaktperson.</p>
+          </section>
+
+          <section class="mt-6 border-t border-[#e2e0e0] pt-5" aria-labelledby="storage-heading">
+            <h2 id="storage-heading" class="mb-3 text-lg font-bold text-brand">Find rekvisitten på lageret</h2>
+            <dl>
+              <div>
+                <dt class="text-sm text-gray-medium">Lageradresse</dt>
+                <dd class="mt-1 text-base">
+                  {{ prop.storageLocation.address }}, {{ prop.storageLocation.postalCode }}
+                  {{ prop.storageLocation.city }}
+                </dd>
+              </div>
+              <div class="mt-4">
+                <dt class="text-sm text-gray-medium">Placering på lageret</dt>
+                <dd class="mt-1 text-base">{{ prop.placement || 'Ikke angivet' }}</dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+      </div>
+
+      <section class="mt-8 grid gap-8 rounded-md border border-[#e2e0e0] bg-[#faf9f8] p-6 lg:grid-cols-2" aria-labelledby="loan-request-heading">
+        <div>
+          <h2 id="loan-request-heading" class="text-xl font-bold text-brand">Vil du låne rekvisitten?</h2>
+          <p class="mt-2 text-sm text-gray-medium">Vælg perioden, hvor du har brug for rekvisitten.</p>
+          <h3 class="mt-6 text-sm font-semibold">Optaget i disse perioder</h3>
+          <ul v-if="prop.occupiedPeriods.length" class="mt-3 grid gap-2">
+            <li v-for="period in prop.occupiedPeriods" :key="period.id" class="grid grid-cols-[1fr_auto] gap-4 text-sm">
+              <span>{{ formatDate(period.startDate) }} – {{ formatDate(period.endDate) }}</span>
+              <span class="text-gray-medium">{{ period.type === 'reservation' ? 'Reserveret' : 'Udlånt' }}</span>
+            </li>
+          </ul>
+          <p v-else class="mt-3 text-sm text-gray-medium">Der er ingen kendte optagede perioder.</p>
+        </div>
+
+        <form class="grid content-start gap-4" @submit.prevent="submitLoanRequest">
+          <div class="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
+            <label class="grid gap-2 text-sm font-semibold" for="loan-from-date">
+              Fra dato
+              <input id="loan-from-date" v-model="fromDate" type="date" :min="today" required class="h-11 w-full rounded border border-gray-light bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand" />
+            </label>
+            <label class="grid gap-2 text-sm font-semibold" for="loan-to-date">
+              Til dato
+              <input id="loan-to-date" v-model="toDate" type="date" :min="fromDate || today" required class="h-11 w-full rounded border border-gray-light bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand" />
+            </label>
+          </div>
+          <p class="text-sm text-gray-medium">Vælg begge datoer for at se, om perioden er ledig.</p>
+          <p v-if="overlappingPeriods.length" class="text-sm text-brand" role="status">
+            Rekvisitten er optaget i en del af den valgte periode.
+          </p>
+          <p v-if="isOwnAssociation" class="text-sm text-gray-medium">
+            Du kan ikke anmode om lån af rekvisitter fra din egen forening.
+          </p>
+          <p v-if="requestError" class="text-sm text-brand" role="alert">{{ requestError }}</p>
+          <p v-if="requestSuccess" class="text-sm text-green-800" role="status">{{ requestSuccess }}</p>
+          <button
+            type="submit"
+            class="flex h-11 items-center justify-center gap-3 rounded bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-medium"
+            :disabled="!canRequestLoan"
+            :aria-busy="isRequesting"
+          >
+            {{ isRequesting ? 'Sender anmodning…' : 'Anmod om lån' }}
+            <span aria-hidden="true">→</span>
+          </button>
+          <p class="text-sm text-gray-medium">Ejerforeningen skal godkende din anmodning, før lånet er aftalt.</p>
+        </form>
+      </section>
+    </article>
+  </main>
+</template>

@@ -25,8 +25,9 @@ import {
   postCurrentAssociationUser,
   postCurrentAssociationUserInvitation,
 } from '../controllers/association-user.controller.ts'
-import { getCurrentAssociationLoan, getCurrentAssociationLoans, patchCurrentAssociationLoan } from '../controllers/loan.controller.ts'
+import { getCurrentAssociationLoan, getCurrentAssociationLoans, patchCurrentAssociationLoan, postPublicPropLoanRequest } from '../controllers/loan.controller.ts'
 import { getPublicPropSearchResults } from '../controllers/public-prop-search.controller.ts'
+import { getPublicPropDetailById } from '../controllers/public-prop-detail.controller.ts'
 
 const associationRouter = Router()
 const publicPropSearchRateLimit = rateLimit({
@@ -38,6 +39,15 @@ const publicPropSearchRateLimit = rateLimit({
     response.status(429).json({ error: 'For mange søgninger. Prøv igen senere.' })
   },
 })
+const publicPropLoanRequestRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_request, response) => {
+    response.status(429).json({ error: 'For mange låneanmodninger. Prøv igen senere.' })
+  },
+})
 
 associationRouter.get(
   '/props/search',
@@ -46,6 +56,19 @@ associationRouter.get(
   getPublicPropSearchResults,
 )
 associationRouter.get('/associations', requireAuthentication, getAssociations)
+associationRouter.get(
+  '/props/:propId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  getPublicPropDetailById,
+)
+associationRouter.post(
+  '/props/:propId/loans',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.REQUEST_LOANS),
+  publicPropLoanRequestRateLimit,
+  postPublicPropLoanRequest,
+)
 associationRouter.get(
   '/props/:propId/images/:imageId',
   requireAuthentication,

@@ -9,7 +9,7 @@ const navigation = ref<HTMLElement | null>(null)
 const menuButton = ref<HTMLButtonElement | null>(null)
 let mobileQuery: MediaQueryList | undefined
 const activeSection = computed(() => {
-  if (route.name === 'home') return 'home'
+  if (route.name === 'home' || route.name === 'search-prop-detail') return 'home'
   if (route.name === 'profile') return 'profile'
   if (route.name === 'admin' || route.name === 'admin-prop-create' || route.name === 'admin-prop-detail') {
     return 'admin'

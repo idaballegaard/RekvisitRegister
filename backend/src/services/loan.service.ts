@@ -2,14 +2,99 @@ import { ObjectId, type WithId } from 'mongodb'
 import { withTransaction } from '../config/database.ts'
 import { LOAN_STATUSES, type AssociationLoan, type AssociationLoanDetail, type LoanDocument } from '../models/loan.model.ts'
 import { findLoanForAssociation, findLoanReferences, findLoansForAssociation, findOverlappingApprovedLoan } from '../repositories/loan.repository.ts'
-import { findOverlappingReservation, lockPropForLoan } from '../repositories/reservation.repository.ts'
+import { findOverlappingReservation, lockAvailablePropForLoan, lockPropForLoan } from '../repositories/reservation.repository.ts'
 
 export class AssociationLoansError extends Error {}
 export class AssociationLoanNotFoundError extends Error {}
 export class InvalidLoanDecisionError extends Error {}
 export class LoanDecisionConflictError extends Error {}
+export class InvalidLoanRequestError extends Error {}
+export class LoanRequestNotFoundError extends Error {}
+export class LoanRequestConflictError extends Error {}
 
 export type LoanDecision = 'Godkendt' | 'Afvist' | 'Afleveret' | 'Annulleret'
+
+export interface LoanRequestInput {
+  startDate: string
+  endDate: string
+}
+
+function isDateOnly(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+export function validateLoanRequestInput(input: unknown): LoanRequestInput {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    throw new InvalidLoanRequestError('Angiv en gyldig låneperiode.')
+  }
+  const value = input as Record<string, unknown>
+  if (!isDateOnly(value.startDate) || !isDateOnly(value.endDate)) {
+    throw new InvalidLoanRequestError('Angiv en gyldig start- og slutdato.')
+  }
+  if (value.startDate > value.endDate) {
+    throw new InvalidLoanRequestError('Slutdatoen skal være samme dag som eller efter startdatoen.')
+  }
+  const today = new Date()
+  today.setUTCHours(0, 0, 0, 0)
+  if (value.startDate < today.toISOString().slice(0, 10)) {
+    throw new InvalidLoanRequestError('Startdatoen skal være i dag eller senere.')
+  }
+  return { startDate: value.startDate, endDate: value.endDate }
+}
+
+function parseLoanRequestId(value: string): ObjectId {
+  if (!/^[a-f\d]{24}$/i.test(value)) throw new LoanRequestNotFoundError()
+  return new ObjectId(value)
+}
+
+export async function requestPropLoan(
+  borrowerAssociationId: string,
+  propId: string,
+  input: LoanRequestInput,
+): Promise<{ id: string; startDate: string; endDate: string; status: 'Afventer svar' }> {
+  const borrowerId = parseLoanRequestId(borrowerAssociationId)
+  const propObjectId = parseLoanRequestId(propId)
+  return withTransaction(async (database, session) => {
+    const prop = await database.collection('prop').findOne(
+      { _id: propObjectId, availability: true },
+      { session, projection: { associationId: 1 } },
+    )
+    if (!prop || !(prop.associationId instanceof ObjectId)) {
+      throw new LoanRequestNotFoundError()
+    }
+    if (prop.associationId.equals(borrowerId)) {
+      throw new LoanRequestConflictError('Du kan ikke anmode om lån af en rekvisit fra din egen forening.')
+    }
+    if (!await lockAvailablePropForLoan(prop.associationId, propObjectId, session)) {
+      throw new LoanRequestNotFoundError()
+    }
+
+    const startDate = new Date(`${input.startDate}T00:00:00.000Z`)
+    const endDate = new Date(`${input.endDate}T00:00:00.000Z`)
+    if (await findOverlappingReservation(prop.associationId, propObjectId, startDate, endDate, session)
+      || await findOverlappingApprovedLoan(propObjectId, startDate, endDate, session)) {
+      throw new LoanRequestConflictError('Rekvisitten er allerede reserveret eller udlånt i den valgte periode.')
+    }
+
+    const loan: LoanDocument = {
+      propId: propObjectId,
+      ownerAssociationId: prop.associationId,
+      borrowerAssociationId: borrowerId,
+      startDate,
+      endDate,
+      status: 'Afventer svar',
+    }
+    const result = await database.collection<LoanDocument>('loan').insertOne(loan, { session })
+    return {
+      id: result.insertedId.toHexString(),
+      startDate: input.startDate,
+      endDate: input.endDate,
+      status: 'Afventer svar',
+    }
+  })
+}
 
 export function validateLoanDecision(input: unknown): LoanDecision {
   if (typeof input !== 'object' || input === null || Array.isArray(input)

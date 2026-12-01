@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import HomeView from '../views/HomeView.vue'
 
-const { getAssociationDirectoryMock, searchPublicPropsMock, routerReplace } = vi.hoisted(() => ({
+const { getAssociationDirectoryMock, searchPublicPropsMock, routerReplace, routerPush } = vi.hoisted(() => ({
   getAssociationDirectoryMock: vi.fn(),
   searchPublicPropsMock: vi.fn(),
   routerReplace: vi.fn(),
+  routerPush: vi.fn(),
 }))
 
 vi.mock('../services/association.service', () => ({
@@ -14,7 +15,7 @@ vi.mock('../services/association.service', () => ({
 }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ replace: routerReplace }),
+  useRouter: () => ({ replace: routerReplace, push: routerPush }),
 }))
 
 describe('HomeView', () => {
@@ -24,6 +25,7 @@ describe('HomeView', () => {
     searchPublicPropsMock.mockReset()
     searchPublicPropsMock.mockResolvedValue([])
     routerReplace.mockReset()
+    routerPush.mockReset()
   })
 
   afterEach(() => {
@@ -130,6 +132,29 @@ describe('HomeView', () => {
     expect(wrapper.get('input[type="search"]').element).toHaveProperty('value', '')
     expect(wrapper.get('input[type="date"]').element).toHaveProperty('value', '')
     expect(wrapper.text()).toContain('Rekvisitter på tværs af foreningerne vises her.')
+  })
+
+  it('navigates from a search result card to its public prop detail', async () => {
+    searchPublicPropsMock.mockResolvedValue([{
+      id: '0123456789abcdef01234567',
+      name: 'Bordlampe',
+      description: 'Lampe med messingfod.',
+      imageIds: [],
+      association: {
+        id: 'fedcba9876543210fedcba98',
+        name: 'Skarntyden',
+      },
+    }])
+    const wrapper = mount(HomeView)
+    await wrapper.get('input[type="search"]').setValue('lampe')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    await wrapper.get('button[aria-label="Åbn rekvisit Bordlampe"]').trigger('click')
+
+    expect(routerPush).toHaveBeenCalledWith({
+      name: 'search-prop-detail',
+      params: { propId: '0123456789abcdef01234567' },
+    })
   })
 
   it('requires a search term or association before sending a request', async () => {

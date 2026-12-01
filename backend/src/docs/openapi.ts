@@ -3,7 +3,7 @@ export const openApiDocument = {
   info: {
     title: 'RekvisitRegister API',
     version: '1.0.0',
-    description: 'API-dokumentation for login og sundhedstjek.',
+    description: 'API-dokumentation for RekvisitRegisters login, søgning og lån.',
   },
   servers: [{ url: '/', description: 'Samme server som Swagger UI' }],
   paths: {
@@ -116,6 +116,143 @@ export const openApiDocument = {
           '400': { description: 'Søgetekst, forenings-id eller datointerval er ugyldigt.' },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
           '429': { description: 'For mange søgninger fra samme klient.' },
+        },
+      },
+    },
+    '/props/{propId}': {
+      get: {
+        summary: 'Hent detaljer om en tilgængelig rekvisit',
+        description: 'Returnerer rekvisitoplysninger, ejerforeningens kontaktoplysninger, lageradresse, placering og fremtidige reserverede eller godkendte udlånsperioder. Lageroplysningerne er synlige for indloggede søgebrugere.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{
+          name: 'propId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+        }],
+        responses: {
+          '200': {
+            description: 'Detaljer om rekvisitten.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['prop'],
+                  properties: {
+                    prop: {
+                      type: 'object',
+                      required: [
+                        'id', 'name', 'description', 'imageIds', 'dimensions', 'quantity',
+                        'colour', 'historicalPeriod', 'condition', 'tags', 'placement',
+                        'storageLocation', 'association', 'occupiedPeriods',
+                      ],
+                      properties: {
+                        id: { type: 'string' },
+                        name: { type: 'string' },
+                        description: { type: 'string' },
+                        imageIds: { type: 'array', items: { type: 'string' } },
+                        dimensions: {
+                          type: 'object',
+                          required: ['height', 'width', 'depth', 'unit'],
+                          properties: {
+                            height: { type: 'number' },
+                            width: { type: 'number' },
+                            depth: { type: 'number' },
+                            unit: { type: 'string' },
+                          },
+                        },
+                        quantity: { type: 'number' },
+                        colour: { type: 'string' },
+                        historicalPeriod: { type: 'string' },
+                        condition: { type: 'string' },
+                        tags: { type: 'array', items: { type: 'string' } },
+                        placement: { type: 'string' },
+                        storageLocation: {
+                          type: 'object',
+                          required: ['address', 'postalCode', 'city'],
+                          properties: {
+                            address: { type: 'string' },
+                            postalCode: { type: 'string' },
+                            city: { type: 'string' },
+                          },
+                        },
+                        association: {
+                          type: 'object',
+                          required: ['id', 'name', 'contactPerson'],
+                          properties: {
+                            id: { type: 'string' },
+                            name: { type: 'string' },
+                            contactPerson: {
+                              type: 'object',
+                              nullable: true,
+                              properties: {
+                                name: { type: 'string' },
+                                email: { type: 'string' },
+                                phone: { type: 'string' },
+                              },
+                            },
+                          },
+                        },
+                        occupiedPeriods: {
+                          type: 'array',
+                          items: {
+                            type: 'object',
+                            required: ['id', 'type', 'startDate', 'endDate'],
+                            properties: {
+                              id: { type: 'string' },
+                              type: { type: 'string', enum: ['reservation', 'loan'] },
+                              startDate: { type: 'string', format: 'date' },
+                              endDate: { type: 'string', format: 'date' },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren har ikke søgeadgang.' },
+          '404': { description: 'Rekvisitten blev ikke fundet eller er ikke tilgængelig.' },
+        },
+      },
+    },
+    '/props/{propId}/loans': {
+      post: {
+        summary: 'Anmod om at låne en rekvisit',
+        description: 'Opretter en låneanmodning med status Afventer svar. Perioden afvises, hvis rekvisitten er reserveret eller allerede udlånt i perioden.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{
+          name: 'propId',
+          in: 'path',
+          required: true,
+          schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+        }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['startDate', 'endDate'],
+                properties: {
+                  startDate: { type: 'string', format: 'date' },
+                  endDate: { type: 'string', format: 'date' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '201': { description: 'Låneanmodningen blev sendt til ejerforeningen.' },
+          '400': { description: 'Datoerne er ugyldige.' },
+          '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren har ikke tilladelse til at anmode om lån.' },
+          '404': { description: 'Rekvisitten blev ikke fundet eller er ikke tilgængelig.' },
+          '409': { description: 'Rekvisitten er optaget i perioden, eller tilhører brugerens egen forening.' },
+          '429': { description: 'For mange låneanmodninger.' },
         },
       },
     },

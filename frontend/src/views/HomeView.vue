@@ -95,6 +95,10 @@ async function submitSearch(): Promise<void> {
   }
 }
 
+function openProp(propId: string): void {
+  void router.push({ name: 'search-prop-detail', params: { propId } })
+}
+
 function resetSearch(): void {
   searchRequestId++
   searchQuery.value = ''
@@ -247,12 +251,14 @@ function resetSearch(): void {
               :key="prop.id"
             >
               <PropCard
+                clickable
                 :prop-id="prop.id"
                 :name="prop.name"
                 :description="prop.description"
                 :image-id="prop.imageIds[0]"
                 image-source="search"
                 :association-name="prop.association.name"
+                @select="openProp(prop.id)"
               />
             </li>
           </ul>
