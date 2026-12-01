@@ -64,7 +64,7 @@ const { props, propSearch, isLoadingProps, propsErrorMessage, filteredProps, ope
     </p>
     <ul
       v-else
-      class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+      class="grid auto-rows-fr grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
       aria-label="Foreningens rekvisitter"
     >
       <li

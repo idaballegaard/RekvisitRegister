@@ -167,7 +167,7 @@ function resetSearch(): void {
         </div>
 
         <div class="grid grid-cols-3 gap-3 max-[700px]:grid-cols-1">
-          <div class="grid content-start gap-2 text-base font-bold">
+          <div class="grid min-w-0 content-start gap-2 text-base font-bold">
             <label for="association-filter">Forening</label>
             <StyledDropdown
               id="association-filter"
@@ -179,21 +179,21 @@ function resetSearch(): void {
               size="medium"
             />
           </div>
-          <label class="grid gap-2 text-base font-bold" for="from-date">
+          <label class="grid min-w-0 gap-2 text-base font-bold" for="from-date">
             <span>Fra dato <span class="font-normal text-gray-medium">(valgfrit)</span></span>
             <input
               id="from-date"
               v-model="fromDate"
-              class="h-[50px] w-full rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
+              class="h-[50px] w-full min-w-0 rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
               type="date"
             />
           </label>
-          <label class="grid gap-2 text-base font-bold" for="to-date">
+          <label class="grid min-w-0 gap-2 text-base font-bold" for="to-date">
             <span>Til dato <span class="font-normal text-gray-medium">(valgfrit)</span></span>
             <input
               id="to-date"
               v-model="toDate"
-              class="h-[50px] w-full rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
+              class="h-[50px] w-full min-w-0 rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
               type="date"
             />
           </label>
@@ -243,7 +243,7 @@ function resetSearch(): void {
             {{ results.length }} {{ results.length === 1 ? 'rekvisit fundet' : 'rekvisitter fundet' }}
           </p>
           <ul
-            class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+            class="grid auto-rows-fr grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
             aria-label="Søgeresultater"
           >
             <li

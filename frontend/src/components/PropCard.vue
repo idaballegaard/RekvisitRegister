@@ -30,14 +30,14 @@ function selectProp(): void {
 <template>
   <component
     :is="clickable ? 'button' : 'article'"
-    class="group overflow-hidden rounded-lg border border-[#e2e0e0] bg-white"
-    :class="clickable ? 'w-full cursor-pointer text-left transition duration-200 hover:border-brand hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand' : ''"
+    class="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-[#e2e0e0] bg-white"
+    :class="clickable ? 'cursor-pointer text-left transition duration-200 hover:border-brand hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand' : ''"
     :type="clickable ? 'button' : undefined"
     :aria-label="clickable ? `Åbn rekvisit ${name}` : undefined"
     @click="selectProp"
   >
     <div
-      class="flex h-[120px] items-center justify-center overflow-hidden bg-[#f4f2ef]"
+      class="flex h-[120px] w-full shrink-0 items-center justify-center overflow-hidden bg-[#f4f2ef]"
       :role="imageId ? undefined : 'img'"
       :aria-label="imageId ? undefined : imagePlaceholderLabel || `Intet billede af ${name}`"
     >
