@@ -1,11 +1,38 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { getAssociationDirectory, type AssociationDirectoryEntry } from '../services/association.service'
+import { UnauthorizedError } from '../services/auth.service'
 
+const router = useRouter()
 const searchQuery = ref('')
 const associationId = ref('')
 const fromDate = ref('')
 const toDate = ref('')
 const hasSearched = ref(false)
+const associations = ref<AssociationDirectoryEntry[]>([])
+const isLoadingAssociations = ref(true)
+const associationsError = ref('')
+
+async function loadAssociations(): Promise<void> {
+  isLoadingAssociations.value = true
+  associationsError.value = ''
+  try {
+    associations.value = await getAssociationDirectory()
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login', query: { redirect: '/' } })
+      return
+    }
+    associationsError.value = error instanceof Error
+      ? error.message
+      : 'Foreningerne kunne ikke hentes.'
+  } finally {
+    isLoadingAssociations.value = false
+  }
+}
+
+onMounted(loadAssociations)
 
 function submitSearch(): void {
   hasSearched.value = true
@@ -77,9 +104,19 @@ function resetSearch(): void {
             <select
               id="association-filter"
               v-model="associationId"
+              :disabled="isLoadingAssociations || !!associationsError"
+              :aria-busy="isLoadingAssociations"
               class="h-[50px] w-full rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
             >
               <option value="">Alle foreninger</option>
+              <option v-if="isLoadingAssociations" value="" disabled>Henter foreninger…</option>
+              <option
+                v-for="association in associations"
+                :key="association.id"
+                :value="association.id"
+              >
+                {{ association.name }}
+              </option>
             </select>
           </label>
           <label class="grid gap-2 text-base font-bold" for="from-date">
@@ -101,6 +138,16 @@ function resetSearch(): void {
             />
           </label>
         </div>
+        <p v-if="associationsError" class="mt-3 flex items-center gap-3 text-sm text-brand" role="alert">
+          <span>{{ associationsError }}</span>
+          <button
+            class="cursor-pointer border-0 bg-transparent p-0 text-brand underline underline-offset-2"
+            type="button"
+            @click="loadAssociations"
+          >
+            Prøv igen
+          </button>
+        </p>
 
         <div class="mt-4 flex items-center justify-between gap-4 text-sm text-gray-medium max-[540px]:items-start">
           <p>Vælg begge datoer for kun at se rekvisitter, der er ledige i perioden.</p>

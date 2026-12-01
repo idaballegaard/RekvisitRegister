@@ -12,6 +12,11 @@ export interface AssociationProfile {
   storageLocations: StorageLocation[]
 }
 
+export interface AssociationDirectoryEntry {
+  id: string
+  name: string
+}
+
 export interface StorageLocation {
   id: string
   address: string
@@ -118,6 +123,17 @@ function isAssociationProfile(value: unknown): value is AssociationProfile {
       association.contactPerson === null
       || isAssociationContactPerson(association.contactPerson)
     )
+}
+
+function isAssociationDirectoryEntry(value: unknown): value is AssociationDirectoryEntry {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const association = value as Partial<AssociationDirectoryEntry>
+  return typeof association.id === 'string'
+    && /^[a-f\d]{24}$/i.test(association.id)
+    && typeof association.name === 'string'
+    && association.name.trim().length > 0
 }
 
 function isStorageLocation(value: unknown): value is StorageLocation {
@@ -529,6 +545,55 @@ async function requestAssociation(
 
 export function getCurrentAssociation(): Promise<AssociationProfile> {
   return requestAssociation('GET')
+}
+
+export async function getAssociationDirectory(): Promise<AssociationDirectoryEntry[]> {
+  const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!accessToken) {
+    throw new UnauthorizedError('Du er ikke logget ind.')
+  }
+
+  let response: Response
+  try {
+    response = await fetch('/api/associations', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+  } catch {
+    throw new Error('Kunne ikke kontakte serveren. Kontrollér, at backend kører.')
+  }
+
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new Error('Serveren returnerede et ugyldigt svar.')
+  }
+
+  if (response.status === 401) {
+    clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
+  }
+  if (!response.ok) {
+    if (
+      typeof body === 'object'
+      && body !== null
+      && 'error' in body
+      && typeof body.error === 'string'
+    ) {
+      throw new Error(body.error)
+    }
+    throw new Error(`Foreningerne kunne ikke hentes (HTTP ${response.status}).`)
+  }
+  if (
+    typeof body !== 'object'
+    || body === null
+    || !('associations' in body)
+    || !Array.isArray(body.associations)
+    || !body.associations.every(isAssociationDirectoryEntry)
+  ) {
+    throw new Error('Serveren returnerede ugyldige foreningsoplysninger.')
+  }
+  return body.associations
 }
 
 export async function getCurrentAssociationProps(): Promise<AssociationProp[]> {

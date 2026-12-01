@@ -1,9 +1,32 @@
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import HomeView from '../views/HomeView.vue'
 
+const { getAssociationDirectoryMock, routerReplace } = vi.hoisted(() => ({
+  getAssociationDirectoryMock: vi.fn(),
+  routerReplace: vi.fn(),
+}))
+
+vi.mock('../services/association.service', () => ({
+  getAssociationDirectory: getAssociationDirectoryMock,
+}))
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ replace: routerReplace }),
+}))
+
 describe('HomeView', () => {
-  it('renders the public prop search form and empty results state', () => {
+  beforeEach(() => {
+    getAssociationDirectoryMock.mockReset()
+    getAssociationDirectoryMock.mockResolvedValue([])
+    routerReplace.mockReset()
+  })
+
+  afterEach(() => {
+    sessionStorage.clear()
+  })
+
+  it('renders the prop search form and empty results state', () => {
     const wrapper = mount(HomeView)
 
     expect(wrapper.get('h1').text()).toBe('Find rekvisitter til din næste forestilling')
@@ -12,6 +35,37 @@ describe('HomeView', () => {
     expect(wrapper.get('#association-filter').text()).toContain('Alle foreninger')
     expect(wrapper.findAll('input[type="date"]')).toHaveLength(2)
     expect(wrapper.text()).toContain('Rekvisitter på tværs af foreningerne vises her.')
+  })
+
+  it('loads associations into the filter', async () => {
+    getAssociationDirectoryMock.mockResolvedValue([
+      { id: '0123456789abcdef01234567', name: 'Skarntyden' },
+      { id: 'fedcba9876543210fedcba98', name: 'Teaterforeningen' },
+    ])
+    const wrapper = mount(HomeView)
+    await flushPromises()
+
+    expect(getAssociationDirectoryMock).toHaveBeenCalledOnce()
+    expect(wrapper.get('#association-filter').text()).toContain('Skarntyden')
+    expect(wrapper.get('#association-filter').text()).toContain('Teaterforeningen')
+    expect(wrapper.get('#association-filter').element).toHaveProperty('disabled', false)
+  })
+
+  it('shows a retry action when associations cannot be loaded', async () => {
+    getAssociationDirectoryMock
+      .mockRejectedValueOnce(new Error('Foreningerne kunne ikke hentes.'))
+      .mockResolvedValueOnce([{ id: '0123456789abcdef01234567', name: 'Skarntyden' }])
+    const wrapper = mount(HomeView)
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('Foreningerne kunne ikke hentes.')
+    expect(wrapper.get('#association-filter').element).toHaveProperty('disabled', true)
+
+    await wrapper.get('button[type="button"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('#association-filter').text()).toContain('Skarntyden')
   })
 
   it('shows the unavailable search status on submit and resets all search fields', async () => {
