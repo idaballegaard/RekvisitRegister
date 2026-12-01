@@ -51,6 +51,16 @@ describe('loan request message', () => {
     getProfile.mockReset()
   })
 
+  it('shows the association in its details rather than above the prop title', async () => {
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+
+    expect(wrapper.get('article').element.firstElementChild?.id).toBe('public-prop-heading')
+    expect(wrapper.get('#public-prop-heading').text()).toBe('Stol')
+    expect(wrapper.get('section[aria-labelledby="association-heading"]').text()).toContain('Teater')
+    wrapper.unmount()
+  })
+
   it.each(['Til vores forestilling.\nMange tak!', ''])(
     'sends the optional message to the loan API: %s',
     async (message) => {

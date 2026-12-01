@@ -151,9 +151,6 @@ onMounted(loadDetails)
       Rekvisitten blev ikke fundet eller er ikke længere tilgængelig.
     </p>
     <article v-else aria-labelledby="public-prop-heading">
-      <p class="mb-2 text-xs font-bold tracking-[0.16em] text-brand uppercase">
-        {{ prop.association.name }}
-      </p>
       <h1 id="public-prop-heading" class="mb-7 text-3xl font-bold max-[540px]:text-2xl">
         {{ prop.name }}
       </h1>
