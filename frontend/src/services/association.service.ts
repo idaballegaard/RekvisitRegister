@@ -60,6 +60,12 @@ export interface PublicPropSearchInput {
   toDate?: string
 }
 
+export interface PublicPropLoanRequestInput {
+  startDate: string
+  endDate: string
+  borrowerMessage?: string
+}
+
 export interface StorageLocation {
   id: string
   address: string
@@ -776,7 +782,7 @@ export async function searchPublicProps(
 async function requestPublicProp(
   propId: string,
   action: 'detail' | 'loan',
-  input?: { startDate: string; endDate: string },
+  input?: PublicPropLoanRequestInput,
 ): Promise<unknown> {
   const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
   if (!accessToken) throw new UnauthorizedError('Du er ikke logget ind.')
@@ -833,7 +839,7 @@ export async function getPublicPropDetail(propId: string): Promise<PublicPropDet
 
 export async function requestPublicPropLoan(
   propId: string,
-  input: { startDate: string; endDate: string },
+  input: PublicPropLoanRequestInput,
 ): Promise<void> {
   const body = await requestPublicProp(propId, 'loan', input)
   if (typeof body !== 'object' || body === null || !('message' in body)

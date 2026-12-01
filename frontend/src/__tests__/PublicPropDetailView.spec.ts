@@ -1,0 +1,107 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import PublicPropDetailView from '../views/PublicPropDetailView.vue'
+
+const { getDetail, getProfile } = vi.hoisted(() => ({
+  getDetail: vi.fn(),
+  getProfile: vi.fn(),
+}))
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ params: { propId: '0123456789abcdef01234567' }, fullPath: '/props/0123456789abcdef01234567' }),
+  useRouter: () => ({ options: { history: { state: {} } }, replace: vi.fn(), back: vi.fn() }),
+}))
+
+vi.mock('../services/association.service', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/association.service')>(),
+  getPublicPropDetail: getDetail,
+}))
+
+vi.mock('../services/auth.service', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/auth.service')>(),
+  getCurrentUser: getProfile,
+}))
+
+describe('loan request message', () => {
+  beforeEach(() => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    getDetail.mockResolvedValue({
+      id: '0123456789abcdef01234567',
+      name: 'Stol',
+      description: '',
+      imageIds: [],
+      dimensions: { height: 1, width: 1, depth: 1, unit: 'cm' },
+      quantity: 1,
+      colour: '',
+      historicalPeriod: '',
+      condition: '',
+      tags: [],
+      placement: '',
+      storageLocation: { address: 'Teatergade 2', postalCode: '6700', city: 'Esbjerg' },
+      association: { id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null },
+      occupiedPeriods: [],
+    })
+    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98' })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    sessionStorage.clear()
+    getDetail.mockReset()
+    getProfile.mockReset()
+  })
+
+  it.each(['Til vores forestilling.\nMange tak!', ''])(
+    'sends the optional message to the loan API: %s',
+    async (message) => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+        message: 'Låneanmodningen er sendt.',
+        loan: {
+          id: 'abcdef0123456789abcdef01',
+          startDate: '2099-01-01',
+          endDate: '2099-01-02',
+          status: 'Afventer svar',
+        },
+      }), { status: 201 }))
+      vi.stubGlobal('fetch', fetchMock)
+      const wrapper = mount(PublicPropDetailView)
+      await flushPromises()
+      expect(wrapper.get('#loan-message').attributes('maxlength')).toBe('2000')
+      await wrapper.get('#loan-from-date').setValue('2099-01-01')
+      await wrapper.get('#loan-to-date').setValue('2099-01-02')
+      await wrapper.get('#loan-message').setValue(message)
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/props/0123456789abcdef01234567/loans',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            startDate: '2099-01-01',
+            endDate: '2099-01-02',
+            borrowerMessage: message,
+          }),
+        }),
+      )
+      expect(wrapper.text()).toContain('Din låneanmodning er sendt til foreningen.')
+    },
+  )
+
+  it('keeps the message and displays an error if sending fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ error: 'Beskeden kunne ikke sendes.' }),
+      { status: 400 },
+    )))
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    await wrapper.get('#loan-from-date').setValue('2099-01-01')
+    await wrapper.get('#loan-to-date').setValue('2099-01-02')
+    await wrapper.get('#loan-message').setValue('Min besked')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toContain('Beskeden kunne ikke sendes.')
+    expect((wrapper.get('#loan-message').element as HTMLTextAreaElement).value).toBe('Min besked')
+  })
+})

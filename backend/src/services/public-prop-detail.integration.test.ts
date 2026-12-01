@@ -248,4 +248,65 @@ test('loan requests validate dates, reject conflicts, and create pending request
   assert.equal(body.loan.startDate, startDate)
   assert.equal(body.loan.endDate, endDate)
   assert.equal(body.loan.status, 'Afventer svar')
+  const savedLoan = await getDatabase().collection<LoanDocument>('loan')
+    .findOne({ _id: new ObjectId(body.loan.id) })
+  assert.equal(savedLoan?.borrowerMessage, undefined)
+})
+
+test('loan requests store an optional message and make it available to both associations', async () => {
+  const headers = {
+    Authorization: `Bearer ${borrowerToken}`,
+    'Content-Type': 'application/json',
+  }
+  const url = `${baseUrl}/props/${propId.toHexString()}/loans`
+  const period = { startDate: dayOffset(100), endDate: dayOffset(102) }
+  for (const borrowerMessage of [null, 123, 'a'.repeat(2001)]) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...period, borrowerMessage }),
+    })
+    assert.equal(response.status, 400)
+  }
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ ...period, borrowerMessage: '  Hej!\nTil vores forestilling.  ' }),
+  })
+  assert.equal(response.status, 201)
+  const body = await response.json() as { loan: { id: string } }
+  const savedLoan = await getDatabase().collection<LoanDocument>('loan')
+    .findOne({ _id: new ObjectId(body.loan.id) })
+  assert.equal(savedLoan?.borrowerMessage, 'Hej!\nTil vores forestilling.')
+
+  for (const associationId of [ownerAssociationId, borrowerAssociationId]) {
+    const token = await createAccessToken({
+      userId: new ObjectId().toHexString(),
+      firstName: 'Admin',
+      lastName: 'Test',
+      userName: 'admin',
+      role: 'associationAdmin',
+      associationId: associationId.toHexString(),
+    })
+    const detail = await fetch(`${baseUrl}/associations/current/loans/${body.loan.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    assert.equal(detail.status, 200)
+    const detailBody = await detail.json() as { loan: { borrowerMessage: string | null } }
+    assert.equal(detailBody.loan.borrowerMessage, 'Hej!\nTil vores forestilling.')
+  }
+
+  for (const borrowerMessage of ['', '   ', 'a'.repeat(2000)]) {
+    const result = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ...period, borrowerMessage }),
+    })
+    assert.equal(result.status, 201)
+    const resultBody = await result.json() as { loan: { id: string } }
+    const loan = await getDatabase().collection<LoanDocument>('loan')
+      .findOne({ _id: new ObjectId(resultBody.loan.id) })
+    assert.equal(loan?.borrowerMessage, borrowerMessage.trim() || undefined)
+  }
 })

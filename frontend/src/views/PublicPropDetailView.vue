@@ -17,6 +17,7 @@ const isLoading = ref(true)
 const loadError = ref('')
 const fromDate = ref('')
 const toDate = ref('')
+const borrowerMessage = ref('')
 const requestError = ref('')
 const requestSuccess = ref('')
 const isRequesting = ref(false)
@@ -99,6 +100,7 @@ async function submitLoanRequest(): Promise<void> {
     await requestPublicPropLoan(propId.value, {
       startDate: fromDate.value,
       endDate: toDate.value,
+      borrowerMessage: borrowerMessage.value,
     })
     requestSuccess.value = 'Din låneanmodning er sendt til foreningen.'
   } catch (error) {
@@ -293,6 +295,18 @@ onMounted(loadDetails)
             </label>
           </div>
           <p class="text-sm text-gray-medium">Vælg begge datoer for at se, om perioden er ledig.</p>
+          <label class="grid gap-2 text-sm font-semibold" for="loan-message">
+            <span>Besked til ejerforeningen <span class="font-normal text-gray-medium">(valgfrit)</span></span>
+            <textarea
+              id="loan-message"
+              v-model="borrowerMessage"
+              rows="4"
+              maxlength="2000"
+              class="w-full rounded border border-gray-light bg-white p-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand"
+              placeholder="Skriv en besked om din låneanmodning"
+            />
+            <span class="font-normal text-gray-medium">Højst 2000 tegn.</span>
+          </label>
           <p v-if="overlappingPeriods.length" class="text-sm text-brand" role="status">
             Rekvisitten er optaget i en del af den valgte periode.
           </p>

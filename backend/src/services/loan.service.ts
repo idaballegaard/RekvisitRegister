@@ -17,6 +17,7 @@ export type LoanDecision = 'Godkendt' | 'Afvist' | 'Afleveret' | 'Annulleret'
 export interface LoanRequestInput {
   startDate: string
   endDate: string
+  borrowerMessage?: string
 }
 
 function isDateOnly(value: unknown): value is string {
@@ -41,7 +42,16 @@ export function validateLoanRequestInput(input: unknown): LoanRequestInput {
   if (value.startDate < today.toISOString().slice(0, 10)) {
     throw new InvalidLoanRequestError('Startdatoen skal være i dag eller senere.')
   }
-  return { startDate: value.startDate, endDate: value.endDate }
+  if (value.borrowerMessage !== undefined
+    && (typeof value.borrowerMessage !== 'string' || value.borrowerMessage.length > 2000)) {
+    throw new InvalidLoanRequestError('Beskeden skal være tekst på højst 2000 tegn.')
+  }
+  const borrowerMessage = typeof value.borrowerMessage === 'string' ? value.borrowerMessage.trim() : ''
+  return {
+    startDate: value.startDate,
+    endDate: value.endDate,
+    ...(borrowerMessage ? { borrowerMessage } : {}),
+  }
 }
 
 function parseLoanRequestId(value: string): ObjectId {
@@ -85,6 +95,7 @@ export async function requestPropLoan(
       startDate,
       endDate,
       status: 'Afventer svar',
+      ...(input.borrowerMessage ? { borrowerMessage: input.borrowerMessage } : {}),
     }
     const result = await database.collection<LoanDocument>('loan').insertOne(loan, { session })
     return {

@@ -240,6 +240,11 @@ export const openApiDocument = {
                 properties: {
                   startDate: { type: 'string', format: 'date' },
                   endDate: { type: 'string', format: 'date' },
+                  borrowerMessage: {
+                    type: 'string',
+                    maxLength: 2000,
+                    description: 'Valgfri besked til ejerforeningen. Indledende og afsluttende whitespace fjernes.',
+                  },
                 },
               },
             },
@@ -247,7 +252,7 @@ export const openApiDocument = {
         },
         responses: {
           '201': { description: 'Låneanmodningen blev sendt til ejerforeningen.' },
-          '400': { description: 'Datoerne er ugyldige.' },
+          '400': { description: 'Datoerne eller beskeden er ugyldige.' },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
           '403': { description: 'Brugeren har ikke tilladelse til at anmode om lån.' },
           '404': { description: 'Rekvisitten blev ikke fundet eller er ikke tilgængelig.' },
