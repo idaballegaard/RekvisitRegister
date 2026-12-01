@@ -50,9 +50,16 @@ describe('HomeView', () => {
     await flushPromises()
 
     expect(getAssociationDirectoryMock).toHaveBeenCalledOnce()
-    expect(wrapper.get('#association-filter').text()).toContain('Skarntyden')
-    expect(wrapper.get('#association-filter').text()).toContain('Teaterforeningen')
+    await wrapper.get('#association-filter').trigger('click')
+    expect(wrapper.get('[role="listbox"]').text()).toContain('Skarntyden')
+    expect(wrapper.get('[role="listbox"]').text()).toContain('Teaterforeningen')
     expect(wrapper.get('#association-filter').element).toHaveProperty('disabled', false)
+    await wrapper.get('#association-filter').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+    await wrapper.get('#association-filter').trigger('keydown', { key: 'ArrowDown' })
+    await wrapper.get('#association-filter').trigger('keydown', { key: 'ArrowDown' })
+    await wrapper.get('#association-filter').trigger('keydown', { key: 'Enter' })
+    expect(wrapper.get('#association-filter').text()).toContain('Skarntyden')
   })
 
   it('shows a retry action when associations cannot be loaded', async () => {
@@ -65,11 +72,12 @@ describe('HomeView', () => {
     expect(wrapper.get('[role="alert"]').text()).toContain('Foreningerne kunne ikke hentes.')
     expect(wrapper.get('#association-filter').element).toHaveProperty('disabled', true)
 
-    await wrapper.get('button[type="button"]').trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'Prøv igen')!.trigger('click')
     await flushPromises()
 
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
-    expect(wrapper.get('#association-filter').text()).toContain('Skarntyden')
+    await wrapper.get('#association-filter').trigger('click')
+    expect(wrapper.get('[role="listbox"]').text()).toContain('Skarntyden')
   })
 
   it('submits the selected search filters and renders matching prop cards', async () => {
@@ -98,7 +106,8 @@ describe('HomeView', () => {
     })
 
     await wrapper.get('input[type="search"]').setValue('lampe')
-    await wrapper.get('#association-filter').setValue('fedcba9876543210fedcba98')
+    await wrapper.get('#association-filter').trigger('click')
+    await wrapper.get('[role="option"]:nth-child(2)').trigger('click')
     await wrapper.get('#from-date').setValue('2026-12-01')
     await wrapper.get('#to-date').setValue('2026-12-31')
     await wrapper.get('form').trigger('submit')
@@ -116,7 +125,7 @@ describe('HomeView', () => {
     expect(wrapper.get('[data-testid="search-prop-image"]').text())
       .toBe('0123456789abcdef01234567:abcdef0123456789abcdef01:search')
 
-    await wrapper.get('button[type="button"]').trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'Nulstil')!.trigger('click')
 
     expect(wrapper.get('input[type="search"]').element).toHaveProperty('value', '')
     expect(wrapper.get('input[type="date"]').element).toHaveProperty('value', '')

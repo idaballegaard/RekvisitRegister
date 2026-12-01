@@ -412,7 +412,10 @@ describe('AdminView', () => {
     await wrapper.get('#user-last-name').setValue('Hopper')
     await wrapper.get('#user-user-name').setValue('grace.hopper')
     await wrapper.get('#user-email').setValue('grace@example.dk')
-    await wrapper.get('#user-role').setValue('propManager')
+    await wrapper.get('#user-role').trigger('click')
+    await wrapper.findAll('[role="option"]')
+      .find((option) => option.text() === 'Rekvisitansvarlig')!
+      .trigger('click')
     await wrapper.get('#association-user-form').trigger('submit')
 
     await vi.waitFor(() => expect(wrapper.text()).toContain('Invitationen er sendt.'))
@@ -655,7 +658,10 @@ describe('AdminView', () => {
     await wrapper.get('input[aria-label="Højde"]').setValue('90')
     await wrapper.get('input[aria-label="Bredde"]').setValue('45')
     await wrapper.get('input[aria-label="Dybde"]').setValue('45')
-    await wrapper.get('#prop-storage-location').setValue(createdProp.storageLocationId)
+    await wrapper.get('#prop-storage-location').trigger('click')
+    await wrapper.findAll('[role="option"]')
+      .find((option) => option.text() === 'Industrivej 7, 6740 Bramming')!
+      .trigger('click')
     await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => expect(routerPush).toHaveBeenCalledWith({
       name: 'admin-prop-detail',
@@ -704,7 +710,10 @@ describe('AdminView', () => {
     await wrapper.get('input[aria-label="Højde"]').setValue('90')
     await wrapper.get('input[aria-label="Bredde"]').setValue('45')
     await wrapper.get('input[aria-label="Dybde"]').setValue('45')
-    await wrapper.get('#prop-storage-location').setValue(createdProp.storageLocationId)
+    await wrapper.get('#prop-storage-location').trigger('click')
+    await wrapper.findAll('[role="option"]')
+      .find((option) => option.text() === 'Industrivej 7, 6740 Bramming')!
+      .trigger('click')
     await wrapper.get('#reservation-start-date').setValue('2026-12-10')
     await wrapper.get('#reservation-end-date').setValue('2026-12-12')
     await wrapper.get('form').trigger('submit')

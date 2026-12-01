@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StyledDropdown from '../../components/StyledDropdown.vue'
 import type { CurrentUserProfile } from '../../services/auth.service'
 import type { useAssociationUsers } from '../../composables/admin/useAssociationUsers'
 
@@ -79,14 +80,15 @@ const {
       </label>
       <label class="grid gap-2 text-sm text-gray-medium" for="user-role">
         Rolle
-        <select
+        <StyledDropdown
           id="user-role"
+          label="Rolle"
           v-model="userInvitationForm.role"
-          class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
-        >
-          <option value="propManager">Rekvisitansvarlig</option>
-          <option value="searchUser">Søgebruger</option>
-        </select>
+          :options="[
+            { value: 'propManager', label: 'Rekvisitansvarlig' },
+            { value: 'searchUser', label: 'Søgebruger' },
+          ]"
+        />
       </label>
       <p class="self-end text-sm text-gray-medium">
         Brugeren får en e-mail med et link, der udløber efter 24 timer, og vælger selv sin adgangskode.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import StyledDropdown from '../../StyledDropdown.vue'
 import type { usePropDetail } from '../../../composables/admin/usePropDetail'
 import ReservationFields from './ReservationFields.vue'
 
@@ -126,21 +127,19 @@ const {
         <label for="prop-storage-location" class="text-base text-gray-medium">
           Lageradresse
         </label>
-        <select
+        <StyledDropdown
           id="prop-storage-location"
+          label="Lageradresse"
           v-model="editForm.storageLocationId"
-          class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+          :options="[
+            { value: '', label: 'Vælg lageradresse', disabled: true },
+            ...(association?.storageLocations ?? []).map((location) => ({
+              value: location.id,
+              label: `${location.address}, ${location.postalCode} ${location.city}`,
+            })),
+          ]"
           required
-        >
-          <option value="" disabled>Vælg lageradresse</option>
-          <option
-            v-for="location in association?.storageLocations ?? []"
-            :key="location.id"
-            :value="location.id"
-          >
-            {{ location.address }}, {{ location.postalCode }} {{ location.city }}
-          </option>
-        </select>
+        />
       </div>
       <div class="grid gap-2">
         <label for="prop-placement" class="text-base text-gray-medium">Placering</label>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import StyledDropdown from '../components/StyledDropdown.vue'
 import PropCard from '../components/PropCard.vue'
 import {
   getAssociationDirectory,
@@ -17,6 +18,10 @@ const fromDate = ref('')
 const toDate = ref('')
 const hasSearched = ref(false)
 const associations = ref<AssociationDirectoryEntry[]>([])
+const associationOptions = computed(() => [
+  { value: '', label: 'Alle foreninger' },
+  ...associations.value.map(({ id, name }) => ({ value: id, label: name })),
+])
 const isLoadingAssociations = ref(true)
 const associationsError = ref('')
 const results = ref<PublicPropSearchResult[]>([])
@@ -158,26 +163,18 @@ function resetSearch(): void {
         </div>
 
         <div class="grid grid-cols-3 gap-3 max-[700px]:grid-cols-1">
-          <label class="grid gap-2 text-base font-bold" for="association-filter">
-            Forening
-            <select
+          <div class="grid content-start gap-2 text-base font-bold">
+            <label for="association-filter">Forening</label>
+            <StyledDropdown
               id="association-filter"
+              label="Forening"
               v-model="associationId"
+              :options="associationOptions"
               :disabled="isLoadingAssociations || !!associationsError"
-              :aria-busy="isLoadingAssociations"
-              class="h-[50px] w-full rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
-            >
-              <option value="">Alle foreninger</option>
-              <option v-if="isLoadingAssociations" value="" disabled>Henter foreninger…</option>
-              <option
-                v-for="association in associations"
-                :key="association.id"
-                :value="association.id"
-              >
-                {{ association.name }}
-              </option>
-            </select>
-          </label>
+              :busy="isLoadingAssociations"
+              size="medium"
+            />
+          </div>
           <label class="grid gap-2 text-base font-bold" for="from-date">
             <span>Fra dato <span class="font-normal text-gray-medium">(valgfrit)</span></span>
             <input
