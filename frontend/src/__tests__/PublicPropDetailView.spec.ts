@@ -85,14 +85,20 @@ describe('loan request message', () => {
         }),
       )
       expect(wrapper.text()).toContain('Din låneanmodning er sendt til foreningen.')
+      expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', true)
+      expect(wrapper.get('button[type="submit"]').text()).toContain('Anmodning sendt')
+      expect(wrapper.get('#loan-message').element).toHaveProperty('disabled', true)
+      await wrapper.get('form').trigger('submit')
+      expect(fetchMock).toHaveBeenCalledOnce()
     },
   )
 
   it('keeps the message and displays an error if sending fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ error: 'Beskeden kunne ikke sendes.' }),
       { status: 400 },
-    )))
+    ))
+    vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(PublicPropDetailView)
     await flushPromises()
     await wrapper.get('#loan-from-date').setValue('2099-01-01')
@@ -103,5 +109,38 @@ describe('loan request message', () => {
 
     expect(wrapper.get('[role="alert"]').text()).toContain('Beskeden kunne ikke sendes.')
     expect((wrapper.get('#loan-message').element as HTMLTextAreaElement).value).toBe('Min besked')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', false)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('prevents a second request while the first is being sent', async () => {
+    let resolveRequest!: (response: Response) => void
+    const fetchMock = vi.fn().mockImplementation(() => new Promise<Response>((resolve) => {
+      resolveRequest = resolve
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    await wrapper.get('#loan-from-date').setValue('2099-01-01')
+    await wrapper.get('#loan-to-date').setValue('2099-01-02')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', true)
+    expect(wrapper.get('#loan-from-date').element).toHaveProperty('disabled', true)
+    await wrapper.get('form').trigger('submit')
+    expect(fetchMock).toHaveBeenCalledOnce()
+
+    resolveRequest(new Response(JSON.stringify({
+      message: 'Låneanmodningen er sendt.',
+      loan: {
+        id: 'abcdef0123456789abcdef01',
+        startDate: '2099-01-01',
+        endDate: '2099-01-02',
+        status: 'Afventer svar',
+      },
+    }), { status: 201 }))
+    await flushPromises()
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', true)
   })
 })

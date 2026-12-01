@@ -41,6 +41,7 @@ const canRequestLoan = computed(() => (
   && fromDate.value >= today
   && overlappingPeriods.value.length === 0
   && !isRequesting.value
+  && !requestSuccess.value
   && !isOwnAssociation.value
 ))
 const displayedImageId = computed(() => prop.value?.imageIds[imageIndex.value] ?? '')
@@ -76,8 +77,8 @@ function goBack(): void {
 }
 
 async function submitLoanRequest(): Promise<void> {
+  if (isRequesting.value || requestSuccess.value) return
   requestError.value = ''
-  requestSuccess.value = ''
   if (!fromDate.value || !toDate.value || fromDate.value > toDate.value) {
     requestError.value = 'Vælg en gyldig fra- og til-dato.'
     return
@@ -287,11 +288,11 @@ onMounted(loadDetails)
           <div class="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
             <label class="grid gap-2 text-sm font-semibold" for="loan-from-date">
               Fra dato
-              <input id="loan-from-date" v-model="fromDate" type="date" :min="today" required class="h-11 w-full rounded border border-gray-light bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand" />
+              <input id="loan-from-date" v-model="fromDate" type="date" :min="today" :disabled="isRequesting || !!requestSuccess" required class="h-11 w-full rounded border border-gray-light bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-70" />
             </label>
             <label class="grid gap-2 text-sm font-semibold" for="loan-to-date">
               Til dato
-              <input id="loan-to-date" v-model="toDate" type="date" :min="fromDate || today" required class="h-11 w-full rounded border border-gray-light bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand" />
+              <input id="loan-to-date" v-model="toDate" type="date" :min="fromDate || today" :disabled="isRequesting || !!requestSuccess" required class="h-11 w-full rounded border border-gray-light bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-70" />
             </label>
           </div>
           <p class="text-sm text-gray-medium">Vælg begge datoer for at se, om perioden er ledig.</p>
@@ -302,7 +303,8 @@ onMounted(loadDetails)
               v-model="borrowerMessage"
               rows="4"
               maxlength="2000"
-              class="w-full rounded border border-gray-light bg-white p-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand"
+              :disabled="isRequesting || !!requestSuccess"
+              class="w-full rounded border border-gray-light bg-white p-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-70"
               placeholder="Skriv en besked om din låneanmodning"
             />
             <span class="font-normal text-gray-medium">Højst 2000 tegn.</span>
@@ -321,7 +323,7 @@ onMounted(loadDetails)
             :disabled="!canRequestLoan"
             :aria-busy="isRequesting"
           >
-            {{ isRequesting ? 'Sender anmodning…' : 'Anmod om lån' }}
+            {{ isRequesting ? 'Sender anmodning…' : requestSuccess ? 'Anmodning sendt' : 'Anmod om lån' }}
             <span aria-hidden="true">→</span>
           </button>
           <p class="text-sm text-gray-medium">Ejerforeningen skal godkende din anmodning, før lånet er aftalt.</p>
