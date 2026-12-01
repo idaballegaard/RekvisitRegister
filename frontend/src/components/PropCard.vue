@@ -64,11 +64,11 @@ function selectProp(): void {
       </svg>
     </div>
     <div class="p-4">
-      <h3 class="text-lg font-bold">{{ name }}</h3>
-      <p class="mt-2 line-clamp-2 text-base leading-6 text-gray-medium">
+      <h3 class="text-[18px] leading-[1.4] font-bold">{{ name }}</h3>
+      <p class="mt-2 line-clamp-2 text-[16px] leading-6 text-gray-medium">
         {{ description || 'Ingen beskrivelse' }}
       </p>
-      <p v-if="associationName" class="mt-3 text-sm text-gray-medium">
+      <p v-if="associationName" class="mt-3 text-[14px] leading-5 text-gray-medium">
         {{ associationName }}
       </p>
     </div>

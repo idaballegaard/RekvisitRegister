@@ -156,33 +156,35 @@ onMounted(loadDetails)
 
       <div class="grid gap-8 lg:grid-cols-2">
         <div>
-          <div class="relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-md bg-[#f4f2ef]">
-            <PropImage
-              v-if="displayedImageId"
-              :key="displayedImageId"
-              :prop-id="prop.id"
-              :image-id="displayedImageId"
-              :alt="`Billede ${imageIndex + 1} af ${prop.name}`"
-              fit="contain"
-              source="search"
-            />
-            <div v-else class="grid justify-items-center gap-3 text-sm text-gray-medium" role="img" :aria-label="`Intet billede af ${prop.name}`">
-              <svg class="size-6 text-gray-medium" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
-                <circle cx="8.5" cy="9" r="1.5" />
-                <path d="m20.5 15-5-5L6 19.5" />
-              </svg>
-              Rekvisittens billede
+          <div class="max-w-[420px]">
+            <div class="relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-md bg-[#f4f2ef]">
+              <PropImage
+                v-if="displayedImageId"
+                :key="displayedImageId"
+                :prop-id="prop.id"
+                :image-id="displayedImageId"
+                :alt="`Billede ${imageIndex + 1} af ${prop.name}`"
+                fit="contain"
+                source="search"
+              />
+              <div v-else class="grid justify-items-center gap-3 text-sm text-gray-medium" role="img" :aria-label="`Intet billede af ${prop.name}`">
+                <svg class="size-6 text-gray-medium" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+                  <circle cx="8.5" cy="9" r="1.5" />
+                  <path d="m20.5 15-5-5L6 19.5" />
+                </svg>
+                Rekvisittens billede
+              </div>
             </div>
-          </div>
-          <div v-if="prop.imageIds.length > 1" class="mt-3 flex items-center justify-between">
-            <button type="button" class="text-sm text-brand underline disabled:text-gray-medium" :disabled="imageIndex === 0" @click="imageIndex--">
-              Forrige billede
-            </button>
-            <span class="text-sm text-gray-medium">{{ imageIndex + 1 }} / {{ prop.imageIds.length }}</span>
-            <button type="button" class="text-sm text-brand underline disabled:text-gray-medium" :disabled="imageIndex >= prop.imageIds.length - 1" @click="imageIndex++">
-              Næste billede
-            </button>
+            <div v-if="prop.imageIds.length > 1" class="mt-3 flex items-center justify-between">
+              <button type="button" class="text-sm text-brand underline disabled:text-gray-medium" :disabled="imageIndex === 0" @click="imageIndex--">
+                Forrige billede
+              </button>
+              <span class="text-sm text-gray-medium">{{ imageIndex + 1 }} / {{ prop.imageIds.length }}</span>
+              <button type="button" class="text-sm text-brand underline disabled:text-gray-medium" :disabled="imageIndex >= prop.imageIds.length - 1" @click="imageIndex++">
+                Næste billede
+              </button>
+            </div>
           </div>
           <section class="mt-7" aria-labelledby="about-prop-heading">
             <h2 id="about-prop-heading" class="mb-3 text-lg font-bold text-brand">Om rekvisitten</h2>

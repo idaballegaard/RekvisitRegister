@@ -77,6 +77,7 @@ const { props, propSearch, isLoadingProps, propsErrorMessage, filteredProps, ope
           :name="prop.name"
           :description="prop.description"
           :image-id="prop.imageIds?.[0]"
+          :association-name="profile.associationName"
           :image-placeholder-label="`Billedområde for ${prop.name}`"
           @select="openProp(prop.id)"
         />

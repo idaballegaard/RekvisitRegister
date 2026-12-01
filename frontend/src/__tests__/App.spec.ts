@@ -501,6 +501,7 @@ describe('AdminView', () => {
     expect(firstProp.get('[role="img"]').classes()).toContain('overflow-hidden')
     expect(firstProp.get('button').classes()).toContain('hover:border-brand')
     expect(firstProp.get('button').classes()).toContain('hover:shadow-md')
+    expect(firstProp.text()).toContain('Skarntyden')
     expect(wrapper.get('[aria-label="Foreningens rekvisitter"]').classes())
       .toContain('lg:grid-cols-4')
     expect(firstProp.text()).toContain('Mørk træstol med polstret sæde.')

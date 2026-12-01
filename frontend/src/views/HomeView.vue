@@ -115,7 +115,7 @@ function resetSearch(): void {
 
 <template>
   <div class="flex-1 bg-white font-sans text-gray-dark">
-    <main class="mx-auto w-full max-w-[1440px] px-[6.7%] pt-14 pb-10 max-[700px]:px-5 max-[700px]:pt-9">
+    <main class="mx-auto w-full max-w-[1440px] px-5 pt-14 pb-10 sm:px-8 max-[700px]:pt-9">
       <header class="mb-7">
         <p class="mb-3 text-sm font-bold tracking-[0.16em] text-brand uppercase">
           Foreningernes fælles register
@@ -243,7 +243,7 @@ function resetSearch(): void {
             {{ results.length }} {{ results.length === 1 ? 'rekvisit fundet' : 'rekvisitter fundet' }}
           </p>
           <ul
-            class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
             aria-label="Søgeresultater"
           >
             <li
