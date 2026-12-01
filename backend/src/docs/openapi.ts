@@ -88,11 +88,15 @@ export const openApiDocument = {
                       type: 'array',
                       items: {
                         type: 'object',
-                        required: ['id', 'name', 'description', 'association'],
+                        required: ['id', 'name', 'description', 'imageIds', 'association'],
                         properties: {
                           id: { type: 'string' },
                           name: { type: 'string' },
                           description: { type: 'string' },
+                          imageIds: {
+                            type: 'array',
+                            items: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+                          },
                           association: {
                             type: 'object',
                             required: ['id', 'name'],
@@ -112,6 +116,36 @@ export const openApiDocument = {
           '400': { description: 'Søgetekst, forenings-id eller datointerval er ugyldigt.' },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
           '429': { description: 'For mange søgninger fra samme klient.' },
+        },
+      },
+    },
+    '/props/{propId}/images/{imageId}': {
+      get: {
+        summary: 'Hent et billede fra en tilgængelig søgeresultat-rekvisit',
+        description: 'Kræver login med søgeadgang. Billedet returneres kun, hvis det stadig tilhører den angivne tilgængelige rekvisit.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'propId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+          },
+          {
+            name: 'imageId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'Billedet leveres som WebP.',
+            content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } },
+          },
+          '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren har ikke søgeadgang.' },
+          '404': { description: 'Rekvisitten er ikke tilgængelig, eller billedet tilhører ikke rekvisitten.' },
         },
       },
     },

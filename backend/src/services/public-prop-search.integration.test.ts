@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import express from 'express'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { ObjectId } from 'mongodb'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { Server } from 'node:http'
 import test, { after, before } from 'node:test'
 import { closeDatabase, connectToDatabase, getDatabase } from '../config/database.ts'
@@ -14,7 +17,7 @@ import associationRouter from '../routes/association.routes.ts'
 import { createAccessToken } from './access-token.service.ts'
 
 const originalEnvironment = new Map(
-  ['MONGODB_URI', 'MONGODB_DB_NAME', 'AUTH_TOKEN_SECRET']
+  ['MONGODB_URI', 'MONGODB_DB_NAME', 'AUTH_TOKEN_SECRET', 'PROP_IMAGE_DIR']
     .map((key) => [key, process.env[key]]),
 )
 const searchTestSecret = 'public-search-test-secret-has-at-least-32-bytes'
@@ -25,12 +28,17 @@ let baseUrl: string
 let accessToken: string
 let associationId: ObjectId
 let otherAssociationId: ObjectId
+let imageDirectory: string
+let availableImageId: string
+let disabledImageId: string
+let orphanImageId: string
 let propIds: {
   available: ObjectId
   reserved: ObjectId
   loaned: ObjectId
   disabled: ObjectId
   otherAssociation: ObjectId
+  orphan: ObjectId
 }
 
 function createProp(
@@ -61,6 +69,8 @@ before(async () => {
   process.env.MONGODB_URI = mongoServer.getUri()
   process.env.MONGODB_DB_NAME = 'public_prop_search_test'
   process.env.AUTH_TOKEN_SECRET = searchTestSecret
+  imageDirectory = await mkdtemp(join(tmpdir(), 'public-prop-search-'))
+  process.env.PROP_IMAGE_DIR = imageDirectory
   await connectToDatabase()
 
   associationId = new ObjectId()
@@ -71,7 +81,11 @@ before(async () => {
     loaned: new ObjectId(),
     disabled: new ObjectId(),
     otherAssociation: new ObjectId(),
+    orphan: new ObjectId(),
   }
+  availableImageId = new ObjectId().toHexString()
+  disabledImageId = new ObjectId().toHexString()
+  orphanImageId = new ObjectId().toHexString()
 
   const associations: AssociationDocument[] = [
     { name: 'Esbjerg Theatre', createdAt: new Date(), updatedAt: new Date() },
@@ -82,11 +96,21 @@ before(async () => {
     { _id: otherAssociationId, ...associations[1] },
   ])
   await getDatabase().collection('prop').insertMany([
-    createProp(propIds.available, associationId),
+    createProp(propIds.available, associationId, { imageIds: [availableImageId] }),
     createProp(propIds.reserved, associationId, { name: 'Reserved lamp' }),
     createProp(propIds.loaned, associationId, { name: 'Loaned lamp' }),
-    createProp(propIds.disabled, associationId, { name: 'Unavailable lamp', availability: false }),
+    createProp(propIds.disabled, associationId, {
+      name: 'Unavailable lamp',
+      availability: false,
+      imageIds: [disabledImageId],
+    }),
     createProp(propIds.otherAssociation, otherAssociationId),
+    createProp(propIds.orphan, new ObjectId(), { imageIds: [orphanImageId] }),
+  ])
+  await Promise.all([
+    writeFile(join(imageDirectory, `${availableImageId}.webp`), Buffer.from('available image')),
+    writeFile(join(imageDirectory, `${disabledImageId}.webp`), Buffer.from('disabled image')),
+    writeFile(join(imageDirectory, `${orphanImageId}.webp`), Buffer.from('orphan image')),
   ])
 
   await getDatabase().collection<ReservationDocument>('reservation').insertOne({
@@ -131,6 +155,7 @@ after(async () => {
   }
   await closeDatabase()
   await mongoServer?.stop()
+  await rm(imageDirectory, { recursive: true, force: true })
   for (const [key, value] of originalEnvironment) {
     if (value === undefined) delete process.env[key]
     else process.env[key] = value
@@ -152,6 +177,7 @@ test('public search matches names and descriptions and returns only public card 
     id: propIds.available.toHexString(),
     name: 'Antique lamp',
     description: 'A brass theatre lamp',
+    imageIds: [availableImageId],
     association: {
       id: associationId.toHexString(),
       name: 'Esbjerg Theatre',
@@ -212,4 +238,38 @@ test('public search requires authentication', async () => {
 
   assert.equal(response.status, 401)
   assert.deepEqual(await response.json(), { error: 'Login er påkrævet' })
+})
+
+test('search users can fetch images only for available props that own them', async () => {
+  const imageResponse = await fetch(
+    `${baseUrl}/props/${propIds.available.toHexString()}/images/${availableImageId}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  )
+  assert.equal(imageResponse.status, 200)
+  assert.equal(imageResponse.headers.get('content-type'), 'image/webp')
+  assert.equal(imageResponse.headers.get('cache-control'), 'private, no-store')
+  assert.deepEqual(Buffer.from(await imageResponse.arrayBuffer()), Buffer.from('available image'))
+
+  const unrelatedPropResponse = await fetch(
+    `${baseUrl}/props/${propIds.otherAssociation.toHexString()}/images/${availableImageId}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  )
+  assert.equal(unrelatedPropResponse.status, 404)
+
+  const unavailablePropResponse = await fetch(
+    `${baseUrl}/props/${propIds.disabled.toHexString()}/images/${disabledImageId}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  )
+  assert.equal(unavailablePropResponse.status, 404)
+
+  const orphanPropResponse = await fetch(
+    `${baseUrl}/props/${propIds.orphan.toHexString()}/images/${orphanImageId}`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  )
+  assert.equal(orphanPropResponse.status, 404)
+
+  const unauthenticatedResponse = await fetch(
+    `${baseUrl}/props/${propIds.available.toHexString()}/images/${availableImageId}`,
+  )
+  assert.equal(unauthenticatedResponse.status, 401)
 })

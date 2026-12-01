@@ -80,12 +80,22 @@ describe('HomeView', () => {
       id: '0123456789abcdef01234567',
       name: 'Bordlampe',
       description: 'Lampe med messingfod.',
+      imageIds: ['abcdef0123456789abcdef01'],
       association: {
         id: 'fedcba9876543210fedcba98',
         name: 'Skarntyden',
       },
     }])
-    const wrapper = mount(HomeView)
+    const wrapper = mount(HomeView, {
+      global: {
+        stubs: {
+          PropImage: {
+            props: ['propId', 'imageId', 'source'],
+            template: '<span data-testid="search-prop-image">{{ propId }}:{{ imageId }}:{{ source }}</span>',
+          },
+        },
+      },
+    })
 
     await wrapper.get('input[type="search"]').setValue('lampe')
     await wrapper.get('#association-filter').setValue('fedcba9876543210fedcba98')
@@ -103,6 +113,8 @@ describe('HomeView', () => {
     expect(wrapper.get('h3').text()).toBe('Bordlampe')
     expect(wrapper.text()).toContain('Skarntyden')
     expect(wrapper.text()).toContain('1 rekvisit fundet')
+    expect(wrapper.get('[data-testid="search-prop-image"]').text())
+      .toBe('0123456789abcdef01234567:abcdef0123456789abcdef01:search')
 
     await wrapper.get('button[type="button"]').trigger('click')
 

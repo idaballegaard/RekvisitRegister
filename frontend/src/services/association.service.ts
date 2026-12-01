@@ -21,6 +21,7 @@ export interface PublicPropSearchResult {
   id: string
   name: string
   description: string
+  imageIds: string[]
   association: AssociationDirectoryEntry
 }
 
@@ -159,6 +160,8 @@ function isPublicPropSearchResult(value: unknown): value is PublicPropSearchResu
     && /^[a-f\d]{24}$/i.test(result.id)
     && typeof result.name === 'string'
     && typeof result.description === 'string'
+    && Array.isArray(result.imageIds)
+    && result.imageIds.every((id) => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id))
     && isAssociationDirectoryEntry(result.association)
 }
 
@@ -410,10 +413,13 @@ async function imageRequest(
   method: 'GET' | 'POST' | 'DELETE',
   imageId?: string,
   file?: File,
+  source: 'association' | 'search' = 'association',
 ): Promise<Response> {
   const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
   if (!accessToken) throw new UnauthorizedError('Du er ikke logget ind.')
-  const path = `/api/associations/current/props/${encodeURIComponent(propId)}/images`
+  const path = source === 'search'
+    ? `/api/props/${encodeURIComponent(propId)}/images`
+    : `/api/associations/current/props/${encodeURIComponent(propId)}/images`
   let response: Response
   try {
     response = await fetch(imageId ? `${path}/${encodeURIComponent(imageId)}` : path, {
@@ -459,6 +465,11 @@ export async function uploadPropImage(propId: string, file: File): Promise<strin
 
 export async function getPropImage(propId: string, imageId: string): Promise<Blob> {
   const response = await imageRequest(propId, 'GET', imageId)
+  return response.blob()
+}
+
+export async function getSearchPropImage(propId: string, imageId: string): Promise<Blob> {
+  const response = await imageRequest(propId, 'GET', imageId, undefined, 'search')
   return response.blob()
 }
 

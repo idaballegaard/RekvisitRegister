@@ -17,6 +17,7 @@ export interface PublicPropSearchResult {
   id: string
   name: string
   description: string
+  imageIds: string[]
   association: {
     id: string
     name: string
@@ -34,6 +35,7 @@ interface PublicPropSearchDocument {
   _id: ObjectId
   name: string
   description: string
+  imageIds?: string[]
   associationId: ObjectId
   association: { _id: ObjectId; name: string }
 }
@@ -177,6 +179,7 @@ export async function searchPublicProps(
         _id: 1,
         name: 1,
         description: 1,
+        imageIds: { $ifNull: ['$imageIds', []] },
         associationId: 1,
         association: { _id: '$association._id', name: '$association.name' },
       },
@@ -192,6 +195,7 @@ export async function searchPublicProps(
     id: prop._id.toHexString(),
     name: prop.name,
     description: prop.description,
+    imageIds: prop.imageIds ?? [],
     association: {
       id: prop.association._id.toHexString(),
       name: prop.association.name,
