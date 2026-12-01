@@ -156,7 +156,7 @@ onMounted(loadDetails)
 
       <div class="grid gap-8 lg:grid-cols-2">
         <div>
-          <div class="max-w-[420px]">
+          <div class="max-w-[480px]">
             <div class="relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-md bg-[#f4f2ef]">
               <PropImage
                 v-if="displayedImageId"
@@ -267,7 +267,7 @@ onMounted(loadDetails)
         </div>
       </div>
 
-      <section class="mt-8 grid gap-8 rounded-md border border-[#e2e0e0] bg-[#faf9f8] p-6 lg:grid-cols-2" aria-labelledby="loan-request-heading">
+      <section class="mt-16 grid gap-8 rounded-md border border-[#e2e0e0] bg-[#faf9f8] p-6 lg:grid-cols-2" aria-labelledby="loan-request-heading">
         <div>
           <h2 id="loan-request-heading" class="text-xl font-bold text-brand">Vil du låne rekvisitten?</h2>
           <p class="mt-2 text-sm text-gray-medium">Vælg perioden, hvor du har brug for rekvisitten.</p>
