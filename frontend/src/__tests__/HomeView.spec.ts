@@ -39,7 +39,8 @@ describe('HomeView', () => {
     expect(wrapper.get('input[type="search"]').attributes('placeholder'))
       .toBe('Søg fx efter en stol, kuffert eller lampe')
     expect(wrapper.get('#association-filter').text()).toContain('Alle foreninger')
-    expect(wrapper.findAll('input[type="date"]')).toHaveLength(2)
+    expect(wrapper.get('#from-date').attributes('placeholder')).toBe('dd.mm.åååå')
+    expect(wrapper.get('#to-date').attributes('placeholder')).toBe('dd.mm.åååå')
     expect(wrapper.text()).toContain('Rekvisitter på tværs af foreningerne vises her.')
   })
 
@@ -110,8 +111,10 @@ describe('HomeView', () => {
     await wrapper.get('input[type="search"]').setValue('lampe')
     await wrapper.get('#association-filter').trigger('click')
     await wrapper.get('[role="option"]:nth-child(2)').trigger('click')
-    await wrapper.get('#from-date').setValue('2026-12-01')
-    await wrapper.get('#to-date').setValue('2026-12-31')
+    await wrapper.get('#from-date').setValue('01.12.2026')
+    await wrapper.get('#from-date').trigger('blur')
+    await wrapper.get('#to-date').setValue('31.12.2026')
+    await wrapper.get('#to-date').trigger('blur')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
@@ -130,7 +133,8 @@ describe('HomeView', () => {
     await wrapper.findAll('button').find((button) => button.text() === 'Nulstil')!.trigger('click')
 
     expect(wrapper.get('input[type="search"]').element).toHaveProperty('value', '')
-    expect(wrapper.get('input[type="date"]').element).toHaveProperty('value', '')
+    expect(wrapper.get('#from-date').element).toHaveProperty('value', '')
+    expect(wrapper.get('#to-date').element).toHaveProperty('value', '')
     expect(wrapper.text()).toContain('Rekvisitter på tværs af foreningerne vises her.')
   })
 
@@ -172,12 +176,14 @@ describe('HomeView', () => {
     const wrapper = mount(HomeView)
     await wrapper.get('input[type="search"]').setValue('stol')
 
-    await wrapper.get('#from-date').setValue('2026-12-10')
+    await wrapper.get('#from-date').setValue('10.12.2026')
+    await wrapper.get('#from-date').trigger('blur')
     await wrapper.get('form').trigger('submit')
     expect(searchPublicPropsMock).not.toHaveBeenCalled()
     expect(wrapper.get('[role="alert"]').text()).toContain('Vælg både fra- og til-dato')
 
-    await wrapper.get('#to-date').setValue('2026-12-01')
+    await wrapper.get('#to-date').setValue('01.12.2026')
+    await wrapper.get('#to-date').trigger('blur')
     await wrapper.get('form').trigger('submit')
     expect(searchPublicPropsMock).not.toHaveBeenCalled()
     expect(wrapper.get('[role="alert"]').text()).toContain('Til-datoen skal være')

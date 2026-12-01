@@ -1,0 +1,130 @@
+import { expect, test } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') })
+  await page.addInitScript(() => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+  })
+  await page.route('**/api/auth/me', (route) => route.fulfill({
+    json: { user: {
+      userId: '0123456789abcdef01234567',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      userName: 'ada',
+      email: 'ada@example.dk',
+      emailVerified: true,
+      role: 'searchUser',
+      associationId: 'fedcba9876543210fedcba98',
+      associationName: 'Låner',
+    } },
+  }))
+  await page.route('**/api/props/0123456789abcdef01234567', (route) => route.fulfill({
+    json: { prop: {
+      id: '0123456789abcdef01234567',
+      name: 'Stol',
+      description: '',
+      imageIds: [],
+      dimensions: { height: 1, width: 1, depth: 1, unit: 'cm' },
+      quantity: 1,
+      colour: '',
+      historicalPeriod: '',
+      condition: '',
+      tags: [],
+      placement: '',
+      storageLocation: { address: 'Teatergade 2', postalCode: '6700', city: 'Esbjerg' },
+      association: { id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null },
+      occupiedPeriods: [],
+    } },
+  }))
+  await page.goto('/props/0123456789abcdef01234567')
+})
+
+for (const width of [1440, 390, 320]) {
+  test(`calendar selects dates and respects the minimum at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const from = page.getByLabel('Fra dato', { exact: true })
+    const to = page.getByLabel('Til dato', { exact: true })
+    await page.getByRole('button', { name: 'Åbn kalender for fra dato' }).click()
+    const calendar = page.getByRole('group', { name: 'Vælg fra dato' })
+    await expect(calendar).toBeVisible()
+    const box = await calendar.boundingBox()
+    expect(box).not.toBeNull()
+    expect(box!.width).toBe(220)
+    expect(box!.x).toBeGreaterThanOrEqual(0)
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+    const dayBox = await calendar.locator('[aria-label="10. december 2026"]').boundingBox()
+    expect(dayBox).not.toBeNull()
+    expect(dayBox!.height).toBe(28)
+    await calendar.locator('[aria-label="10. december 2026"]').click()
+    await expect(from).toHaveValue('10.12.2026')
+
+    await page.getByRole('button', { name: 'Åbn kalender for til dato' }).click()
+    const endCalendar = page.getByRole('group', { name: 'Vælg til dato' })
+    const endBox = await endCalendar.boundingBox()
+    expect(endBox).not.toBeNull()
+    expect(endBox!.width).toBe(220)
+    expect(endBox!.x).toBeGreaterThanOrEqual(0)
+    expect(endBox!.x + endBox!.width).toBeLessThanOrEqual(width)
+    await expect(endCalendar.locator('[aria-label="9. december 2026"]'))
+      .toHaveClass(/flatpickr-disabled/)
+    await endCalendar.locator('[aria-label="12. december 2026"]').click()
+    await expect(to).toHaveValue('12.12.2026')
+    await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
+
+    await from.fill('15.12.2026')
+    await from.press('Tab')
+    await expect(to).toHaveValue('')
+    await expect(page.getByRole('alert')).toContainText('Vælg en dato')
+    await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+  })
+}
+
+test('calendar supports keyboard selection and Escape', async ({ page }) => {
+  const from = page.getByLabel('Fra dato', { exact: true })
+  await page.getByRole('button', { name: 'Åbn kalender for fra dato' }).click()
+  const calendar = page.getByRole('group', { name: 'Vælg fra dato' })
+  await expect(calendar).toBeVisible()
+  await calendar.locator('[aria-label="10. december 2026"]').focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(from).toHaveValue('11.12.2026')
+  await from.focus()
+  await page.keyboard.press('Escape')
+  await expect(calendar).toBeHidden()
+})
+
+test('invalid manual dates remain visible with an error and cannot be submitted', async ({ page }) => {
+  const from = page.getByLabel('Fra dato', { exact: true })
+  const to = page.getByLabel('Til dato', { exact: true })
+  await from.fill('31.02.2027')
+  await from.press('Tab')
+  await expect(from).toHaveValue('31.02.2027')
+  await expect(from).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert')).toHaveText('Indtast en gyldig dato som dd.mm.åååå.')
+
+  await from.fill('30.11.2026')
+  await from.press('Enter')
+  await expect(from).toHaveValue('30.11.2026')
+  await expect(page.getByRole('alert')).toHaveText('Datoen ligger før den tidligst mulige dato.')
+
+  await from.fill('10.12.2026')
+  await from.press('Tab')
+  await expect(from).not.toHaveAttribute('aria-invalid')
+  await to.fill('09.12.2026')
+  await to.press('Tab')
+  await expect(to).toHaveValue('09.12.2026')
+  await expect(page.getByRole('alert')).toHaveText('Datoen ligger før den tidligst mulige dato.')
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+  await to.fill('12.12.2026')
+  await to.press('Tab')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
+  await from.fill('10.12.202')
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+  await from.fill('10.12.2026')
+  await from.press('Tab')
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
+  await from.fill('')
+  await from.press('Tab')
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+})

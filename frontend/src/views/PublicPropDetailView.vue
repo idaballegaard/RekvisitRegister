@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PropImage from '../components/PropImage.vue'
+import StyledDatePicker from '../components/StyledDatePicker.vue'
 import {
   getPublicPropDetail,
   requestPublicPropLoan,
@@ -286,14 +287,14 @@ onMounted(loadDetails)
 
         <form class="grid content-start gap-4" @submit.prevent="submitLoanRequest">
           <div class="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
-            <label class="grid gap-2 text-sm font-semibold" for="loan-from-date">
-              Fra dato
-              <input id="loan-from-date" v-model="fromDate" type="date" :min="today" :disabled="isRequesting || !!requestSuccess" required class="h-11 w-full rounded border border-gray-light bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-70" />
-            </label>
-            <label class="grid gap-2 text-sm font-semibold" for="loan-to-date">
-              Til dato
-              <input id="loan-to-date" v-model="toDate" type="date" :min="fromDate || today" :disabled="isRequesting || !!requestSuccess" required class="h-11 w-full rounded border border-gray-light bg-white px-3 text-base font-normal focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-70" />
-            </label>
+            <div class="grid min-w-0 gap-2 text-sm font-semibold">
+              <label for="loan-from-date">Fra dato</label>
+              <StyledDatePicker id="loan-from-date" v-model="fromDate" label="Fra dato" :min="today" :disabled="isRequesting || !!requestSuccess" required />
+            </div>
+            <div class="grid min-w-0 gap-2 text-sm font-semibold">
+              <label for="loan-to-date">Til dato</label>
+              <StyledDatePicker id="loan-to-date" v-model="toDate" label="Til dato" :min="fromDate || today" :disabled="isRequesting || !!requestSuccess" required clear-on-min-change />
+            </div>
           </div>
           <p class="text-sm text-gray-medium">Vælg begge datoer for at se, om perioden er ledig.</p>
           <label class="grid gap-2 text-sm font-semibold" for="loan-message">

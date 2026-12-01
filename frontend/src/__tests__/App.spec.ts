@@ -715,8 +715,10 @@ describe('AdminView', () => {
     await wrapper.findAll('[role="option"]')
       .find((option) => option.text() === 'Industrivej 7, 6740 Bramming')!
       .trigger('click')
-    await wrapper.get('#reservation-start-date').setValue('2026-12-10')
-    await wrapper.get('#reservation-end-date').setValue('2026-12-12')
+    await wrapper.get('#reservation-start-date').setValue('10.12.2026')
+    await wrapper.get('#reservation-start-date').trigger('blur')
+    await wrapper.get('#reservation-end-date').setValue('12.12.2026')
+    await wrapper.get('#reservation-end-date').trigger('blur')
     await wrapper.get('form').trigger('submit')
 
     await vi.waitFor(() => expect(routerPush).toHaveBeenCalledWith({
@@ -777,8 +779,10 @@ describe('AdminView', () => {
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(PropDetailView, { props: { mode: 'create' } })
     await vi.waitFor(() => expect(wrapper.find('#reservation-start-date').exists()).toBe(true))
-    await wrapper.get('#reservation-start-date').setValue('2026-12-10')
-    await wrapper.get('#reservation-end-date').setValue('2026-12-12')
+    await wrapper.get('#reservation-start-date').setValue('10.12.2026')
+    await wrapper.get('#reservation-start-date').trigger('blur')
+    await wrapper.get('#reservation-end-date').setValue('12.12.2026')
+    await wrapper.get('#reservation-end-date').trigger('blur')
     await wrapper.get('form').trigger('submit')
 
     await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text())
@@ -1069,8 +1073,10 @@ describe('AdminView', () => {
     await wrapper.findAll('button')
       .find((button) => button.text() === 'Redigér')
       ?.trigger('click')
-    await wrapper.get('#reservation-start-date').setValue('2026-12-10')
-    await wrapper.get('#reservation-end-date').setValue('2026-12-12')
+    await wrapper.get('#reservation-start-date').setValue('10.12.2026')
+    await wrapper.get('#reservation-start-date').trigger('blur')
+    await wrapper.get('#reservation-end-date').setValue('12.12.2026')
+    await wrapper.get('#reservation-end-date').trigger('blur')
     await wrapper.get('form').trigger('submit')
 
     await vi.waitFor(() => {

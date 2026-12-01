@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StyledDropdown from '../components/StyledDropdown.vue'
+import StyledDatePicker from '../components/StyledDatePicker.vue'
 import PropCard from '../components/PropCard.vue'
 import {
   getAssociationDirectory,
@@ -16,6 +17,7 @@ const searchQuery = ref('')
 const associationId = ref('')
 const fromDate = ref('')
 const toDate = ref('')
+const datePickerResetKey = ref(0)
 const hasSearched = ref(false)
 const associations = ref<AssociationDirectoryEntry[]>([])
 const associationOptions = computed(() => [
@@ -105,6 +107,7 @@ function resetSearch(): void {
   associationId.value = ''
   fromDate.value = ''
   toDate.value = ''
+  datePickerResetKey.value++
   hasSearched.value = false
   isSearching.value = false
   results.value = []
@@ -179,24 +182,26 @@ function resetSearch(): void {
               size="medium"
             />
           </div>
-          <label class="grid min-w-0 gap-2 text-base font-bold" for="from-date">
-            <span>Fra dato <span class="font-normal text-gray-medium">(valgfrit)</span></span>
-            <input
+          <div class="grid min-w-0 content-start gap-2 text-base font-bold">
+            <label for="from-date">Fra dato <span class="font-normal text-gray-medium">(valgfrit)</span></label>
+            <StyledDatePicker
+              :key="`from-${datePickerResetKey}`"
               id="from-date"
               v-model="fromDate"
-              class="h-[50px] w-full min-w-0 rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
-              type="date"
+              label="Fra dato"
+              size="medium"
             />
-          </label>
-          <label class="grid min-w-0 gap-2 text-base font-bold" for="to-date">
-            <span>Til dato <span class="font-normal text-gray-medium">(valgfrit)</span></span>
-            <input
+          </div>
+          <div class="grid min-w-0 content-start gap-2 text-base font-bold">
+            <label for="to-date">Til dato <span class="font-normal text-gray-medium">(valgfrit)</span></label>
+            <StyledDatePicker
+              :key="`to-${datePickerResetKey}`"
               id="to-date"
               v-model="toDate"
-              class="h-[50px] w-full min-w-0 rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
-              type="date"
+              label="Til dato"
+              size="medium"
             />
-          </label>
+          </div>
         </div>
         <p v-if="searchValidationError" class="mt-3 text-sm text-brand" role="alert">
           {{ searchValidationError }}
