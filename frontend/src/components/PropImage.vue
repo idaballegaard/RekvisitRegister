@@ -1,26 +1,34 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getPropImage } from '../services/association.service'
+import { getPropImage, getSearchPropImage } from '../services/association.service'
 import { UnauthorizedError } from '../services/auth.service'
 
 const props = withDefaults(
-  defineProps<{ propId: string; imageId: string; alt: string; fit?: 'contain' | 'cover' }>(),
-  { fit: 'contain' },
+  defineProps<{
+    propId: string
+    imageId: string
+    alt: string
+    fit?: 'contain' | 'cover'
+    source?: 'association' | 'search'
+  }>(),
+  { fit: 'contain', source: 'association' },
 )
 const router = useRouter()
 const imageUrl = ref('')
 const errorMessage = ref('')
 let generation = 0
 
-watch(() => [props.propId, props.imageId] as const, async ([propId, imageId], _previous, onCleanup) => {
+watch(() => [props.propId, props.imageId, props.source] as const, async ([propId, imageId, source], _previous, onCleanup) => {
   const current = ++generation
   if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
   imageUrl.value = ''
   errorMessage.value = ''
   onCleanup(() => { generation++ })
   try {
-    const image = await getPropImage(propId, imageId)
+    const image = source === 'search'
+      ? await getSearchPropImage(propId, imageId)
+      : await getPropImage(propId, imageId)
     if (current !== generation) return
     imageUrl.value = URL.createObjectURL(image)
   } catch (error) {

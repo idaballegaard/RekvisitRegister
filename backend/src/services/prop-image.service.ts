@@ -115,6 +115,21 @@ export async function readPropImage(
   return readFile(path)
 }
 
+export async function readSearchPropImage(propId: string, imageId: string): Promise<Buffer> {
+  const path = imagePath(imageId)
+  if (!/^[a-f\d]{24}$/i.test(propId)) throw new ImageNotFoundError()
+  const prop = await getDatabase().collection<PropDocument>('prop')
+    .findOne(
+      { _id: new ObjectId(propId), availability: true, imageIds: imageId },
+      { projection: { associationId: 1 } },
+    )
+  if (!prop) throw new ImageNotFoundError()
+  const association = await getDatabase().collection('associations')
+    .findOne({ _id: prop.associationId }, { projection: { _id: 1 } })
+  if (!association) throw new ImageNotFoundError()
+  return readFile(path)
+}
+
 export async function deletePropImage(
   associationId: string,
   propId: string,

@@ -21,7 +21,8 @@ async function mountAt(path: string) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', name: 'login', component },
+      { path: '/', name: 'home', component },
+      { path: '/login', name: 'login', component },
       { path: '/profile', name: 'profile', component, meta: { requiresAuth: true } },
       { path: '/admin', name: 'admin', component, meta: { requiresAuth: true } },
       { path: '/admin/props/new', name: 'admin-prop-create', component, meta: { requiresAuth: true } },
@@ -41,17 +42,19 @@ describe('site navigation', () => {
   })
 
   it('is hidden on login and shown on authenticated pages', async () => {
-    const { wrapper, router } = await mountAt('/')
+    const { wrapper, router } = await mountAt('/login')
     expect(wrapper.find('[aria-label="Hovednavigation"]').exists()).toBe(false)
     await router.push('/profile')
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[aria-label="Hovednavigation"]').exists()).toBe(true)
     await router.push('/')
     await wrapper.vm.$nextTick()
-    expect(wrapper.find('[aria-label="Hovednavigation"]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label="Hovednavigation"]').exists()).toBe(true)
+    expect(wrapper.get('[aria-label="Hovednavigation"] [aria-current="page"]').text()).toBe('Rekvisitter')
   })
 
   it.each([
+    ['/', 'Rekvisitter'],
     ['/profile', 'Profil'],
     ['/admin', 'Adminpanel'],
     ['/admin/props/new', 'Adminpanel'],
@@ -63,8 +66,9 @@ describe('site navigation', () => {
     expect(nav.get('[aria-current="page"]').text()).toBe(active)
     expect(nav.get('a[href="/profile"]').text()).toBe('Profil')
     expect(nav.get('a[href="/admin"]').text()).toBe('Adminpanel')
+    expect(nav.get('a[href="/"]').text()).toBe('Rekvisitter')
     expect(nav.findAll('[aria-disabled="true"]').map((item) => item.text()))
-      .toEqual(['Rekvisitter', 'Teaterforeninger'])
+      .toEqual(['Teaterforeninger'])
   })
 
   it.each([

@@ -8,6 +8,35 @@ describe('router authentication guard', () => {
     await router.push('/')
   })
 
+  it('redirects to login when the home page has no access token', async () => {
+    await router.push('/')
+
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/')
+  })
+
+  it('keeps the login page available at its own route', async () => {
+    await router.push('/login')
+
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it.each(['/reset-password', '/verify-email', '/accept-invitation'])(
+    'keeps the access route %s available without authentication',
+    async (path) => {
+      await router.push(path)
+
+      expect(router.currentRoute.value.path).toBe(path)
+    },
+  )
+
+  it('allows the home page when an access token is present', async () => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    await router.push('/')
+
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
   it('redirects to login when the profile has no access token', async () => {
     await router.push('/profile')
 

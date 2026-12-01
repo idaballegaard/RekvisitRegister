@@ -14,7 +14,7 @@ const { routerPush, routerReplace, routeState } = vi.hoisted(() => ({
   routerReplace: vi.fn(),
   routeState: {
     params: { propId: '6b002a5c3c49f74ff7188de8' },
-    query: { token: 'a'.repeat(64), tab: '', q: 'stol' },
+    query: { token: 'a'.repeat(64), tab: '', q: 'stol', redirect: '' },
   },
 }))
 
@@ -100,6 +100,7 @@ describe('LoginView', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     routerPush.mockReset()
+    routeState.query.redirect = ''
     sessionStorage.clear()
   })
 
@@ -152,6 +153,32 @@ describe('LoginView', () => {
       body: JSON.stringify({ userName: 'ada.l', password: 'a-long-passphrase' }),
     })
     expect(sessionStorage.getItem('rekvisit-register.access-token')).toBe('test-access-token')
+  })
+
+  it('returns to the requested internal page after logging in', async () => {
+    routeState.query.redirect = '/'
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      tokenType: 'Bearer',
+      expiresIn: 900,
+      accessToken: 'test-access-token',
+      user: {
+        userId: '0123456789abcdef01234567',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        userName: 'ada.l',
+        role: 'associationAdmin',
+        associationId: 'fedcba9876543210fedcba98',
+      },
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+    const wrapper = mount(LoginView)
+
+    await wrapper.get('input[name="userName"]').setValue('ada.l')
+    await wrapper.get('input[name="password"]').setValue('a-long-passphrase')
+    await wrapper.get('form').trigger('submit')
+
+    await vi.waitFor(() => {
+      expect(routerPush).toHaveBeenCalledWith('/')
+    })
   })
 
   it('shows backend login errors', async () => {
@@ -385,7 +412,10 @@ describe('AdminView', () => {
     await wrapper.get('#user-last-name').setValue('Hopper')
     await wrapper.get('#user-user-name').setValue('grace.hopper')
     await wrapper.get('#user-email').setValue('grace@example.dk')
-    await wrapper.get('#user-role').setValue('propManager')
+    await wrapper.get('#user-role').trigger('click')
+    await wrapper.findAll('[role="option"]')
+      .find((option) => option.text() === 'Rekvisitansvarlig')!
+      .trigger('click')
     await wrapper.get('#association-user-form').trigger('submit')
 
     await vi.waitFor(() => expect(wrapper.text()).toContain('Invitationen er sendt.'))
@@ -469,8 +499,8 @@ describe('AdminView', () => {
       .toBe('Billedområde for Træstol')
     expect(firstProp.get('[role="img"]').classes()).toContain('h-[120px]')
     expect(firstProp.get('[role="img"]').classes()).toContain('overflow-hidden')
-    expect(firstProp.classes()).toContain('hover:border-brand')
-    expect(firstProp.classes()).toContain('hover:shadow-md')
+    expect(firstProp.get('button').classes()).toContain('hover:border-brand')
+    expect(firstProp.get('button').classes()).toContain('hover:shadow-md')
     expect(wrapper.get('[aria-label="Foreningens rekvisitter"]').classes())
       .toContain('lg:grid-cols-4')
     expect(firstProp.text()).toContain('Mørk træstol med polstret sæde.')
@@ -628,7 +658,10 @@ describe('AdminView', () => {
     await wrapper.get('input[aria-label="Højde"]').setValue('90')
     await wrapper.get('input[aria-label="Bredde"]').setValue('45')
     await wrapper.get('input[aria-label="Dybde"]').setValue('45')
-    await wrapper.get('#prop-storage-location').setValue(createdProp.storageLocationId)
+    await wrapper.get('#prop-storage-location').trigger('click')
+    await wrapper.findAll('[role="option"]')
+      .find((option) => option.text() === 'Industrivej 7, 6740 Bramming')!
+      .trigger('click')
     await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => expect(routerPush).toHaveBeenCalledWith({
       name: 'admin-prop-detail',
@@ -677,7 +710,10 @@ describe('AdminView', () => {
     await wrapper.get('input[aria-label="Højde"]').setValue('90')
     await wrapper.get('input[aria-label="Bredde"]').setValue('45')
     await wrapper.get('input[aria-label="Dybde"]').setValue('45')
-    await wrapper.get('#prop-storage-location').setValue(createdProp.storageLocationId)
+    await wrapper.get('#prop-storage-location').trigger('click')
+    await wrapper.findAll('[role="option"]')
+      .find((option) => option.text() === 'Industrivej 7, 6740 Bramming')!
+      .trigger('click')
     await wrapper.get('#reservation-start-date').setValue('2026-12-10')
     await wrapper.get('#reservation-end-date').setValue('2026-12-12')
     await wrapper.get('form').trigger('submit')

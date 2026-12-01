@@ -12,6 +12,26 @@ export interface AssociationProfile {
   storageLocations: StorageLocation[]
 }
 
+export interface AssociationDirectoryEntry {
+  id: string
+  name: string
+}
+
+export interface PublicPropSearchResult {
+  id: string
+  name: string
+  description: string
+  imageIds: string[]
+  association: AssociationDirectoryEntry
+}
+
+export interface PublicPropSearchInput {
+  q?: string
+  associationId?: string
+  fromDate?: string
+  toDate?: string
+}
+
 export interface StorageLocation {
   id: string
   address: string
@@ -118,6 +138,31 @@ function isAssociationProfile(value: unknown): value is AssociationProfile {
       association.contactPerson === null
       || isAssociationContactPerson(association.contactPerson)
     )
+}
+
+function isAssociationDirectoryEntry(value: unknown): value is AssociationDirectoryEntry {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const association = value as Partial<AssociationDirectoryEntry>
+  return typeof association.id === 'string'
+    && /^[a-f\d]{24}$/i.test(association.id)
+    && typeof association.name === 'string'
+    && association.name.trim().length > 0
+}
+
+function isPublicPropSearchResult(value: unknown): value is PublicPropSearchResult {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const result = value as Partial<PublicPropSearchResult>
+  return typeof result.id === 'string'
+    && /^[a-f\d]{24}$/i.test(result.id)
+    && typeof result.name === 'string'
+    && typeof result.description === 'string'
+    && Array.isArray(result.imageIds)
+    && result.imageIds.every((id) => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id))
+    && isAssociationDirectoryEntry(result.association)
 }
 
 function isStorageLocation(value: unknown): value is StorageLocation {
@@ -368,10 +413,13 @@ async function imageRequest(
   method: 'GET' | 'POST' | 'DELETE',
   imageId?: string,
   file?: File,
+  source: 'association' | 'search' = 'association',
 ): Promise<Response> {
   const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
   if (!accessToken) throw new UnauthorizedError('Du er ikke logget ind.')
-  const path = `/api/associations/current/props/${encodeURIComponent(propId)}/images`
+  const path = source === 'search'
+    ? `/api/props/${encodeURIComponent(propId)}/images`
+    : `/api/associations/current/props/${encodeURIComponent(propId)}/images`
   let response: Response
   try {
     response = await fetch(imageId ? `${path}/${encodeURIComponent(imageId)}` : path, {
@@ -417,6 +465,11 @@ export async function uploadPropImage(propId: string, file: File): Promise<strin
 
 export async function getPropImage(propId: string, imageId: string): Promise<Blob> {
   const response = await imageRequest(propId, 'GET', imageId)
+  return response.blob()
+}
+
+export async function getSearchPropImage(propId: string, imageId: string): Promise<Blob> {
+  const response = await imageRequest(propId, 'GET', imageId, undefined, 'search')
   return response.blob()
 }
 
@@ -529,6 +582,112 @@ async function requestAssociation(
 
 export function getCurrentAssociation(): Promise<AssociationProfile> {
   return requestAssociation('GET')
+}
+
+export async function getAssociationDirectory(): Promise<AssociationDirectoryEntry[]> {
+  const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!accessToken) {
+    throw new UnauthorizedError('Du er ikke logget ind.')
+  }
+
+  let response: Response
+  try {
+    response = await fetch('/api/associations', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+  } catch {
+    throw new Error('Kunne ikke kontakte serveren. Kontrollér, at backend kører.')
+  }
+
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new Error('Serveren returnerede et ugyldigt svar.')
+  }
+
+  if (response.status === 401) {
+    clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
+  }
+  if (!response.ok) {
+    if (
+      typeof body === 'object'
+      && body !== null
+      && 'error' in body
+      && typeof body.error === 'string'
+    ) {
+      throw new Error(body.error)
+    }
+    throw new Error(`Foreningerne kunne ikke hentes (HTTP ${response.status}).`)
+  }
+  if (
+    typeof body !== 'object'
+    || body === null
+    || !('associations' in body)
+    || !Array.isArray(body.associations)
+    || !body.associations.every(isAssociationDirectoryEntry)
+  ) {
+    throw new Error('Serveren returnerede ugyldige foreningsoplysninger.')
+  }
+  return body.associations
+}
+
+export async function searchPublicProps(
+  input: PublicPropSearchInput,
+): Promise<PublicPropSearchResult[]> {
+  const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!accessToken) {
+    throw new UnauthorizedError('Du er ikke logget ind.')
+  }
+
+  const params = new URLSearchParams()
+  if (input.q) params.set('q', input.q)
+  if (input.associationId) params.set('associationId', input.associationId)
+  if (input.fromDate) params.set('fromDate', input.fromDate)
+  if (input.toDate) params.set('toDate', input.toDate)
+
+  let response: Response
+  try {
+    response = await fetch(`/api/props/search?${params.toString()}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+  } catch {
+    throw new Error('Kunne ikke kontakte serveren. Kontrollér, at backend kører.')
+  }
+
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new Error('Serveren returnerede et ugyldigt svar.')
+  }
+
+  if (response.status === 401) {
+    clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
+  }
+  if (!response.ok) {
+    if (
+      typeof body === 'object'
+      && body !== null
+      && 'error' in body
+      && typeof body.error === 'string'
+    ) {
+      throw new Error(body.error)
+    }
+    throw new Error(`Rekvisitterne kunne ikke søges frem (HTTP ${response.status}).`)
+  }
+  if (
+    typeof body !== 'object'
+    || body === null
+    || !('results' in body)
+    || !Array.isArray(body.results)
+    || !body.results.every(isPublicPropSearchResult)
+  ) {
+    throw new Error('Serveren returnerede ugyldige søgeresultater.')
+  }
+  return body.results
 }
 
 export async function getCurrentAssociationProps(): Promise<AssociationProp[]> {

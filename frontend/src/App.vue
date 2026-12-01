@@ -8,7 +8,7 @@ const route = useRoute()
 
 <template>
   <div class="flex min-h-screen min-h-[100svh] flex-col bg-white font-sans text-gray-dark">
-    <SiteNavbar v-if="route.meta.requiresAuth" />
+    <SiteNavbar v-if="route.meta.requiresAuth || route.name === 'home'" />
     <div class="flex flex-1 flex-col">
       <RouterView v-slot="{ Component }">
         <component :is="Component" class="flex-1" />

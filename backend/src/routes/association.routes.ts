@@ -1,7 +1,9 @@
+import { rateLimit } from 'express-rate-limit'
 import { Router, raw } from 'express'
 import {
   getCurrentAssociation,
   getCurrentAssociationProps,
+  getAssociations,
   postCurrentAssociationProp,
   patchCurrentAssociationProp,
   deleteCurrentAssociationProp,
@@ -12,7 +14,7 @@ import {
 } from '../controllers/association.controller.ts'
 import { requireAuthentication, requirePermission } from '../middleware/auth.middleware.ts'
 import { PERMISSIONS } from '../models/user.model.ts'
-import { deleteImage, getImage, imageErrorHandler, uploadImage } from '../controllers/prop-image.controller.ts'
+import { deleteImage, getImage, getSearchImage, imageErrorHandler, uploadImage } from '../controllers/prop-image.controller.ts'
 import {
   deleteCurrentPropReservation,
   getCurrentPropReservations,
@@ -24,9 +26,33 @@ import {
   postCurrentAssociationUserInvitation,
 } from '../controllers/association-user.controller.ts'
 import { getCurrentAssociationLoan, getCurrentAssociationLoans, patchCurrentAssociationLoan } from '../controllers/loan.controller.ts'
+import { getPublicPropSearchResults } from '../controllers/public-prop-search.controller.ts'
 
 const associationRouter = Router()
+const publicPropSearchRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_request, response) => {
+    response.status(429).json({ error: 'For mange søgninger. Prøv igen senere.' })
+  },
+})
 
+associationRouter.get(
+  '/props/search',
+  requireAuthentication,
+  publicPropSearchRateLimit,
+  getPublicPropSearchResults,
+)
+associationRouter.get('/associations', requireAuthentication, getAssociations)
+associationRouter.get(
+  '/props/:propId/images/:imageId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  getSearchImage,
+  imageErrorHandler,
+)
 associationRouter.get('/associations/current', requireAuthentication, getCurrentAssociation)
 associationRouter.get(
   '/associations/current/loans',

@@ -26,6 +26,15 @@ export async function findAssociationById(
     .findOne({ _id: associationId })
 }
 
+export async function findAssociations(): Promise<WithId<Pick<AssociationDocument, 'name'>>[]> {
+  return getDatabase()
+    .collection<AssociationDocument>('associations')
+    .find({})
+    .project<WithId<Pick<AssociationDocument, 'name'>>>({ name: 1 })
+    .sort({ name: 1, _id: 1 })
+    .toArray()
+}
+
 export async function updateAssociationById(
   associationId: ObjectId,
   association: Pick<AssociationDocument, 'name' | 'contactPerson'>,

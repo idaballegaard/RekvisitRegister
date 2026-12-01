@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PropImage from '../../components/PropImage.vue'
+import PropCard from '../../components/PropCard.vue'
 import type { CurrentUserProfile } from '../../services/auth.service'
 import type { useAssociationProps } from '../../composables/admin/useAssociationProps'
 
@@ -70,53 +70,16 @@ const { props, propSearch, isLoadingProps, propsErrorMessage, filteredProps, ope
       <li
         v-for="prop in filteredProps"
         :key="prop.id"
-        class="group overflow-hidden rounded-lg border border-[#e2e0e0] bg-white transition duration-200 hover:border-brand hover:shadow-md"
       >
-        <button
-          class="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand"
-          type="button"
-          :aria-label="`Åbn rekvisit ${prop.name}`"
-          @click="openProp(prop.id)"
-        >
-          <div
-            class="flex h-[120px] items-center justify-center overflow-hidden bg-[#f4f2ef]"
-            role="img"
-            :aria-label="`Billedområde for ${prop.name}`"
-          >
-            <PropImage
-              v-if="prop.imageIds?.[0]"
-              :prop-id="prop.id"
-              :image-id="prop.imageIds[0]"
-              :alt="`Billede af ${prop.name}`"
-              fit="cover"
-            />
-            <svg
-              v-else
-              class="size-6 text-[#a39789]"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              aria-hidden="true"
-            >
-              <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
-              <circle cx="8.5" cy="9" r="1.5" />
-              <path d="m20.5 15-5-5L6 19.5" />
-            </svg>
-          </div>
-          <div class="p-4">
-            <h3 class="text-lg font-bold">{{ prop.name }}</h3>
-            <p
-              v-if="prop.description"
-              class="mt-2 line-clamp-2 text-base leading-6 text-gray-medium"
-            >
-              {{ prop.description }}
-            </p>
-            <p v-else class="mt-2 line-clamp-2 text-base leading-6 text-gray-medium">
-              Ingen beskrivelse
-            </p>
-          </div>
-        </button>
+        <PropCard
+          clickable
+          :prop-id="prop.id"
+          :name="prop.name"
+          :description="prop.description"
+          :image-id="prop.imageIds?.[0]"
+          :image-placeholder-label="`Billedområde for ${prop.name}`"
+          @select="openProp(prop.id)"
+        />
       </li>
     </ul>
   </section>

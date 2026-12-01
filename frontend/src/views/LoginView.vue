@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { login, requestPasswordReset } from '../services/auth.service'
 
 const router = useRouter()
+const route = useRoute()
 const passwordVisible = ref(false)
 const userName = ref('')
 const password = ref('')
@@ -22,7 +23,14 @@ async function submitLogin(): Promise<void> {
   try {
     await login({ userName: userName.value, password: password.value })
     password.value = ''
-    await router.push({ name: 'profile' })
+    const redirect = route.query.redirect
+    const destination = typeof redirect === 'string'
+      && redirect.startsWith('/')
+      && !redirect.startsWith('//')
+      && !redirect.includes('\\')
+      ? redirect
+      : { name: 'profile' }
+    await router.push(destination)
   } catch (error) {
     errorMessage.value = error instanceof Error
       ? error.message
