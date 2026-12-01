@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import PropImage from '../components/PropImage.vue'
+import PropCard from '../components/PropCard.vue'
 import {
   getAssociationDirectory,
   searchPublicProps,
@@ -248,44 +248,15 @@ function resetSearch(): void {
             <li
               v-for="prop in results"
               :key="prop.id"
-              class="overflow-hidden rounded-lg border border-[#e2e0e0] bg-white"
             >
-              <article>
-                <div
-                  class="flex h-[120px] items-center justify-center overflow-hidden bg-[#f4f2ef]"
-                  :role="prop.imageIds[0] ? undefined : 'img'"
-                  :aria-label="prop.imageIds[0] ? undefined : `Intet billede af ${prop.name}`"
-                >
-                  <PropImage
-                    v-if="prop.imageIds[0]"
-                    :prop-id="prop.id"
-                    :image-id="prop.imageIds[0]"
-                    :alt="`Billede af ${prop.name}`"
-                    fit="cover"
-                    source="search"
-                  />
-                  <svg
-                    v-else
-                    class="size-6 text-[#a39789]"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    aria-hidden="true"
-                  >
-                    <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
-                    <circle cx="8.5" cy="9" r="1.5" />
-                    <path d="m20.5 15-5-5L6 19.5" />
-                  </svg>
-                </div>
-                <div class="p-4">
-                  <h3 class="text-lg font-bold">{{ prop.name }}</h3>
-                  <p class="mt-2 line-clamp-2 text-base leading-6 text-gray-medium">
-                    {{ prop.description || 'Ingen beskrivelse' }}
-                  </p>
-                  <p class="mt-3 text-sm text-gray-medium">{{ prop.association.name }}</p>
-                </div>
-              </article>
+              <PropCard
+                :prop-id="prop.id"
+                :name="prop.name"
+                :description="prop.description"
+                :image-id="prop.imageIds[0]"
+                image-source="search"
+                :association-name="prop.association.name"
+              />
             </li>
           </ul>
         </div>
