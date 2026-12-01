@@ -2,13 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import HomeView from '../views/HomeView.vue'
 
-const { getAssociationDirectoryMock, routerReplace } = vi.hoisted(() => ({
+const { getAssociationDirectoryMock, searchPublicPropsMock, routerReplace } = vi.hoisted(() => ({
   getAssociationDirectoryMock: vi.fn(),
+  searchPublicPropsMock: vi.fn(),
   routerReplace: vi.fn(),
 }))
 
 vi.mock('../services/association.service', () => ({
   getAssociationDirectory: getAssociationDirectoryMock,
+  searchPublicProps: searchPublicPropsMock,
 }))
 
 vi.mock('vue-router', () => ({
@@ -19,6 +21,8 @@ describe('HomeView', () => {
   beforeEach(() => {
     getAssociationDirectoryMock.mockReset()
     getAssociationDirectoryMock.mockResolvedValue([])
+    searchPublicPropsMock.mockReset()
+    searchPublicPropsMock.mockResolvedValue([])
     routerReplace.mockReset()
   })
 
@@ -68,20 +72,94 @@ describe('HomeView', () => {
     expect(wrapper.get('#association-filter').text()).toContain('Skarntyden')
   })
 
-  it('shows the unavailable search status on submit and resets all search fields', async () => {
+  it('submits the selected search filters and renders matching prop cards', async () => {
+    getAssociationDirectoryMock.mockResolvedValue([
+      { id: 'fedcba9876543210fedcba98', name: 'Skarntyden' },
+    ])
+    searchPublicPropsMock.mockResolvedValue([{
+      id: '0123456789abcdef01234567',
+      name: 'Bordlampe',
+      description: 'Lampe med messingfod.',
+      association: {
+        id: 'fedcba9876543210fedcba98',
+        name: 'Skarntyden',
+      },
+    }])
     const wrapper = mount(HomeView)
 
     await wrapper.get('input[type="search"]').setValue('lampe')
-    await wrapper.get('input[type="date"]').setValue('2026-12-01')
+    await wrapper.get('#association-filter').setValue('fedcba9876543210fedcba98')
+    await wrapper.get('#from-date').setValue('2026-12-01')
+    await wrapper.get('#to-date').setValue('2026-12-31')
     await wrapper.get('form').trigger('submit')
+    await flushPromises()
 
-    expect(wrapper.get('[role="status"]').text())
-      .toBe('Fællessøgning efter rekvisitter er endnu ikke tilgængelig.')
+    expect(searchPublicPropsMock).toHaveBeenCalledWith({
+      q: 'lampe',
+      associationId: 'fedcba9876543210fedcba98',
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+    })
+    expect(wrapper.get('h3').text()).toBe('Bordlampe')
+    expect(wrapper.text()).toContain('Skarntyden')
+    expect(wrapper.text()).toContain('1 rekvisit fundet')
 
     await wrapper.get('button[type="button"]').trigger('click')
 
     expect(wrapper.get('input[type="search"]').element).toHaveProperty('value', '')
     expect(wrapper.get('input[type="date"]').element).toHaveProperty('value', '')
     expect(wrapper.text()).toContain('Rekvisitter på tværs af foreningerne vises her.')
+  })
+
+  it('requires a search term or association before sending a request', async () => {
+    const wrapper = mount(HomeView)
+
+    await wrapper.get('form').trigger('submit')
+
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      'Skriv et søgeord, eller vælg en forening.',
+    )
+  })
+
+  it('requires both dates and rejects an invalid date range', async () => {
+    const wrapper = mount(HomeView)
+    await wrapper.get('input[type="search"]').setValue('stol')
+
+    await wrapper.get('#from-date').setValue('2026-12-10')
+    await wrapper.get('form').trigger('submit')
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Vælg både fra- og til-dato')
+
+    await wrapper.get('#to-date').setValue('2026-12-01')
+    await wrapper.get('form').trigger('submit')
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Til-datoen skal være')
+  })
+
+  it('shows an empty state when the search has no matches', async () => {
+    const wrapper = mount(HomeView)
+    await wrapper.get('input[type="search"]').setValue('ukendt')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(searchPublicPropsMock).toHaveBeenCalledWith({ q: 'ukendt' })
+    expect(wrapper.get('[role="status"]').text()).toBe('Ingen rekvisitter matcher søgningen.')
+  })
+
+  it('shows search errors and redirects to login when the session has expired', async () => {
+    const wrapper = mount(HomeView)
+    await wrapper.get('input[type="search"]').setValue('lampe')
+    searchPublicPropsMock.mockRejectedValueOnce(new Error('Søgetjenesten er ikke tilgængelig.'))
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Søgetjenesten er ikke tilgængelig.')
+
+    const { UnauthorizedError } = await import('../services/auth.service')
+    searchPublicPropsMock.mockRejectedValueOnce(new UnauthorizedError('Login udløbet'))
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(routerReplace).toHaveBeenCalledWith({ name: 'login', query: { redirect: '/' } })
   })
 })

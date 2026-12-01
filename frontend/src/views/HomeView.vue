@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { getAssociationDirectory, type AssociationDirectoryEntry } from '../services/association.service'
+import {
+  getAssociationDirectory,
+  searchPublicProps,
+  type AssociationDirectoryEntry,
+  type PublicPropSearchResult,
+} from '../services/association.service'
 import { UnauthorizedError } from '../services/auth.service'
 
 const router = useRouter()
@@ -13,6 +18,11 @@ const hasSearched = ref(false)
 const associations = ref<AssociationDirectoryEntry[]>([])
 const isLoadingAssociations = ref(true)
 const associationsError = ref('')
+const results = ref<PublicPropSearchResult[]>([])
+const isSearching = ref(false)
+const searchError = ref('')
+const searchValidationError = ref('')
+let searchRequestId = 0
 
 async function loadAssociations(): Promise<void> {
   isLoadingAssociations.value = true
@@ -34,16 +44,62 @@ async function loadAssociations(): Promise<void> {
 
 onMounted(loadAssociations)
 
-function submitSearch(): void {
+async function submitSearch(): Promise<void> {
+  searchValidationError.value = ''
+  searchError.value = ''
+  if (!searchQuery.value && !associationId.value) {
+    searchValidationError.value = 'Skriv et søgeord, eller vælg en forening.'
+    return
+  }
+  if (Boolean(fromDate.value) !== Boolean(toDate.value)) {
+    searchValidationError.value = 'Vælg både fra- og til-dato for at søge på ledighed.'
+    return
+  }
+  if (fromDate.value && toDate.value && fromDate.value > toDate.value) {
+    searchValidationError.value = 'Til-datoen skal være samme dag som eller efter fra-datoen.'
+    return
+  }
+
+  const requestId = ++searchRequestId
   hasSearched.value = true
+  isSearching.value = true
+  results.value = []
+  try {
+    const searchResults = await searchPublicProps({
+      ...(searchQuery.value ? { q: searchQuery.value } : {}),
+      ...(associationId.value ? { associationId: associationId.value } : {}),
+      ...(fromDate.value ? { fromDate: fromDate.value, toDate: toDate.value } : {}),
+    })
+    if (requestId === searchRequestId) {
+      results.value = searchResults
+    }
+  } catch (error) {
+    if (requestId !== searchRequestId) return
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login', query: { redirect: '/' } })
+      return
+    }
+    searchError.value = error instanceof Error
+      ? error.message
+      : 'Søgningen kunne ikke gennemføres.'
+  } finally {
+    if (requestId === searchRequestId) {
+      isSearching.value = false
+    }
+  }
 }
 
 function resetSearch(): void {
+  searchRequestId++
   searchQuery.value = ''
   associationId.value = ''
   fromDate.value = ''
   toDate.value = ''
   hasSearched.value = false
+  isSearching.value = false
+  results.value = []
+  searchError.value = ''
+  searchValidationError.value = ''
 }
 </script>
 
@@ -90,10 +146,12 @@ function resetSearch(): void {
               />
             </div>
             <button
-              class="h-14 shrink-0 rounded-md bg-brand px-8 text-lg font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand max-[540px]:w-full"
+              class="h-14 shrink-0 rounded-md bg-brand px-8 text-lg font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-70 max-[540px]:w-full"
               type="submit"
+              :disabled="isSearching"
+              :aria-busy="isSearching"
             >
-              Søg
+              {{ isSearching ? 'Søger…' : 'Søg' }}
             </button>
           </div>
         </div>
@@ -138,6 +196,9 @@ function resetSearch(): void {
             />
           </label>
         </div>
+        <p v-if="searchValidationError" class="mt-3 text-sm text-brand" role="alert">
+          {{ searchValidationError }}
+        </p>
         <p v-if="associationsError" class="mt-3 flex items-center gap-3 text-sm text-brand" role="alert">
           <span>{{ associationsError }}</span>
           <button
@@ -163,9 +224,61 @@ function resetSearch(): void {
 
       <section class="mt-10 border-t border-[#e2e0e0] pt-8" aria-labelledby="results-heading">
         <h2 id="results-heading" class="sr-only">Søgeresultater</h2>
-        <p v-if="hasSearched" class="py-8 text-center text-base text-gray-medium" role="status">
-          Fællessøgning efter rekvisitter er endnu ikke tilgængelig.
+        <p v-if="isSearching" class="py-8 text-center text-base text-gray-medium" role="status">
+          Søger efter rekvisitter…
         </p>
+        <p v-else-if="searchError" class="py-8 text-center text-base text-brand" role="alert">
+          {{ searchError }}
+        </p>
+        <p v-else-if="hasSearched && results.length === 0" class="py-8 text-center text-base text-gray-medium" role="status">
+          Ingen rekvisitter matcher søgningen.
+        </p>
+        <div v-else-if="hasSearched" aria-live="polite">
+          <p v-if="results.length === 50" class="mb-5 text-base text-gray-medium">
+            Viser de første 50 resultater.
+          </p>
+          <p v-else class="mb-5 text-base text-gray-medium">
+            {{ results.length }} {{ results.length === 1 ? 'rekvisit fundet' : 'rekvisitter fundet' }}
+          </p>
+          <ul
+            class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            aria-label="Søgeresultater"
+          >
+            <li
+              v-for="prop in results"
+              :key="prop.id"
+              class="overflow-hidden rounded-lg border border-[#e2e0e0] bg-white"
+            >
+              <article>
+                <div
+                  class="flex h-[120px] items-center justify-center overflow-hidden bg-[#f4f2ef]"
+                  role="img"
+                  :aria-label="`Intet billede af ${prop.name}`"
+                >
+                  <svg
+                    class="size-6 text-[#a39789]"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    aria-hidden="true"
+                  >
+                    <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+                    <circle cx="8.5" cy="9" r="1.5" />
+                    <path d="m20.5 15-5-5L6 19.5" />
+                  </svg>
+                </div>
+                <div class="p-4">
+                  <h3 class="text-lg font-bold">{{ prop.name }}</h3>
+                  <p class="mt-2 line-clamp-2 text-base leading-6 text-gray-medium">
+                    {{ prop.description || 'Ingen beskrivelse' }}
+                  </p>
+                  <p class="mt-3 text-sm text-gray-medium">{{ prop.association.name }}</p>
+                </div>
+              </article>
+            </li>
+          </ul>
+        </div>
         <p v-else class="py-8 text-center text-base text-gray-medium">
           Rekvisitter på tværs af foreningerne vises her.
         </p>
