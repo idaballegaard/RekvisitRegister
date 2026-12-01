@@ -43,7 +43,7 @@ export const openApiDocument = {
     '/props/search': {
       get: {
         summary: 'Søg i rekvisitter på tværs af foreninger',
-        description: 'Søg på navn eller beskrivelse. Når både fra- og til-dato er angivet, udelades rekvisitter med overlappende reservationer eller godkendte lån. Start- og slutdato er inkluderet.',
+        description: 'Søg delvist og uden forskel på store og små bogstaver i navn, beskrivelse og tags. Når både fra- og til-dato er angivet, udelades rekvisitter med overlappende reservationer eller godkendte lån. Start- og slutdato er inkluderet.',
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -51,7 +51,7 @@ export const openApiDocument = {
             in: 'query',
             required: false,
             schema: { type: 'string', minLength: 1, maxLength: 100 },
-            description: 'Søgetekst. Mindst q eller associationId skal angives.',
+            description: 'Søgetekst, der matches mod navn, beskrivelse og tags. Mindst q eller associationId skal angives.',
           },
           {
             name: 'associationId',

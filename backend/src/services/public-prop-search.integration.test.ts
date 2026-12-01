@@ -96,7 +96,10 @@ before(async () => {
     { _id: otherAssociationId, ...associations[1] },
   ])
   await getDatabase().collection('prop').insertMany([
-    createProp(propIds.available, associationId, { imageIds: [availableImageId] }),
+    createProp(propIds.available, associationId, {
+      imageIds: [availableImageId],
+      tags: ['lamp', 'oak-grain'],
+    }),
     createProp(propIds.reserved, associationId, { name: 'Reserved lamp' }),
     createProp(propIds.loaned, associationId, { name: 'Loaned lamp' }),
     createProp(propIds.disabled, associationId, {
@@ -231,6 +234,16 @@ test('public search treats regular-expression syntax as literal text', async () 
 
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { results: [] })
+})
+
+test('public search matches tags partially without case sensitivity', async () => {
+  const response = await fetch(`${baseUrl}/props/search?q=OAK-GRA`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  })
+
+  assert.equal(response.status, 200)
+  const body = await response.json() as { results: Array<{ id: string }> }
+  assert.deepEqual(body.results.map(({ id }) => id), [propIds.available.toHexString()])
 })
 
 test('public search requires authentication', async () => {

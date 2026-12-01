@@ -114,6 +114,7 @@ export async function searchPublicProps(
     match.$or = [
       { name: { $regex: escapedQuery, $options: 'i' } },
       { description: { $regex: escapedQuery, $options: 'i' } },
+      { tags: { $regex: escapedQuery, $options: 'i' } },
     ]
   }
 
