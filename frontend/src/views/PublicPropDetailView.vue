@@ -412,7 +412,7 @@ onMounted(loadDetails)
           <button v-if="requestSuccess" type="button" class="justify-self-start text-sm text-brand underline" @click="requestAnotherPeriod">
             Anmod om en anden periode
           </button>
-          <p class="text-sm text-gray-medium">Ejerforeningen skal godkende din anmodning, før lånet er aftalt.</p>
+          <p v-if="!isOwnAssociation" class="text-sm text-gray-medium">Ejerforeningen skal godkende din anmodning, før lånet er aftalt.</p>
         </form>
       </section>
     </article>

@@ -62,6 +62,25 @@ describe('loan request message', () => {
     wrapper.unmount()
   })
 
+  it.each([
+    { associationId: 'ABCDEF0123456789ABCDEF01', ownAssociation: true },
+    { associationId: 'fedcba9876543210fedcba98', ownAssociation: false },
+  ])('shows the appropriate loan message for association $associationId', async ({ associationId, ownAssociation }) => {
+    getProfile.mockResolvedValue({ associationId })
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+
+    expect(wrapper.text().includes('Du kan ikke anmode om lån af rekvisitter fra din egen forening.')).toBe(ownAssociation)
+    expect(wrapper.text().includes('Ejerforeningen skal godkende din anmodning, før lånet er aftalt.')).toBe(!ownAssociation)
+
+    await wrapper.get('#loan-from-date').setValue('01.01.2099')
+    await wrapper.get('#loan-from-date').trigger('blur')
+    await wrapper.get('#loan-to-date').setValue('02.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', ownAssociation)
+    wrapper.unmount()
+  })
+
   it('blocks overlapping pending requests and permits a different period', async () => {
     const detail = await getDetail()
     detail.pendingLoanPeriods = [{ startDate: '2099-01-10', endDate: '2099-01-12' }]
