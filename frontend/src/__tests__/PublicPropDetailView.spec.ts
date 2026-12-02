@@ -40,6 +40,7 @@ describe('loan request message', () => {
       storageLocation: { address: 'Teatergade 2', postalCode: '6700', city: 'Esbjerg' },
       association: { id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null },
       occupiedPeriods: [],
+      pendingLoanPeriods: [],
     })
     getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98' })
   })
@@ -58,6 +59,30 @@ describe('loan request message', () => {
     expect(wrapper.get('article').element.firstElementChild?.id).toBe('public-prop-heading')
     expect(wrapper.get('#public-prop-heading').text()).toBe('Stol')
     expect(wrapper.get('section[aria-labelledby="association-heading"]').text()).toContain('Teater')
+    wrapper.unmount()
+  })
+
+  it('blocks overlapping pending requests and permits a different period', async () => {
+    const detail = await getDetail()
+    detail.pendingLoanPeriods = [{ startDate: '2099-01-10', endDate: '2099-01-12' }]
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Din forenings ventende låneanmodninger')
+    await wrapper.get('#loan-from-date').setValue('09.01.2099')
+    await wrapper.get('#loan-from-date').trigger('blur')
+    await wrapper.get('#loan-to-date').setValue('10.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', true)
+    expect(wrapper.text()).toContain('overlapper den valgte periode')
+    await wrapper.get('form').trigger('submit')
+    expect(fetchMock).not.toHaveBeenCalled()
+    await wrapper.get('#loan-from-date').setValue('13.01.2099')
+    await wrapper.get('#loan-from-date').trigger('blur')
+    await wrapper.get('#loan-to-date').setValue('14.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', false)
     wrapper.unmount()
   })
 

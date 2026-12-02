@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express'
+import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
 import {
   getPublicPropDetail,
   PublicPropDetailsError,
@@ -8,7 +9,8 @@ import {
 export const getPublicPropDetailById: RequestHandler = async (request, response, next) => {
   try {
     const propId = typeof request.params.propId === 'string' ? request.params.propId : ''
-    const prop = await getPublicPropDetail(propId)
+    const prop = await getPublicPropDetail(propId, getAuthenticatedUser(request).associationId)
+    response.set('Cache-Control', 'private, no-store')
     response.json({ prop })
   } catch (error) {
     if (error instanceof PublicPropNotFoundError) {

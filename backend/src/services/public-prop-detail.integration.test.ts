@@ -13,6 +13,7 @@ import type { ReservationDocument } from '../models/reservation.model.ts'
 import type { StorageLocationDocument } from '../models/storage-location.model.ts'
 import associationRouter from '../routes/association.routes.ts'
 import { createAccessToken } from './access-token.service.ts'
+import { LoanRequestConflictError, requestPropLoan } from './loan.service.ts'
 
 const originalEnvironment = new Map(
   ['MONGODB_URI', 'MONGODB_DB_NAME', 'AUTH_TOKEN_SECRET']
@@ -297,11 +298,11 @@ test('loan requests store an optional message and make it available to both asso
     assert.equal(detailBody.loan.borrowerMessage, 'Hej!\nTil vores forestilling.')
   }
 
-  for (const borrowerMessage of ['', '   ', 'a'.repeat(2000)]) {
+  for (const [index, borrowerMessage] of ['', '   ', 'a'.repeat(2000)].entries()) {
     const result = await fetch(url, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ ...period, borrowerMessage }),
+      body: JSON.stringify({ startDate: dayOffset(110 + index * 3), endDate: dayOffset(111 + index * 3), borrowerMessage }),
     })
     assert.equal(result.status, 201)
     const resultBody = await result.json() as { loan: { id: string } }
@@ -309,4 +310,83 @@ test('loan requests store an optional message and make it available to both asso
       .findOne({ _id: new ObjectId(resultBody.loan.id) })
     assert.equal(loan?.borrowerMessage, borrowerMessage.trim() || undefined)
   }
+})
+
+test('pending requests block inclusive overlaps only for the same borrower and are private', async () => {
+  const borrower = borrowerAssociationId.toHexString()
+  const prop = propId.toHexString()
+  const pending = { startDate: dayOffset(200), endDate: dayOffset(202) }
+  const created = await requestPropLoan(borrower, prop, pending)
+
+  const detail = await fetch(`${baseUrl}/props/${prop}`, {
+    headers: { Authorization: `Bearer ${borrowerToken}` },
+  })
+  assert.equal(detail.headers.get('cache-control'), 'private, no-store')
+  const body = await detail.json() as { prop: { pendingLoanPeriods: { startDate: string; endDate: string }[] } }
+  assert.ok(body.prop.pendingLoanPeriods.some((period) => (
+    period.startDate === pending.startDate && period.endDate === pending.endDate
+  )))
+  const ownerDetail = await fetch(`${baseUrl}/props/${prop}`, {
+    headers: { Authorization: `Bearer ${ownerToken}` },
+  })
+  const ownerBody = await ownerDetail.json() as { prop: { pendingLoanPeriods: unknown[] } }
+  assert.deepEqual(ownerBody.prop.pendingLoanPeriods, [])
+
+  for (const period of [
+    pending,
+    { startDate: dayOffset(198), endDate: dayOffset(200) },
+    { startDate: dayOffset(202), endDate: dayOffset(204) },
+    { startDate: dayOffset(199), endDate: dayOffset(203) },
+  ]) {
+    await assert.rejects(requestPropLoan(borrower, prop, period), LoanRequestConflictError)
+  }
+  const response = await fetch(`${baseUrl}/props/${prop}/loans`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${borrowerToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(pending),
+  })
+  assert.equal(response.status, 409)
+  assert.match((await response.json() as { error: string }).error, /ventende låneanmodning/)
+
+  await requestPropLoan(borrower, prop, { startDate: dayOffset(203), endDate: dayOffset(204) })
+  const otherAssociation = new ObjectId()
+  await requestPropLoan(otherAssociation.toHexString(), prop, pending)
+  const otherToken = await createAccessToken({
+    userId: new ObjectId().toHexString(),
+    firstName: 'Anden',
+    lastName: 'Låner',
+    userName: 'other',
+    role: 'searchUser',
+    associationId: otherAssociation.toHexString(),
+  })
+  const otherDetail = await fetch(`${baseUrl}/props/${prop}`, {
+    headers: { Authorization: `Bearer ${otherToken}` },
+  })
+  const otherBody = await otherDetail.json() as { prop: { pendingLoanPeriods: unknown[] } }
+  assert.deepEqual(otherBody.prop.pendingLoanPeriods, [pending])
+  await getDatabase().collection<LoanDocument>('loan').updateOne(
+    { _id: new ObjectId(created.id) }, { $set: { status: 'Annulleret' } },
+  )
+  const replacement = await requestPropLoan(borrower, prop, pending)
+  await getDatabase().collection<LoanDocument>('loan').updateOne(
+    { _id: new ObjectId(replacement.id) }, { $set: { status: 'Afvist' } },
+  )
+  await requestPropLoan(borrower, prop, pending)
+})
+
+test('concurrent overlapping requests from the same association create only one loan', async () => {
+  const input = { startDate: dayOffset(300), endDate: dayOffset(301) }
+  const outcomes = await Promise.allSettled([
+    requestPropLoan(borrowerAssociationId.toHexString(), propId.toHexString(), input),
+    requestPropLoan(borrowerAssociationId.toHexString(), propId.toHexString(), input),
+  ])
+  assert.equal(outcomes.filter((result) => result.status === 'fulfilled').length, 1)
+  const rejected = outcomes.find((result) => result.status === 'rejected')
+  assert.ok(rejected && rejected.status === 'rejected' && rejected.reason instanceof LoanRequestConflictError)
+  assert.equal(await getDatabase().collection<LoanDocument>('loan').countDocuments({
+    propId,
+    borrowerAssociationId,
+    startDate: new Date(`${input.startDate}T00:00:00.000Z`),
+    status: 'Afventer svar',
+  }), 1)
 })

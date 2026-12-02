@@ -1,5 +1,25 @@
 import { expect, test } from '@playwright/test'
 
+function propDetail(pendingLoanPeriods: { startDate: string; endDate: string }[] = []) {
+  return { prop: {
+    id: '0123456789abcdef01234567',
+    name: 'Stol',
+    description: '',
+    imageIds: [],
+    dimensions: { height: 1, width: 1, depth: 1, unit: 'cm' },
+    quantity: 1,
+    colour: '',
+    historicalPeriod: '',
+    condition: '',
+    tags: [],
+    placement: '',
+    storageLocation: { address: 'Teatergade 2', postalCode: '6700', city: 'Esbjerg' },
+    association: { id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null },
+    occupiedPeriods: [],
+    pendingLoanPeriods,
+  } }
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') })
   await page.addInitScript(() => {
@@ -19,24 +39,54 @@ test.beforeEach(async ({ page }) => {
     } },
   }))
   await page.route('**/api/props/0123456789abcdef01234567', (route) => route.fulfill({
-    json: { prop: {
-      id: '0123456789abcdef01234567',
-      name: 'Stol',
-      description: '',
-      imageIds: [],
-      dimensions: { height: 1, width: 1, depth: 1, unit: 'cm' },
-      quantity: 1,
-      colour: '',
-      historicalPeriod: '',
-      condition: '',
-      tags: [],
-      placement: '',
-      storageLocation: { address: 'Teatergade 2', postalCode: '6700', city: 'Esbjerg' },
-      association: { id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null },
-      occupiedPeriods: [],
-    } },
+    json: propDetail(),
   }))
   await page.goto('/props/0123456789abcdef01234567')
+})
+
+test('pending requests remain blocked after reload and other periods are available', async ({ page }) => {
+  const pending: { startDate: string; endDate: string }[] = []
+  await page.unroute('**/api/props/0123456789abcdef01234567')
+  await page.route('**/api/props/0123456789abcdef01234567', (route) => route.fulfill({
+    json: propDetail(pending),
+  }))
+  let requests = 0
+  await page.route('**/api/props/0123456789abcdef01234567/loans', (route) => {
+    requests++
+    const body = route.request().postDataJSON() as { startDate: string; endDate: string }
+    pending.push({ startDate: body.startDate, endDate: body.endDate })
+    return route.fulfill({
+      status: 201,
+      json: { message: 'Låneanmodningen er sendt.', loan: {
+        id: 'abcdef0123456789abcdef01', ...body, status: 'Afventer svar',
+      } },
+    })
+  })
+  const from = page.getByLabel('Fra dato', { exact: true })
+  const to = page.getByLabel('Til dato', { exact: true })
+  await from.fill('10.12.2026')
+  await from.press('Tab')
+  await to.fill('12.12.2026')
+  await to.press('Tab')
+  await page.getByRole('button', { name: 'Anmod om lån' }).click()
+  await expect(page.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
+  await page.getByRole('button', { name: 'Anmod om en anden periode' }).click()
+  await expect(from).toHaveValue('')
+  await expect(page.getByText('Din forenings ventende låneanmodninger')).toBeVisible()
+  await page.reload()
+  await expect(page.getByText('Din forenings ventende låneanmodninger')).toBeVisible()
+  await from.fill('12.12.2026')
+  await from.press('Tab')
+  await to.fill('13.12.2026')
+  await to.press('Tab')
+  await expect(page.getByText('Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+  expect(requests).toBe(1)
+  await from.fill('13.12.2026')
+  await from.press('Tab')
+  await to.fill('14.12.2026')
+  await to.press('Tab')
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
 })
 
 for (const width of [1440, 390, 320]) {

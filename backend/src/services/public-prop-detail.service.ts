@@ -35,6 +35,7 @@ export interface PublicPropDetail {
     contactPerson: NonNullable<AssociationDocument['contactPerson']> | null
   }
   occupiedPeriods: PublicPropOccupiedPeriod[]
+  pendingLoanPeriods: { startDate: string; endDate: string }[]
 }
 
 function isValidId(value: string): boolean {
@@ -57,8 +58,9 @@ function hasValidContactPerson(
     && typeof value.phone === 'string'
 }
 
-export async function getPublicPropDetail(propId: string): Promise<PublicPropDetail> {
+export async function getPublicPropDetail(propId: string, borrowerAssociationId: string): Promise<PublicPropDetail> {
   if (!isValidId(propId)) throw new PublicPropNotFoundError()
+  if (!isValidId(borrowerAssociationId)) throw new PublicPropDetailsError('Foreningens oplysninger er ugyldige.')
   const database = getDatabase()
   const prop = await database.collection<PropDocument>('prop').findOne({
     _id: new ObjectId(propId),
@@ -109,13 +111,22 @@ export async function getPublicPropDetail(propId: string): Promise<PublicPropDet
 
   const today = new Date()
   today.setUTCHours(0, 0, 0, 0)
-  const [reservations, loans] = await Promise.all([
+  const [reservations, pendingLoans, loans] = await Promise.all([
     database.collection<ReservationDocument>('reservation')
       .find({ associationId: prop.associationId, propId: prop._id, endDate: { $gte: today } })
       .project<Pick<ReservationDocument, 'startDate' | 'endDate'> & { _id: ObjectId }>({
         startDate: 1,
         endDate: 1,
       })
+      .toArray(),
+    database.collection<LoanDocument>('loan')
+      .find({
+        propId: prop._id,
+        borrowerAssociationId: new ObjectId(borrowerAssociationId),
+        status: 'Afventer svar',
+        endDate: { $gte: today },
+      })
+      .project<Pick<LoanDocument, 'startDate' | 'endDate'>>({ startDate: 1, endDate: 1 })
       .toArray(),
     database.collection<LoanDocument>('loan')
       .find({ propId: prop._id, status: 'Godkendt', endDate: { $gte: today } })
@@ -163,5 +174,9 @@ export async function getPublicPropDetail(propId: string): Promise<PublicPropDet
       contactPerson: association.contactPerson ?? null,
     },
     occupiedPeriods,
+    pendingLoanPeriods: pendingLoans.map((loan) => ({
+      startDate: formatPeriodDate(loan.startDate),
+      endDate: formatPeriodDate(loan.endDate),
+    })).sort((a, b) => a.startDate.localeCompare(b.startDate) || a.endDate.localeCompare(b.endDate)),
   }
 }

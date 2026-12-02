@@ -122,7 +122,7 @@ export const openApiDocument = {
     '/props/{propId}': {
       get: {
         summary: 'Hent detaljer om en tilgængelig rekvisit',
-        description: 'Returnerer rekvisitoplysninger, ejerforeningens kontaktoplysninger, lageradresse, placering og fremtidige reserverede eller godkendte udlånsperioder. Lageroplysningerne er synlige for indloggede søgebrugere.',
+        description: 'Returnerer rekvisitoplysninger, ejerforeningens kontaktoplysninger, lageradresse, placering, optagede perioder og den indloggede forenings ventende låneperioder.',
         security: [{ bearerAuth: [] }],
         parameters: [{
           name: 'propId',
@@ -144,7 +144,7 @@ export const openApiDocument = {
                       required: [
                         'id', 'name', 'description', 'imageIds', 'dimensions', 'quantity',
                         'colour', 'historicalPeriod', 'condition', 'tags', 'placement',
-                        'storageLocation', 'association', 'occupiedPeriods',
+                        'storageLocation', 'association', 'occupiedPeriods', 'pendingLoanPeriods',
                       ],
                       properties: {
                         id: { type: 'string' },
@@ -206,6 +206,18 @@ export const openApiDocument = {
                             },
                           },
                         },
+                        pendingLoanPeriods: {
+                          type: 'array',
+                          description: 'Fremtidige ventende låneanmodninger fra brugerens egen forening.',
+                          items: {
+                            type: 'object',
+                            required: ['startDate', 'endDate'],
+                            properties: {
+                              startDate: { type: 'string', format: 'date' },
+                              endDate: { type: 'string', format: 'date' },
+                            },
+                          },
+                        },
                       },
                     },
                   },
@@ -222,7 +234,7 @@ export const openApiDocument = {
     '/props/{propId}/loans': {
       post: {
         summary: 'Anmod om at låne en rekvisit',
-        description: 'Opretter en låneanmodning med status Afventer svar. Perioden afvises, hvis rekvisitten er reserveret eller allerede udlånt i perioden.',
+        description: 'Opretter en låneanmodning med status Afventer svar. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
         security: [{ bearerAuth: [] }],
         parameters: [{
           name: 'propId',

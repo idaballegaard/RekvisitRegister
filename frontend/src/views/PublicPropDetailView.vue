@@ -35,12 +35,19 @@ const overlappingPeriods = computed(() => {
     period.startDate <= toDate.value && period.endDate >= fromDate.value
   ))
 })
+const overlappingPendingPeriods = computed(() => {
+  if (!fromDate.value || !toDate.value || fromDate.value > toDate.value) return []
+  return (prop.value?.pendingLoanPeriods ?? []).filter((period) => (
+    period.startDate <= toDate.value && period.endDate >= fromDate.value
+  ))
+})
 const canRequestLoan = computed(() => (
   !!fromDate.value
   && !!toDate.value
   && fromDate.value <= toDate.value
   && fromDate.value >= today
   && overlappingPeriods.value.length === 0
+  && overlappingPendingPeriods.value.length === 0
   && !isRequesting.value
   && !requestSuccess.value
   && !isOwnAssociation.value
@@ -92,6 +99,10 @@ async function submitLoanRequest(): Promise<void> {
     requestError.value = 'Rekvisitten er optaget i den valgte periode. Vælg andre datoer.'
     return
   }
+  if (overlappingPendingPeriods.value.length) {
+    requestError.value = 'Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.'
+    return
+  }
   if (isOwnAssociation.value) {
     requestError.value = 'Du kan ikke anmode om lån af en rekvisit fra din egen forening.'
     return
@@ -104,6 +115,7 @@ async function submitLoanRequest(): Promise<void> {
       endDate: toDate.value,
       borrowerMessage: borrowerMessage.value,
     })
+    prop.value?.pendingLoanPeriods.push({ startDate: fromDate.value, endDate: toDate.value })
     requestSuccess.value = 'Din låneanmodning er sendt til foreningen.'
   } catch (error) {
     if (error instanceof UnauthorizedError) {
@@ -116,6 +128,14 @@ async function submitLoanRequest(): Promise<void> {
   } finally {
     isRequesting.value = false
   }
+}
+
+function requestAnotherPeriod(): void {
+  fromDate.value = ''
+  toDate.value = ''
+  borrowerMessage.value = ''
+  requestSuccess.value = ''
+  requestError.value = ''
 }
 
 function formatDate(value: string): string {
@@ -280,6 +300,14 @@ onMounted(loadDetails)
             </li>
           </ul>
           <p v-else class="mt-3 text-sm text-gray-medium">Der er ingen kendte optagede perioder.</p>
+          <template v-if="prop.pendingLoanPeriods.length">
+            <h3 class="mt-6 text-sm font-semibold">Din forenings ventende låneanmodninger</h3>
+            <ul class="mt-3 grid gap-2 text-sm">
+              <li v-for="period in prop.pendingLoanPeriods" :key="`${period.startDate}-${period.endDate}`">
+                {{ formatDate(period.startDate) }} – {{ formatDate(period.endDate) }}
+              </li>
+            </ul>
+          </template>
         </div>
 
         <form class="grid content-start gap-4" @submit.prevent="submitLoanRequest">
@@ -310,6 +338,9 @@ onMounted(loadDetails)
           <p v-if="overlappingPeriods.length" class="text-sm text-brand" role="status">
             Rekvisitten er optaget i en del af den valgte periode.
           </p>
+          <p v-if="overlappingPendingPeriods.length" class="text-sm text-brand" role="status">
+            Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.
+          </p>
           <p v-if="isOwnAssociation" class="text-sm text-gray-medium">
             Du kan ikke anmode om lån af rekvisitter fra din egen forening.
           </p>
@@ -323,6 +354,9 @@ onMounted(loadDetails)
           >
             {{ isRequesting ? 'Sender anmodning…' : requestSuccess ? 'Anmodning sendt' : 'Anmod om lån' }}
             <span aria-hidden="true">→</span>
+          </button>
+          <button v-if="requestSuccess" type="button" class="justify-self-start text-sm text-brand underline" @click="requestAnotherPeriod">
+            Anmod om en anden periode
           </button>
           <p class="text-sm text-gray-medium">Ejerforeningen skal godkende din anmodning, før lånet er aftalt.</p>
         </form>

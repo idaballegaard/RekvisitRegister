@@ -1,7 +1,7 @@
 import { ObjectId, type WithId } from 'mongodb'
 import { withTransaction } from '../config/database.ts'
 import { LOAN_STATUSES, type AssociationLoan, type AssociationLoanDetail, type LoanDocument } from '../models/loan.model.ts'
-import { findLoanForAssociation, findLoanReferences, findLoansForAssociation, findOverlappingApprovedLoan } from '../repositories/loan.repository.ts'
+import { findLoanForAssociation, findLoanReferences, findLoansForAssociation, findOverlappingApprovedLoan, findOverlappingPendingLoan } from '../repositories/loan.repository.ts'
 import { findOverlappingReservation, lockAvailablePropForLoan, lockPropForLoan } from '../repositories/reservation.repository.ts'
 
 export class AssociationLoansError extends Error {}
@@ -86,6 +86,9 @@ export async function requestPropLoan(
     if (await findOverlappingReservation(prop.associationId, propObjectId, startDate, endDate, session)
       || await findOverlappingApprovedLoan(propObjectId, startDate, endDate, session)) {
       throw new LoanRequestConflictError('Rekvisitten er allerede reserveret eller udlånt i den valgte periode.')
+    }
+    if (await findOverlappingPendingLoan(propObjectId, borrowerId, startDate, endDate, session)) {
+      throw new LoanRequestConflictError('Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.')
     }
 
     const loan: LoanDocument = {

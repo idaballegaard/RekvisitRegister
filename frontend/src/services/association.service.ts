@@ -51,6 +51,7 @@ export interface PublicPropDetail {
     contactPerson: AssociationContactPerson | null
   }
   occupiedPeriods: PublicPropOccupiedPeriod[]
+  pendingLoanPeriods: { startDate: string; endDate: string }[]
 }
 
 export interface PublicPropSearchInput {
@@ -252,6 +253,12 @@ function isPublicPropDetail(value: unknown): value is PublicPropDetail {
     )
     && Array.isArray(prop.occupiedPeriods)
     && prop.occupiedPeriods.every(isPublicPropOccupiedPeriod)
+    && Array.isArray(prop.pendingLoanPeriods)
+    && prop.pendingLoanPeriods.every((period) => (
+      typeof period === 'object' && period !== null
+      && isDateOnly(period.startDate) && isDateOnly(period.endDate)
+      && period.startDate <= period.endDate
+    ))
 }
 
 function isStorageLocation(value: unknown): value is StorageLocation {
