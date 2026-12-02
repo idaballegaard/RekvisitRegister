@@ -1,0 +1,199 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const propId = '0123456789abcdef01234567'
+const association = { id: 'abcdef0123456789abcdef01', name: 'Skarntyden' }
+const prop = {
+  id: propId,
+  name: 'Træstol',
+  description: 'En stol til scenen.',
+  imageIds: [],
+  dimensions: { height: 90, width: 45, depth: 45, unit: 'cm' },
+  quantity: 1,
+  colour: 'Brun',
+  historicalPeriod: '',
+  condition: '',
+  tags: [],
+  placement: 'Ved reolen',
+  storageLocation: { address: 'Teatergade 2', postalCode: '6700', city: 'Esbjerg' },
+  association: {
+    ...association,
+    contactPerson: { name: 'Signe', email: 'signe@example.dk', phone: '+4512345678' },
+  },
+  occupiedPeriods: [] as { id: string; type: 'reservation' | 'loan'; startDate: string; endDate: string }[],
+  pendingLoanPeriods: [] as { startDate: string; endDate: string }[],
+}
+
+async function setupSearch(page: Page): Promise<void> {
+  await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') })
+  await page.addInitScript(() => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+  })
+  await page.route('**/api/auth/me', (route) => route.fulfill({
+    json: { user: {
+      userId: '0123456789abcdef01234568',
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      userName: 'ada',
+      email: 'ada@example.dk',
+      emailVerified: true,
+      role: 'searchUser',
+      associationId: 'fedcba9876543210fedcba98',
+      associationName: 'Låner',
+    } },
+  }))
+  await page.route('**/api/associations', (route) => route.fulfill({ json: { associations: [association] } }))
+  await page.route('**/api/props/search?*', (route) => route.fulfill({
+    json: { results: [{
+      id: propId, name: prop.name, description: prop.description, imageIds: [], association,
+    }] },
+  }))
+}
+
+async function searchAndOpen(page: Page): Promise<void> {
+  await page.goto('/')
+  await page.getByLabel('Hvad leder du efter?').fill('stol')
+  await page.getByRole('button', { name: 'Søg', exact: true }).click()
+  await expect(page.getByText('1 rekvisit fundet')).toBeVisible()
+  await page.getByRole('button', { name: 'Åbn rekvisit Træstol' }).click()
+  await expect(page).toHaveURL(new RegExp(`/props/${propId}$`))
+}
+
+async function fillLoan(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Åbn kalender for fra dato' }).click()
+  await page.getByRole('group', { name: 'Vælg fra dato' })
+    .locator('[aria-label="10. december 2026"]').click()
+  await page.getByRole('button', { name: 'Åbn kalender for til dato' }).click()
+  await page.getByRole('group', { name: 'Vælg til dato' })
+    .locator('[aria-label="12. december 2026"]').click()
+  await page.getByLabel('Besked til ejerforeningen').fill('Til vores forestilling')
+}
+
+for (const width of [1440, 390]) {
+  test(`search to loan request works at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await setupSearch(page)
+    await page.route(`**/api/props/${propId}`, (route) => route.fulfill({ json: { prop } }))
+    const requests: unknown[] = []
+    await page.route(`**/api/props/${propId}/loans`, (route) => {
+      const body = route.request().postDataJSON()
+      requests.push(body)
+      return route.fulfill({ status: 201, json: {
+        message: 'Låneanmodningen er sendt.',
+        loan: { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', startDate: body.startDate, endDate: body.endDate, status: 'Afventer svar' },
+      } })
+    })
+
+    await searchAndOpen(page)
+    await expect(page.getByRole('heading', { name: 'Træstol' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Ejerforening' })).toBeVisible()
+    await expect(page.getByText('Teatergade 2, 6700 Esbjerg')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    if (width < 500) {
+      const fromBox = await page.getByLabel('Fra dato', { exact: true }).boundingBox()
+      const toBox = await page.getByLabel('Til dato', { exact: true }).boundingBox()
+      expect(fromBox).not.toBeNull()
+      expect(toBox).not.toBeNull()
+      if (!fromBox || !toBox) throw new Error('Lånedatoerne er ikke synlige')
+      expect(toBox.y).toBeGreaterThanOrEqual(fromBox.y + fromBox.height)
+      expect(toBox.x + toBox.width).toBeLessThanOrEqual(width)
+    }
+    await fillLoan(page)
+    await page.getByRole('button', { name: 'Anmod om lån' }).click()
+    await expect(page.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Anmodning sendt' })).toBeDisabled()
+    expect(requests).toEqual([{
+      startDate: '2026-12-10', endDate: '2026-12-12', borrowerMessage: 'Til vores forestilling',
+    }])
+
+    await page.getByRole('button', { name: 'Tilbage til søgeresultater' }).click()
+    await expect(page.getByLabel('Hvad leder du efter?')).toHaveValue('stol')
+    await expect(page.getByRole('button', { name: 'Åbn rekvisit Træstol' })).toBeVisible()
+  })
+}
+
+test('a detail loading error can be retried from search results', async ({ page }) => {
+  await setupSearch(page)
+  let detailCalls = 0
+  await page.route(`**/api/props/${propId}`, (route) => {
+    detailCalls++
+    return detailCalls === 1
+      ? route.fulfill({ status: 500, json: { error: 'Rekvisitten kunne ikke hentes.' } })
+      : route.fulfill({ json: { prop } })
+  })
+  await searchAndOpen(page)
+  await expect(page.getByRole('alert')).toContainText('Rekvisitten kunne ikke hentes.')
+  await page.getByRole('button', { name: 'Prøv igen' }).click()
+  await expect(page.getByRole('heading', { name: 'Træstol' })).toBeVisible()
+  expect(detailCalls).toBe(2)
+})
+
+test('a rejected loan request preserves the form and can be retried', async ({ page }) => {
+  await setupSearch(page)
+  await page.route(`**/api/props/${propId}`, (route) => route.fulfill({ json: { prop } }))
+  const requests: unknown[] = []
+  await page.route(`**/api/props/${propId}/loans`, (route) => {
+    const body = route.request().postDataJSON()
+    requests.push(body)
+    return requests.length === 1
+      ? route.fulfill({ status: 500, json: { error: 'Låneanmodningen kunne ikke sendes.' } })
+      : route.fulfill({ status: 201, json: {
+        message: 'Låneanmodningen er sendt.',
+        loan: { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', startDate: body.startDate, endDate: body.endDate, status: 'Afventer svar' },
+      } })
+  })
+  await searchAndOpen(page)
+  await fillLoan(page)
+  await page.getByRole('button', { name: 'Anmod om lån' }).click()
+  await expect(page.getByRole('alert')).toContainText('Låneanmodningen kunne ikke sendes.')
+  await expect(page.getByLabel('Fra dato', { exact: true })).toHaveValue('10.12.2026')
+  await expect(page.getByLabel('Til dato', { exact: true })).toHaveValue('12.12.2026')
+  await expect(page.getByLabel('Besked til ejerforeningen')).toHaveValue('Til vores forestilling')
+  await page.getByRole('button', { name: 'Anmod om lån' }).click()
+  await expect(page.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
+  expect(requests).toHaveLength(2)
+  expect(requests[1]).toEqual(requests[0])
+})
+
+test('a newly occupied period is refreshed and another period can be requested', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  await setupSearch(page)
+  let detailCalls = 0
+  await page.route(`**/api/props/${propId}`, (route) => {
+    detailCalls++
+    return route.fulfill({ json: { prop: {
+      ...prop,
+      occupiedPeriods: detailCalls === 1 ? [] : [{
+        id: 'bbbbbbbbbbbbbbbbbbbbbbbb', type: 'reservation',
+        startDate: '2026-12-11', endDate: '2026-12-13',
+      }],
+    } } })
+  })
+  const requests: { startDate: string; endDate: string; borrowerMessage: string }[] = []
+  await page.route(`**/api/props/${propId}/loans`, (route) => {
+    const body = route.request().postDataJSON()
+    requests.push(body)
+    return requests.length === 1
+      ? route.fulfill({ status: 409, json: { error: 'Rekvisitten er allerede reserveret i den valgte periode.' } })
+      : route.fulfill({ status: 201, json: {
+        message: 'Låneanmodningen er sendt.',
+        loan: { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', startDate: body.startDate, endDate: body.endDate, status: 'Afventer svar' },
+      } })
+  })
+  await searchAndOpen(page)
+  await fillLoan(page)
+  await page.getByRole('button', { name: 'Anmod om lån' }).click()
+  await expect(page.getByRole('alert')).toContainText('Perioderne er opdateret')
+  await expect(page.getByText('11. december 2026 – 13. december 2026')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+  await expect(page.getByLabel('Besked til ejerforeningen')).toHaveValue('Til vores forestilling')
+  const to = page.getByLabel('Til dato', { exact: true })
+  await to.fill('10.12.2026')
+  await to.press('Tab')
+  await page.getByRole('button', { name: 'Anmod om lån' }).click()
+  await expect(page.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
+  expect(detailCalls).toBe(2)
+  expect(requests).toEqual([
+    { startDate: '2026-12-10', endDate: '2026-12-12', borrowerMessage: 'Til vores forestilling' },
+    { startDate: '2026-12-10', endDate: '2026-12-10', borrowerMessage: 'Til vores forestilling' },
+  ])
+})
