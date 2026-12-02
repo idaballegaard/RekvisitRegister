@@ -14,6 +14,8 @@ import type { StorageLocationDocument } from '../models/storage-location.model.t
 import associationRouter from '../routes/association.routes.ts'
 import { createAccessToken } from './access-token.service.ts'
 import { LoanRequestConflictError, requestPropLoan } from './loan.service.ts'
+import { getPublicPropDetail } from './public-prop-detail.service.ts'
+import { danishDate } from './danish-date.ts'
 
 const originalEnvironment = new Map(
   ['MONGODB_URI', 'MONGODB_DB_NAME', 'AUTH_TOKEN_SECRET']
@@ -21,7 +23,7 @@ const originalEnvironment = new Map(
 )
 const testSecret = 'public-prop-detail-test-secret-at-least-32-bytes'
 const dayOffset = (days: number): string => {
-  const date = new Date()
+  const date = new Date(`${danishDate()}T00:00:00.000Z`)
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
 }
@@ -389,4 +391,25 @@ test('concurrent overlapping requests from the same association create only one 
     startDate: new Date(`${input.startDate}T00:00:00.000Z`),
     status: 'Afventer svar',
   }), 1)
+})
+
+test('public periods use the Danish calendar day after midnight', async (t) => {
+  const previous = new ObjectId()
+  const current = new ObjectId()
+  await getDatabase().collection<ReservationDocument>('reservation').insertMany([
+    {
+      _id: previous, associationId: ownerAssociationId, propId,
+      startDate: new Date('2026-12-01T00:00:00Z'), endDate: new Date('2026-12-01T00:00:00Z'),
+      createdByUserId: new ObjectId().toHexString(), createdAt: new Date(),
+    },
+    {
+      _id: current, associationId: ownerAssociationId, propId,
+      startDate: new Date('2026-12-02T00:00:00Z'), endDate: new Date('2026-12-02T00:00:00Z'),
+      createdByUserId: new ObjectId().toHexString(), createdAt: new Date(),
+    },
+  ])
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-01T23:00:00Z') })
+  const detail = await getPublicPropDetail(propId.toHexString(), borrowerAssociationId.toHexString())
+  assert.equal(detail.occupiedPeriods.some((period) => period.id === previous.toHexString()), false)
+  assert.equal(detail.occupiedPeriods.some((period) => period.id === current.toHexString()), true)
 })

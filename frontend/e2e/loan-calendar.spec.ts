@@ -128,6 +128,52 @@ test('refreshes changed availability after a conflicting loan request', async ({
   await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
 })
 
+test.describe('Danish midnight in a different browser timezone', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' })
+
+  test('updates date limits while the page remains open and preserves entered dates', async ({ page }) => {
+    await page.clock.setSystemTime(new Date('2026-12-01T22:59:50Z'))
+    await page.reload()
+    const from = page.getByLabel('Fra dato', { exact: true })
+    const to = page.getByLabel('Til dato', { exact: true })
+    await from.fill('01.12.2026')
+    await from.press('Tab')
+    await to.fill('01.12.2026')
+    await to.press('Tab')
+    await page.getByLabel('Besked til ejerforeningen').fill('Min besked')
+    await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
+
+    await page.clock.fastForward('00:20')
+    await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+    await expect(from).toHaveValue('01.12.2026')
+    await expect(to).toHaveValue('01.12.2026')
+    await expect(from).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByLabel('Besked til ejerforeningen')).toHaveValue('Min besked')
+    await from.fill('02.12.2026')
+    await from.press('Tab')
+    await to.fill('02.12.2026')
+    await to.press('Tab')
+    await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
+    await page.getByRole('button', { name: 'Åbn kalender for fra dato' }).click()
+    const calendar = page.getByRole('group', { name: 'Vælg fra dato' })
+    await expect(calendar.locator('[aria-label="1. december 2026"]')).toHaveClass(/flatpickr-disabled/)
+    await expect(calendar.locator('[aria-label="2. december 2026"]')).not.toHaveClass(/flatpickr-disabled/)
+    await expect(calendar.locator('[aria-label="2. december 2026"]')).toHaveAttribute('aria-current', 'date')
+    await expect(calendar.locator('[aria-label="1. december 2026"]')).not.toHaveAttribute('aria-current')
+  })
+
+  test('updates the date limit when a background tab regains focus', async ({ page }) => {
+    await page.clock.setSystemTime(new Date('2026-12-01T22:59:00Z'))
+    await page.reload()
+    const from = page.getByLabel('Fra dato', { exact: true })
+    await from.fill('01.12.2026')
+    await from.press('Tab')
+    await page.clock.setSystemTime(new Date('2026-12-01T23:01:00Z'))
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(from).toHaveAttribute('aria-invalid', 'true')
+  })
+})
+
 for (const width of [1440, 390, 320]) {
   test(`calendar selects dates and respects the minimum at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })

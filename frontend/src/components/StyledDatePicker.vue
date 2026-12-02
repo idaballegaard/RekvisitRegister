@@ -10,12 +10,14 @@ const props = withDefaults(defineProps<{
   label: string
   modelValue: string
   min?: string
+  today?: string
   disabled?: boolean
   required?: boolean
   size?: 'small' | 'medium'
   clearOnMinChange?: boolean
 }>(), {
   min: '',
+  today: '',
   disabled: false,
   required: false,
   size: 'small',
@@ -54,6 +56,7 @@ onMounted(() => {
     allowInput: true,
     disableMobile: true,
     minDate: parseDate(props.min, 'Y-m-d'),
+    now: props.today ? parseDate(props.today, 'Y-m-d') : undefined,
     defaultDate: props.modelValue ? parseDate(props.modelValue, 'Y-m-d') : undefined,
     onReady: (_dates, _value, instance) => {
       instance.calendarContainer.classList.add('styled-calendar')
@@ -88,6 +91,9 @@ watch(() => props.min, (value) => {
   picker.set('minDate', parseDate(value, 'Y-m-d'))
   if (editing) {
     if (input.value) input.value.value = previousText
+    const message = inputError()
+    input.value?.setCustomValidity(message)
+    if (message) error.value = message
     return
   }
   const selectedDate = parseDate(props.modelValue, 'Y-m-d')
@@ -110,6 +116,14 @@ watch(() => props.min, (value) => {
 
 watch(() => props.disabled, (disabled) => {
   if (disabled) picker?.close()
+})
+
+watch(() => props.today, (value) => {
+  const date = parseDate(value, 'Y-m-d')
+  if (picker && date) {
+    picker.now = date
+    picker.redraw()
+  }
 })
 
 function onInput(): void {

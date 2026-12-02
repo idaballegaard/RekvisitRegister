@@ -5,6 +5,7 @@ import type { LoanDocument } from '../models/loan.model.ts'
 import type { PropDocument } from '../models/prop.model.ts'
 import type { ReservationDocument } from '../models/reservation.model.ts'
 import type { StorageLocationDocument } from '../models/storage-location.model.ts'
+import { danishDate } from './danish-date.ts'
 
 export class PublicPropNotFoundError extends Error {}
 export class PublicPropDetailsError extends Error {}
@@ -109,8 +110,7 @@ export async function getPublicPropDetail(propId: string, borrowerAssociationId:
     throw new PublicPropDetailsError('Foreningens kontaktoplysninger kunne ikke indlæses.')
   }
 
-  const today = new Date()
-  today.setUTCHours(0, 0, 0, 0)
+  const today = new Date(`${danishDate()}T00:00:00.000Z`)
   const [reservations, pendingLoans, loans] = await Promise.all([
     database.collection<ReservationDocument>('reservation')
       .find({ associationId: prop.associationId, propId: prop._id, endDate: { $gte: today } })

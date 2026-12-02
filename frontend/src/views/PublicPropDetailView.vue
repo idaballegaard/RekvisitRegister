@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PropImage from '../components/PropImage.vue'
 import StyledDatePicker from '../components/StyledDatePicker.vue'
+import { useDanishToday } from '../composables/useDanishToday'
 import {
   getPublicPropDetail,
   PublicPropLoanConflictError,
@@ -29,7 +30,8 @@ const refreshError = ref('')
 const conflictMessage = ref('')
 const imageIndex = ref(0)
 const propId = computed(() => typeof route.params.propId === 'string' ? route.params.propId : '')
-const today = new Date().toISOString().slice(0, 10)
+const { today, update: updateToday } = useDanishToday()
+const endDateMinimum = computed(() => fromDate.value > today.value ? fromDate.value : today.value)
 const isOwnAssociation = computed(() => (
   !!prop.value && !!profile.value
   && prop.value.association.id.toLowerCase() === profile.value.associationId.toLowerCase()
@@ -50,7 +52,7 @@ const canRequestLoan = computed(() => (
   !!fromDate.value
   && !!toDate.value
   && fromDate.value <= toDate.value
-  && fromDate.value >= today
+  && fromDate.value >= today.value
   && overlappingPeriods.value.length === 0
   && overlappingPendingPeriods.value.length === 0
   && !isRequesting.value
@@ -93,12 +95,13 @@ function goBack(): void {
 
 async function submitLoanRequest(): Promise<void> {
   if (isRequesting.value || isRefreshingPeriods.value || periodsNeedRefresh.value || requestSuccess.value) return
+  updateToday()
   requestError.value = ''
   if (!fromDate.value || !toDate.value || fromDate.value > toDate.value) {
     requestError.value = 'Vælg en gyldig fra- og til-dato.'
     return
   }
-  if (fromDate.value < today) {
+  if (fromDate.value < today.value) {
     requestError.value = 'Fra-datoen skal være i dag eller senere.'
     return
   }
@@ -359,11 +362,11 @@ onMounted(loadDetails)
           <div class="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
             <div class="grid min-w-0 gap-2 text-sm font-semibold">
               <label for="loan-from-date">Fra dato</label>
-              <StyledDatePicker id="loan-from-date" v-model="fromDate" label="Fra dato" :min="today" :disabled="isRequesting || !!requestSuccess" required />
+              <StyledDatePicker id="loan-from-date" v-model="fromDate" label="Fra dato" :min="today" :today="today" :disabled="isRequesting || !!requestSuccess" required />
             </div>
             <div class="grid min-w-0 gap-2 text-sm font-semibold">
               <label for="loan-to-date">Til dato</label>
-              <StyledDatePicker id="loan-to-date" v-model="toDate" label="Til dato" :min="fromDate || today" :disabled="isRequesting || !!requestSuccess" required clear-on-min-change />
+              <StyledDatePicker id="loan-to-date" v-model="toDate" label="Til dato" :min="endDateMinimum" :today="today" :disabled="isRequesting || !!requestSuccess" :clear-on-min-change="fromDate >= today" required />
             </div>
           </div>
           <p class="text-sm text-gray-medium">Vælg begge datoer for at se, om perioden er ledig.</p>

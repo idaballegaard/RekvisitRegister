@@ -3,6 +3,7 @@ import { withTransaction } from '../config/database.ts'
 import { LOAN_STATUSES, type AssociationLoan, type AssociationLoanDetail, type LoanDocument } from '../models/loan.model.ts'
 import { findLoanForAssociation, findLoanReferences, findLoansForAssociation, findOverlappingApprovedLoan, findOverlappingPendingLoan } from '../repositories/loan.repository.ts'
 import { findOverlappingReservation, lockAvailablePropForLoan, lockPropForLoan } from '../repositories/reservation.repository.ts'
+import { danishDate } from './danish-date.ts'
 
 export class AssociationLoansError extends Error {}
 export class AssociationLoanNotFoundError extends Error {}
@@ -37,9 +38,7 @@ export function validateLoanRequestInput(input: unknown): LoanRequestInput {
   if (value.startDate > value.endDate) {
     throw new InvalidLoanRequestError('Slutdatoen skal være samme dag som eller efter startdatoen.')
   }
-  const today = new Date()
-  today.setUTCHours(0, 0, 0, 0)
-  if (value.startDate < today.toISOString().slice(0, 10)) {
+  if (value.startDate < danishDate()) {
     throw new InvalidLoanRequestError('Startdatoen skal være i dag eller senere.')
   }
   if (value.borrowerMessage !== undefined
