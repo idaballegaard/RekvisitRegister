@@ -8,6 +8,7 @@
     "start": "node dist/app.js",
     "start-dev": "node --watch src/app.ts",
     "bootstrap:admin": "node src/scripts/create-initial-admin.ts",
+    "create:association-admin": "node src/scripts/create-association-admin.ts",
     "test": "node --test src/**/*.test.ts"
   },
   "keywords": [],
