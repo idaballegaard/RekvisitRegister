@@ -154,6 +154,69 @@ describe('loan request message', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('refreshes occupied periods after a conflict without losing the form', async () => {
+    const detail = await getDetail()
+    getDetail.mockResolvedValueOnce(detail).mockResolvedValueOnce({
+      ...detail,
+      occupiedPeriods: [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'reservation', startDate: '2099-01-02', endDate: '2099-01-03' }],
+    })
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ error: 'Rekvisitten er allerede reserveret.' }), { status: 409 },
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    await wrapper.get('#loan-from-date').setValue('01.01.2099')
+    await wrapper.get('#loan-from-date').trigger('blur')
+    await wrapper.get('#loan-to-date').setValue('02.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    await wrapper.get('#loan-message').setValue('Min besked')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(getDetail).toHaveBeenCalledTimes(3)
+    expect(wrapper.text()).toContain('2. januar 2099 – 3. januar 2099')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Perioderne er opdateret')
+    expect(wrapper.get('#loan-message').element).toHaveProperty('value', 'Min besked')
+    expect(wrapper.get('#loan-from-date').element).toHaveProperty('value', '01.01.2099')
+    expect(wrapper.get('#loan-to-date').element).toHaveProperty('value', '02.01.2099')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', true)
+    await wrapper.get('#loan-to-date').setValue('01.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', false)
+    wrapper.unmount()
+  })
+
+  it('blocks new requests and allows retry when refreshing periods fails', async () => {
+    const detail = await getDetail()
+    getDetail.mockResolvedValueOnce(detail)
+      .mockRejectedValueOnce(new Error('Netværksfejl.'))
+      .mockResolvedValueOnce(detail)
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      JSON.stringify({ error: 'Perioden er ikke længere ledig.' }), { status: 409 },
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    await wrapper.get('#loan-from-date').setValue('01.01.2099')
+    await wrapper.get('#loan-from-date').trigger('blur')
+    await wrapper.get('#loan-to-date').setValue('02.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    await wrapper.get('#loan-message').setValue('Min besked')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Perioderne kunne ikke opdateres: Netværksfejl.')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', true)
+    await wrapper.get('form').trigger('submit')
+    expect(fetchMock).toHaveBeenCalledOnce()
+    await wrapper.findAll('button').find((button) => button.text().includes('Prøv at opdatere perioderne igen'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Perioderne er opdateret')
+    expect(wrapper.get('#loan-message').element).toHaveProperty('value', 'Min besked')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', false)
+    wrapper.unmount()
+  })
+
   it('prevents a second request while the first is being sent', async () => {
     let resolveRequest!: (response: Response) => void
     const fetchMock = vi.fn().mockImplementation(() => new Promise<Response>((resolve) => {

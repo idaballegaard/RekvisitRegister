@@ -42,6 +42,7 @@ test.beforeEach(async ({ page }) => {
     json: propDetail(),
   }))
   await page.goto('/props/0123456789abcdef01234567')
+  await expect(page.getByRole('heading', { name: 'Stol', exact: true })).toBeVisible()
 })
 
 test('pending requests remain blocked after reload and other periods are available', async ({ page }) => {
@@ -85,6 +86,44 @@ test('pending requests remain blocked after reload and other periods are availab
   await from.fill('13.12.2026')
   await from.press('Tab')
   await to.fill('14.12.2026')
+  await to.press('Tab')
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
+})
+
+test('refreshes changed availability after a conflicting loan request', async ({ page }) => {
+  await page.unroute('**/api/props/0123456789abcdef01234567')
+  let detailRequests = 0
+  await page.route('**/api/props/0123456789abcdef01234567', (route) => {
+    detailRequests++
+    return route.fulfill({ json: { prop: {
+      ...propDetail().prop,
+      occupiedPeriods: [{
+        id: 'aaaaaaaaaaaaaaaaaaaaaaaa',
+        type: 'reservation',
+        startDate: '2026-12-11',
+        endDate: '2026-12-12',
+      }],
+    } } })
+  })
+  await page.route('**/api/props/0123456789abcdef01234567/loans', (route) => route.fulfill({
+    status: 409, json: { error: 'Rekvisitten er allerede reserveret i den valgte periode.' },
+  }))
+  const from = page.getByLabel('Fra dato', { exact: true })
+  const to = page.getByLabel('Til dato', { exact: true })
+  await from.fill('10.12.2026')
+  await from.press('Tab')
+  await to.fill('12.12.2026')
+  await to.press('Tab')
+  await page.getByLabel('Besked til ejerforeningen').fill('Min besked')
+  await page.getByRole('button', { name: 'Anmod om lån' }).click()
+  await expect(page.getByRole('alert')).toContainText('Perioderne er opdateret')
+  expect(detailRequests).toBe(1)
+  await expect(page.getByText('11. december 2026 – 12. december 2026')).toBeVisible()
+  await expect(page.getByLabel('Besked til ejerforeningen')).toHaveValue('Min besked')
+  await expect(from).toHaveValue('10.12.2026')
+  await expect(to).toHaveValue('12.12.2026')
+  await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+  await to.fill('10.12.2026')
   await to.press('Tab')
   await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
 })

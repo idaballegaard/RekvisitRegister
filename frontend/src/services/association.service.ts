@@ -1,5 +1,7 @@
 import { clearAuthSession, UnauthorizedError } from './auth.service'
 
+export class PublicPropLoanConflictError extends Error {}
+
 export interface AssociationContactPerson {
   name: string
   email: string
@@ -824,6 +826,13 @@ async function requestPublicProp(
     throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
   }
   if (!response.ok) {
+    if (action === 'loan' && response.status === 409) {
+      const message = typeof body === 'object' && body !== null && 'error' in body
+        && typeof body.error === 'string'
+        ? body.error
+        : 'Låneanmodningen kunne ikke sendes på grund af en konflikt.'
+      throw new PublicPropLoanConflictError(message)
+    }
     if (typeof body === 'object' && body !== null && 'error' in body
       && typeof body.error === 'string') {
       throw new Error(body.error)

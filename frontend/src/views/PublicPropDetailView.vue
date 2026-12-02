@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PropImage from '../components/PropImage.vue'
 import StyledDatePicker from '../components/StyledDatePicker.vue'
 import {
   getPublicPropDetail,
+  PublicPropLoanConflictError,
   requestPublicPropLoan,
   type PublicPropDetail,
 } from '../services/association.service'
@@ -22,6 +23,10 @@ const borrowerMessage = ref('')
 const requestError = ref('')
 const requestSuccess = ref('')
 const isRequesting = ref(false)
+const isRefreshingPeriods = ref(false)
+const periodsNeedRefresh = ref(false)
+const refreshError = ref('')
+const conflictMessage = ref('')
 const imageIndex = ref(0)
 const propId = computed(() => typeof route.params.propId === 'string' ? route.params.propId : '')
 const today = new Date().toISOString().slice(0, 10)
@@ -49,6 +54,8 @@ const canRequestLoan = computed(() => (
   && overlappingPeriods.value.length === 0
   && overlappingPendingPeriods.value.length === 0
   && !isRequesting.value
+  && !isRefreshingPeriods.value
+  && !periodsNeedRefresh.value
   && !requestSuccess.value
   && !isOwnAssociation.value
 ))
@@ -85,7 +92,7 @@ function goBack(): void {
 }
 
 async function submitLoanRequest(): Promise<void> {
-  if (isRequesting.value || requestSuccess.value) return
+  if (isRequesting.value || isRefreshingPeriods.value || periodsNeedRefresh.value || requestSuccess.value) return
   requestError.value = ''
   if (!fromDate.value || !toDate.value || fromDate.value > toDate.value) {
     requestError.value = 'Vælg en gyldig fra- og til-dato.'
@@ -122,6 +129,12 @@ async function submitLoanRequest(): Promise<void> {
       await router.replace({ name: 'login', query: { redirect: route.fullPath } })
       return
     }
+    if (error instanceof PublicPropLoanConflictError) {
+      conflictMessage.value = error.message
+      periodsNeedRefresh.value = true
+      await refreshPeriods()
+      return
+    }
     requestError.value = error instanceof Error
       ? error.message
       : 'Låneanmodningen kunne ikke sendes.'
@@ -129,6 +142,38 @@ async function submitLoanRequest(): Promise<void> {
     isRequesting.value = false
   }
 }
+
+async function refreshPeriods(): Promise<void> {
+  if (isRefreshingPeriods.value) return
+  isRefreshingPeriods.value = true
+  refreshError.value = ''
+  try {
+    const updated = await getPublicPropDetail(propId.value)
+    if (prop.value) {
+      prop.value.occupiedPeriods = updated.occupiedPeriods
+      prop.value.pendingLoanPeriods = updated.pendingLoanPeriods
+    }
+    periodsNeedRefresh.value = false
+    requestError.value = `${conflictMessage.value} Perioderne er opdateret. Vælg eventuelt andre datoer.`
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login', query: { redirect: route.fullPath } })
+      return
+    }
+    requestError.value = conflictMessage.value
+    const message = error instanceof Error ? error.message : 'Ukendt fejl.'
+    refreshError.value = `Perioderne kunne ikke opdateres: ${message} Prøv igen, før du sender en ny anmodning.`
+  } finally {
+    isRefreshingPeriods.value = false
+  }
+}
+
+watch([fromDate, toDate], () => {
+  if (conflictMessage.value && !periodsNeedRefresh.value && !isRefreshingPeriods.value) {
+    requestError.value = ''
+    conflictMessage.value = ''
+  }
+})
 
 function requestAnotherPeriod(): void {
   fromDate.value = ''
@@ -345,6 +390,12 @@ onMounted(loadDetails)
             Du kan ikke anmode om lån af rekvisitter fra din egen forening.
           </p>
           <p v-if="requestError" class="text-sm text-brand" role="alert">{{ requestError }}</p>
+          <div v-if="refreshError" class="grid gap-2 text-sm text-brand">
+            <p role="alert">{{ refreshError }}</p>
+            <button type="button" class="justify-self-start underline" :disabled="isRefreshingPeriods" @click="refreshPeriods">
+              {{ isRefreshingPeriods ? 'Opdaterer perioder…' : 'Prøv at opdatere perioderne igen' }}
+            </button>
+          </div>
           <p v-if="requestSuccess" class="text-sm text-green-800" role="status">{{ requestSuccess }}</p>
           <button
             type="submit"
