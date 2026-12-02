@@ -49,12 +49,17 @@ test.beforeEach(async () => {
   await backend.clearLoans()
 })
 
-async function login(page: Page, userName: string, redirect: string) {
-  await page.goto(`${baseUrl}/login?redirect=${encodeURIComponent(redirect)}`)
+async function submitLogin(page: Page, userName: string) {
   await page.getByLabel('Brugernavn').fill(userName)
   await page.getByLabel('Adgangskode', { exact: true }).fill(testPassword)
   await page.getByRole('button', { name: 'Log ind', exact: true }).click()
-  await expect(page).toHaveURL(`${baseUrl}${redirect}`)
+  await expect(page).toHaveURL(`${baseUrl}/`)
+  await expect(page.getByRole('heading', { name: 'Find rekvisitter til din næste forestilling' })).toBeVisible()
+}
+
+async function login(page: Page, userName: string) {
+  await page.goto(`${baseUrl}/login`)
+  await submitLogin(page, userName)
 }
 
 for (const width of [1440, 390]) {
@@ -64,7 +69,7 @@ for (const width of [1440, 390]) {
     try {
       const borrower = await borrowerContext.newPage()
       const owner = await ownerContext.newPage()
-      await login(borrower, 'journey.borrower', '/')
+      await login(borrower, 'journey.borrower')
       await borrower.getByLabel('Hvad leder du efter?').fill('træstol')
       await borrower.getByRole('button', { name: 'Søg', exact: true }).click()
       await borrower.getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).click()
@@ -91,7 +96,8 @@ for (const width of [1440, 390]) {
       await expect(borrower.getByText('Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.')).toBeVisible()
       await expect(borrower.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
 
-      await login(owner, 'journey.owner', '/admin?tab=loans')
+      await login(owner, 'journey.owner')
+      await owner.goto(`${baseUrl}/admin?tab=loans`)
       await owner.getByRole('button', { name: 'Udlån', exact: true }).click()
       await expect(owner.getByRole('row', { name: /Rejsens træstol/ })).toContainText('Afventer svar')
       await owner.getByRole('button', { name: 'Se lån for Rejsens træstol' }).click()
@@ -127,7 +133,8 @@ test('real backend: stale page refreshes after a conflicting request', async ({ 
     const first = await firstContext.newPage()
     const second = await secondContext.newPage()
     for (const page of [first, second]) {
-      await login(page, 'journey.borrower', `/props/${backend.propId}`)
+      await login(page, 'journey.borrower')
+      await page.goto(`${baseUrl}/props/${backend.propId}`)
       await expect(page.getByRole('heading', { name: 'Rejsens træstol' })).toBeVisible()
       await page.getByLabel('Fra dato', { exact: true }).fill(inputFormat.format(startDate))
       await page.getByLabel('Fra dato', { exact: true }).press('Tab')
@@ -148,4 +155,16 @@ test('real backend: stale page refreshes after a conflicting request', async ({ 
     await secondContext.close()
     await firstContext.close()
   }
+})
+
+test('login after an expired session returns to the home page', async ({ page }) => {
+  await login(page, 'journey.borrower')
+  await page.goto(`${baseUrl}/props/${backend.propId}`)
+  await expect(page.getByRole('heading', { name: 'Rejsens træstol' })).toBeVisible()
+  await page.evaluate(() => sessionStorage.setItem('rekvisit-register.access-token', 'expired-token'))
+  await page.reload()
+  await expect(page).toHaveURL(new RegExp('/login\\?redirect='))
+  await submitLogin(page, 'journey.borrower')
+  await page.goBack()
+  await expect(page).not.toHaveURL(/\/login/)
 })
