@@ -386,7 +386,7 @@ onMounted(loadDetails)
           <p v-if="overlappingPeriods.length" class="text-sm text-brand" role="status">
             Rekvisitten er optaget i en del af den valgte periode.
           </p>
-          <p v-if="overlappingPendingPeriods.length" class="text-sm text-brand" role="status">
+          <p v-if="overlappingPendingPeriods.length && !requestSuccess" class="text-sm text-brand" role="status">
             Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.
           </p>
           <p v-if="isOwnAssociation" class="text-sm text-gray-medium">

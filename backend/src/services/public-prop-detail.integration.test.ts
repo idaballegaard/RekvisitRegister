@@ -376,6 +376,34 @@ test('pending requests block inclusive overlaps only for the same borrower and a
   await requestPropLoan(borrower, prop, pending)
 })
 
+test('one association can request different props for the same period', async () => {
+  const original = await getDatabase().collection<PropDocument>('prop').findOne({ _id: propId })
+  assert.ok(original)
+  const secondPropId = new ObjectId()
+  await getDatabase().collection<PropDocument>('prop').insertOne({
+    ...original, _id: secondPropId, name: 'En anden stol',
+  })
+  const period = { startDate: dayOffset(250), endDate: dayOffset(252) }
+  const firstUrl = `${baseUrl}/props/${propId.toHexString()}`
+  const secondUrl = `${baseUrl}/props/${secondPropId.toHexString()}`
+  const headers = { Authorization: `Bearer ${borrowerToken}`, 'Content-Type': 'application/json' }
+
+  const firstRequest = await fetch(`${firstUrl}/loans`, { method: 'POST', headers, body: JSON.stringify(period) })
+  assert.equal(firstRequest.status, 201)
+  const before = await fetch(secondUrl, { headers })
+  assert.equal(before.status, 200)
+  const beforeBody = await before.json() as { prop: { pendingLoanPeriods: unknown[] } }
+  assert.deepEqual(beforeBody.prop.pendingLoanPeriods, [])
+
+  const secondRequest = await fetch(`${secondUrl}/loans`, { method: 'POST', headers, body: JSON.stringify(period) })
+  assert.equal(secondRequest.status, 201)
+  const after = await fetch(secondUrl, { headers })
+  const afterBody = await after.json() as { prop: { pendingLoanPeriods: unknown[] } }
+  assert.deepEqual(afterBody.prop.pendingLoanPeriods, [period])
+  const duplicate = await fetch(`${secondUrl}/loans`, { method: 'POST', headers, body: JSON.stringify(period) })
+  assert.equal(duplicate.status, 409)
+})
+
 test('concurrent overlapping requests from the same association create only one loan', async () => {
   const input = { startDate: dayOffset(300), endDate: dayOffset(301) }
   const outcomes = await Promise.allSettled([

@@ -86,6 +86,7 @@ for (const width of [1440, 390]) {
       await borrower.getByLabel('Besked til ejerforeningen').fill('Til vores forestilling')
       await borrower.getByRole('button', { name: 'Anmod om lån' }).click()
       await expect(borrower.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
+      await expect(borrower.getByText('Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.')).toBeHidden()
       await expect(borrower.getByRole('button', { name: 'Anmodning sendt' })).toBeDisabled()
       await borrower.reload()
       await expect(borrower.getByText('Din forenings ventende låneanmodninger')).toBeVisible()

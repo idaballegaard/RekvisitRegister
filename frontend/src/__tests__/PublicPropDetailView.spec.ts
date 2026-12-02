@@ -141,11 +141,20 @@ describe('loan request message', () => {
         }),
       )
       expect(wrapper.text()).toContain('Din låneanmodning er sendt til foreningen.')
+      expect(wrapper.text()).not.toContain('Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.')
       expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', true)
       expect(wrapper.get('button[type="submit"]').text()).toContain('Anmodning sendt')
       expect(wrapper.get('#loan-message').element).toHaveProperty('disabled', true)
       await wrapper.get('form').trigger('submit')
       expect(fetchMock).toHaveBeenCalledOnce()
+
+      await wrapper.get('button[type="button"].underline').trigger('click')
+      await wrapper.get('#loan-from-date').setValue('01.01.2099')
+      await wrapper.get('#loan-from-date').trigger('blur')
+      await wrapper.get('#loan-to-date').setValue('02.01.2099')
+      await wrapper.get('#loan-to-date').trigger('blur')
+      expect(wrapper.text()).toContain('Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.')
+      expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', true)
     },
   )
 
