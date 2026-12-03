@@ -29,6 +29,8 @@ const periodsNeedRefresh = ref(false)
 const refreshError = ref('')
 const conflictMessage = ref('')
 const imageIndex = ref(0)
+const imageDialog = ref<HTMLDialogElement | null>(null)
+const isImageDialogOpen = ref(false)
 const propId = computed(() => typeof route.params.propId === 'string' ? route.params.propId : '')
 const { today, update: updateToday } = useDanishToday()
 const endDateMinimum = computed(() => fromDate.value > today.value ? fromDate.value : today.value)
@@ -63,6 +65,22 @@ const canRequestLoan = computed(() => (
 ))
 const displayedImageId = computed(() => prop.value?.imageIds[imageIndex.value] ?? '')
 const backPath = router.options.history.state.back
+
+function openImageDialog(): void {
+  imageDialog.value?.showModal()
+  isImageDialogOpen.value = true
+}
+
+function handleImageDialogKeydown(event: KeyboardEvent): void {
+  if (!prop.value || prop.value.imageIds.length < 2) return
+  if (event.key === 'ArrowLeft' && imageIndex.value > 0) {
+    event.preventDefault()
+    imageIndex.value--
+  } else if (event.key === 'ArrowRight' && imageIndex.value < prop.value.imageIds.length - 1) {
+    event.preventDefault()
+    imageIndex.value++
+  }
+}
 
 async function loadDetails(): Promise<void> {
   isLoading.value = true
@@ -227,15 +245,22 @@ onMounted(loadDetails)
         <div>
           <div class="max-w-[480px]">
             <div class="relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-md bg-[#f4f2ef]">
-              <PropImage
+              <button
                 v-if="displayedImageId"
-                :key="displayedImageId"
-                :prop-id="prop.id"
-                :image-id="displayedImageId"
-                :alt="`Billede ${imageIndex + 1} af ${prop.name}`"
-                fit="contain"
-                source="search"
-              />
+                type="button"
+                class="absolute inset-0 grid w-full cursor-zoom-in place-items-center focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-brand"
+                :aria-label="`Åbn billede ${imageIndex + 1} af ${prop.name} i fuld visning`"
+                @click="openImageDialog"
+              >
+                <PropImage
+                  :key="displayedImageId"
+                  :prop-id="prop.id"
+                  :image-id="displayedImageId"
+                  :alt="`Billede ${imageIndex + 1} af ${prop.name}`"
+                  fit="contain"
+                  source="search"
+                />
+              </button>
               <div v-else class="grid justify-items-center gap-3 text-sm text-gray-medium" role="img" :aria-label="`Intet billede af ${prop.name}`">
                 <svg class="size-6 text-gray-medium" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
                   <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
@@ -254,6 +279,43 @@ onMounted(loadDetails)
                 Næste billede
               </button>
             </div>
+            <dialog
+              v-if="prop.imageIds.length"
+              ref="imageDialog"
+              class="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-white backdrop:bg-black/80"
+              :aria-label="`Fuld billedvisning af ${prop.name}`"
+              @close="isImageDialogOpen = false"
+              @click.self="imageDialog?.close()"
+              @keydown="handleImageDialogKeydown"
+            >
+              <div class="flex h-full flex-col p-4 sm:p-6">
+                <div class="flex items-center justify-between gap-4">
+                  <p class="text-sm" aria-live="polite">Billede {{ imageIndex + 1 }} af {{ prop.imageIds.length }}</p>
+                  <button type="button" class="rounded px-3 py-2 text-sm font-semibold underline focus-visible:outline-2 focus-visible:outline-white" autofocus @click="imageDialog?.close()">
+                    Luk billedvisning
+                  </button>
+                </div>
+                <div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center py-4">
+                  <PropImage
+                    v-if="isImageDialogOpen && displayedImageId"
+                    :key="displayedImageId"
+                    :prop-id="prop.id"
+                    :image-id="displayedImageId"
+                    :alt="`Billede ${imageIndex + 1} af ${prop.name}`"
+                    fit="contain"
+                    source="search"
+                  />
+                </div>
+                <div v-if="prop.imageIds.length > 1" class="flex items-center justify-between gap-4">
+                  <button type="button" class="rounded px-3 py-2 text-sm underline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40" :disabled="imageIndex === 0" @click="imageIndex--">
+                    Forrige billede
+                  </button>
+                  <button type="button" class="rounded px-3 py-2 text-sm underline focus-visible:outline-2 focus-visible:outline-white disabled:opacity-40" :disabled="imageIndex >= prop.imageIds.length - 1" @click="imageIndex++">
+                    Næste billede
+                  </button>
+                </div>
+              </div>
+            </dialog>
           </div>
           <section class="mt-7" aria-labelledby="about-prop-heading">
             <h2 id="about-prop-heading" class="mb-3 text-lg font-bold text-brand">Om rekvisitten</h2>

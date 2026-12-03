@@ -69,6 +69,75 @@ async function fillLoan(page: Page): Promise<void> {
 }
 
 for (const width of [1440, 390]) {
+  test(`opens and navigates full-size images at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await setupSearch(page)
+    const imageIds = ['aaaaaaaaaaaaaaaaaaaaaaaa', 'bbbbbbbbbbbbbbbbbbbbbbbb']
+    await page.route(`**/api/props/${propId}`, (route) => route.fulfill({ json: { prop: { ...prop, imageIds } } }))
+    await page.route(`**/api/props/${propId}/images/*`, (route) => route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900" fill="blue"/></svg>',
+    }))
+    await page.goto(`/props/${propId}`)
+    const opener = page.getByRole('button', { name: 'Åbn billede 1 af Træstol i fuld visning' })
+    await opener.focus()
+    await page.keyboard.press('Enter')
+    const dialog = page.getByRole('dialog', { name: 'Fuld billedvisning af Træstol' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Luk billedvisning' })).toBeFocused()
+    const firstImage = dialog.getByRole('img', { name: 'Billede 1 af Træstol' })
+    await expect(firstImage).toBeVisible()
+    await expect(firstImage).toHaveJSProperty('complete', true)
+    const imageBox = await firstImage.boundingBox()
+    expect(imageBox).not.toBeNull()
+    if (!imageBox) throw new Error('Billedet er ikke synligt')
+    expect(imageBox.x).toBeGreaterThanOrEqual(0)
+    expect(imageBox.y).toBeGreaterThanOrEqual(0)
+    expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(width)
+    expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(800)
+    await expect(dialog.getByText('Billede 1 af 2')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Forrige billede' })).toBeDisabled()
+    await page.keyboard.press('ArrowRight')
+    await expect(dialog.getByRole('img', { name: 'Billede 2 af Træstol' })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Næste billede' })).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Forrige billede' }).click()
+    await expect(dialog.getByText('Billede 1 af 2')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(opener).toBeFocused()
+    await opener.click()
+    await dialog.getByRole('button', { name: 'Luk billedvisning' }).click()
+    await expect(dialog).toBeHidden()
+  })
+}
+
+test('does not offer full view without an image', async ({ page }) => {
+  await setupSearch(page)
+  await page.route(`**/api/props/${propId}`, (route) => route.fulfill({ json: { prop } }))
+  await page.goto(`/props/${propId}`)
+  await expect(page.getByRole('img', { name: 'Intet billede af Træstol' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /i fuld visning/ })).toHaveCount(0)
+})
+
+test('shows image errors and allows closing the full view for a single image', async ({ page }) => {
+  await setupSearch(page)
+  await page.route(`**/api/props/${propId}`, (route) => route.fulfill({
+    json: { prop: { ...prop, imageIds: ['aaaaaaaaaaaaaaaaaaaaaaaa'] } },
+  }))
+  await page.route(`**/api/props/${propId}/images/*`, (route) => route.fulfill({
+    status: 500, json: { error: 'Billedet kunne ikke hentes.' },
+  }))
+  await page.goto(`/props/${propId}`)
+  await page.getByRole('button', { name: /Åbn billede 1/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Fuld billedvisning af Træstol' })
+  await expect(dialog.getByRole('alert')).toContainText('Billedet kunne ikke hentes.')
+  await expect(dialog.getByRole('button', { name: 'Næste billede' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Luk billedvisning' }).click()
+  await expect(dialog).toBeHidden()
+})
+
+for (const width of [1440, 390]) {
   test(`search to loan request works at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await setupSearch(page)

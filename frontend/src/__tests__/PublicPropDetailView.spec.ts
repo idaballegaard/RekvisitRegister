@@ -148,7 +148,10 @@ describe('loan request message', () => {
       await wrapper.get('form').trigger('submit')
       expect(fetchMock).toHaveBeenCalledOnce()
 
-      await wrapper.get('button[type="button"].underline').trigger('click')
+      const requestAnotherButton = wrapper.findAll('button')
+        .find((button) => button.text() === 'Anmod om en anden periode')
+      expect(requestAnotherButton).toBeDefined()
+      await requestAnotherButton!.trigger('click')
       await wrapper.get('#loan-from-date').setValue('01.01.2099')
       await wrapper.get('#loan-from-date').trigger('blur')
       await wrapper.get('#loan-to-date').setValue('02.01.2099')
