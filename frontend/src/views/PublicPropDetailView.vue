@@ -260,6 +260,13 @@ onMounted(loadDetails)
                   fit="contain"
                   source="search"
                 />
+                <span aria-hidden="true" class="absolute top-3 right-3 flex items-center gap-2 rounded bg-black/75 px-3 py-2 text-sm font-semibold text-white">
+                  <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="10.5" cy="10.5" r="6.5" />
+                    <path d="m16 16 4 4M10.5 7.5v6m-3-3h6" />
+                  </svg>
+                  Vis billede
+                </span>
               </button>
               <div v-else class="grid justify-items-center gap-3 text-sm text-gray-medium" role="img" :aria-label="`Intet billede af ${prop.name}`">
                 <svg class="size-6 text-gray-medium" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
