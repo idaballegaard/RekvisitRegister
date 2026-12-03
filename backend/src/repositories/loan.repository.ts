@@ -62,6 +62,24 @@ export async function findOverlappingApprovedLoan(
   }, { session, projection: { _id: 1 } }))
 }
 
+export async function findOverlappingPendingLoan(
+  propId: ObjectId,
+  borrowerAssociationId: ObjectId,
+  startDate: Date,
+  endDate: Date,
+  session: ClientSession,
+): Promise<boolean> {
+  const endExclusive = new Date(endDate)
+  endExclusive.setUTCDate(endExclusive.getUTCDate() + 1)
+  return Boolean(await getDatabase().collection<LoanDocument>('loan').findOne({
+    propId,
+    borrowerAssociationId,
+    status: 'Afventer svar',
+    startDate: { $lt: endExclusive },
+    endDate: { $gte: startDate },
+  }, { session, projection: { _id: 1 } }))
+}
+
 export async function findLoanReferences(propIds: ObjectId[], associationIds: ObjectId[]): Promise<{
   props: WithId<Pick<PropDocument, 'name' | 'associationId'>>[]
   associations: WithId<Pick<AssociationDocument, 'name'>>[]

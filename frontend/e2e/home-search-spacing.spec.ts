@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test'
+
+const associationName = 'Esbjerg Amatør Teater Skarntyden'
+
+for (const width of [1440, 800, 390]) {
+  test(`search filters keep their spacing with a long association name at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => {
+      sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    })
+    await page.route('**/api/associations', (route) => route.fulfill({
+      json: { associations: [{ id: 'fedcba9876543210fedcba98', name: associationName }] },
+    }))
+    await page.goto('/')
+
+    const association = page.getByRole('combobox', { name: 'Forening' })
+    await expect(association).toBeEnabled()
+    await association.click()
+    await page.getByRole('option', { name: associationName }).click()
+    await expect(association).toContainText(associationName)
+
+    const from = page.locator('#from-date')
+    const to = page.locator('#to-date')
+    const boxes = await Promise.all([association.boundingBox(), from.boundingBox(), to.boundingBox()])
+    expect(boxes[0]).not.toBeNull()
+    expect(boxes[1]).not.toBeNull()
+    expect(boxes[2]).not.toBeNull()
+    const [associationBox, fromBox, toBox] = boxes
+    if (!associationBox || !fromBox || !toBox) throw new Error('Search filter is not visible')
+
+    if (width > 700) {
+      expect(fromBox.x - (associationBox.x + associationBox.width)).toBeGreaterThanOrEqual(11)
+      expect(toBox.x - (fromBox.x + fromBox.width)).toBeGreaterThanOrEqual(11)
+    } else {
+      expect(fromBox.y - (associationBox.y + associationBox.height)).toBeGreaterThanOrEqual(11)
+      expect(toBox.y - (fromBox.y + fromBox.height)).toBeGreaterThanOrEqual(11)
+      expect(associationBox.x + associationBox.width).toBeLessThanOrEqual(width)
+    }
+
+    await association.click()
+    await expect(page.getByRole('listbox', { name: 'Forening' })).toBeVisible()
+    await association.press('Escape')
+    await expect(page.getByRole('listbox', { name: 'Forening' })).toHaveCount(0)
+  })
+}
+
+test('search dates use the shared calendar and reset invalid edits', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') })
+  await page.addInitScript(() => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+  })
+  await page.route('**/api/associations', (route) => route.fulfill({ json: { associations: [] } }))
+  const searches: string[] = []
+  await page.route('**/api/props/search?*', (route) => {
+    searches.push(route.request().url())
+    return route.fulfill({ json: { results: [] } })
+  })
+  await page.goto('/')
+  await page.getByLabel('Hvad leder du efter?').fill('stol')
+  const from = page.locator('#from-date')
+  const to = page.locator('#to-date')
+  await page.getByRole('button', { name: 'Åbn kalender for fra dato' }).click()
+  const calendar = page.getByRole('group', { name: 'Vælg fra dato' })
+  await expect(calendar).toBeVisible()
+  expect((await calendar.boundingBox())?.width).toBe(220)
+  await calendar.locator('[aria-label="10. december 2026"]').click()
+  await to.fill('12.12.2026')
+  await to.press('Tab')
+  await page.getByRole('button', { name: 'Søg', exact: true }).click()
+  await expect.poll(() => searches.length).toBe(1)
+  const query = new URL(searches[0]!).searchParams
+  expect(query.get('fromDate')).toBe('2026-12-10')
+  expect(query.get('toDate')).toBe('2026-12-12')
+
+  await from.fill('31.02.2027')
+  await page.getByRole('button', { name: 'Søg', exact: true }).click()
+  await expect(from).toHaveAttribute('aria-invalid', 'true')
+  expect(searches).toHaveLength(1)
+  await page.getByRole('button', { name: 'Nulstil' }).click()
+  await expect(from).toHaveValue('')
+  await expect(to).toHaveValue('')
+  await page.getByLabel('Hvad leder du efter?').fill('stol')
+  await page.getByRole('button', { name: 'Søg', exact: true }).click()
+  await expect.poll(() => searches.length).toBe(2)
+  expect(new URL(searches[1]!).searchParams.has('fromDate')).toBe(false)
+})

@@ -116,7 +116,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
 </script>
 
 <template>
-  <div ref="root" class="relative">
+  <div ref="root" class="relative min-w-0">
     <button
       :id="id"
       ref="button"
@@ -139,7 +139,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       @click="isOpen ? close() : open()"
       @keydown="onKeydown"
     >
-      <span class="truncate">{{ selectedOption?.label ?? 'Vælg…' }}</span>
+      <span class="min-w-0 truncate">{{ selectedOption?.label ?? 'Vælg…' }}</span>
       <svg
         class="size-4 shrink-0 text-gray-medium transition-transform"
         :class="{ 'rotate-180': isOpen }"

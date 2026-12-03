@@ -30,14 +30,14 @@ function selectProp(): void {
 <template>
   <component
     :is="clickable ? 'button' : 'article'"
-    class="group overflow-hidden rounded-lg border border-[#e2e0e0] bg-white"
-    :class="clickable ? 'w-full cursor-pointer text-left transition duration-200 hover:border-brand hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand' : ''"
+    class="group flex h-full w-full flex-col overflow-hidden rounded-lg border border-[#e2e0e0] bg-white"
+    :class="clickable ? 'cursor-pointer text-left transition duration-200 hover:border-brand hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand' : ''"
     :type="clickable ? 'button' : undefined"
     :aria-label="clickable ? `Åbn rekvisit ${name}` : undefined"
     @click="selectProp"
   >
     <div
-      class="flex h-[120px] items-center justify-center overflow-hidden bg-[#f4f2ef]"
+      class="flex h-[120px] w-full shrink-0 items-center justify-center overflow-hidden bg-[#f4f2ef]"
       :role="imageId ? undefined : 'img'"
       :aria-label="imageId ? undefined : imagePlaceholderLabel || `Intet billede af ${name}`"
     >
@@ -64,11 +64,11 @@ function selectProp(): void {
       </svg>
     </div>
     <div class="p-4">
-      <h3 class="text-lg font-bold">{{ name }}</h3>
-      <p class="mt-2 line-clamp-2 text-base leading-6 text-gray-medium">
+      <h3 class="text-[18px] leading-[1.4] font-bold">{{ name }}</h3>
+      <p class="mt-2 line-clamp-2 text-[16px] leading-6 text-gray-medium">
         {{ description || 'Ingen beskrivelse' }}
       </p>
-      <p v-if="associationName" class="mt-3 text-sm text-gray-medium">
+      <p v-if="associationName" class="mt-3 text-[14px] leading-5 text-gray-medium">
         {{ associationName }}
       </p>
     </div>

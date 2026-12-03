@@ -25,6 +25,8 @@ describe('PropCard', () => {
 
     expect(wrapper.element.tagName).toBe('ARTICLE')
     expect(wrapper.get('h3').text()).toBe('Bordlampe')
+    expect(wrapper.get('h3').classes()).toContain('text-[18px]')
+    expect(wrapper.get('p').classes()).toContain('text-[16px]')
     expect(wrapper.text()).toContain('Skarntyden')
     expect(wrapper.get('[data-testid="prop-image"]').attributes('data-source')).toBe('search')
   })

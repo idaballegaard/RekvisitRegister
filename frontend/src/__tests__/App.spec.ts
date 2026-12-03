@@ -100,6 +100,7 @@ describe('LoginView', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     routerPush.mockReset()
+    routerReplace.mockReset()
     routeState.query.redirect = ''
     sessionStorage.clear()
   })
@@ -123,7 +124,7 @@ describe('LoginView', () => {
     expect(wrapper.find('button[aria-label="Skjul adgangskode"]').exists()).toBe(true)
   })
 
-  it('logs in and navigates to the profile', async () => {
+  it('logs in and navigates to the home page', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       tokenType: 'Bearer',
       expiresIn: 900,
@@ -145,7 +146,7 @@ describe('LoginView', () => {
     await wrapper.get('form').trigger('submit')
 
     await vi.waitFor(() => {
-      expect(routerPush).toHaveBeenCalledWith({ name: 'profile' })
+      expect(routerReplace).toHaveBeenCalledWith({ name: 'home' })
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/login', {
       method: 'POST',
@@ -155,31 +156,34 @@ describe('LoginView', () => {
     expect(sessionStorage.getItem('rekvisit-register.access-token')).toBe('test-access-token')
   })
 
-  it('returns to the requested internal page after logging in', async () => {
-    routeState.query.redirect = '/'
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      tokenType: 'Bearer',
-      expiresIn: 900,
-      accessToken: 'test-access-token',
-      user: {
-        userId: '0123456789abcdef01234567',
-        firstName: 'Ada',
-        lastName: 'Lovelace',
-        userName: 'ada.l',
-        role: 'associationAdmin',
-        associationId: 'fedcba9876543210fedcba98',
-      },
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
-    const wrapper = mount(LoginView)
+  it.each(['/props/6b002a5c3c49f74ff7188de8', '/admin?tab=loans', '//example.com'])(
+    'goes to the home page even with a redirect query: %s',
+    async (redirect) => {
+      routeState.query.redirect = redirect
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+        tokenType: 'Bearer',
+        expiresIn: 900,
+        accessToken: 'test-access-token',
+        user: {
+          userId: '0123456789abcdef01234567',
+          firstName: 'Ada',
+          lastName: 'Lovelace',
+          userName: 'ada.l',
+          role: 'associationAdmin',
+          associationId: 'fedcba9876543210fedcba98',
+        },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+      const wrapper = mount(LoginView)
 
-    await wrapper.get('input[name="userName"]').setValue('ada.l')
-    await wrapper.get('input[name="password"]').setValue('a-long-passphrase')
-    await wrapper.get('form').trigger('submit')
+      await wrapper.get('input[name="userName"]').setValue('ada.l')
+      await wrapper.get('input[name="password"]').setValue('a-long-passphrase')
+      await wrapper.get('form').trigger('submit')
 
-    await vi.waitFor(() => {
-      expect(routerPush).toHaveBeenCalledWith('/')
-    })
-  })
+      await vi.waitFor(() => {
+        expect(routerReplace).toHaveBeenCalledWith({ name: 'home' })
+      })
+    },
+  )
 
   it('shows backend login errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(
@@ -501,6 +505,7 @@ describe('AdminView', () => {
     expect(firstProp.get('[role="img"]').classes()).toContain('overflow-hidden')
     expect(firstProp.get('button').classes()).toContain('hover:border-brand')
     expect(firstProp.get('button').classes()).toContain('hover:shadow-md')
+    expect(firstProp.text()).toContain('Skarntyden')
     expect(wrapper.get('[aria-label="Foreningens rekvisitter"]').classes())
       .toContain('lg:grid-cols-4')
     expect(firstProp.text()).toContain('Mørk træstol med polstret sæde.')
@@ -714,8 +719,10 @@ describe('AdminView', () => {
     await wrapper.findAll('[role="option"]')
       .find((option) => option.text() === 'Industrivej 7, 6740 Bramming')!
       .trigger('click')
-    await wrapper.get('#reservation-start-date').setValue('2026-12-10')
-    await wrapper.get('#reservation-end-date').setValue('2026-12-12')
+    await wrapper.get('#reservation-start-date').setValue('10.12.2026')
+    await wrapper.get('#reservation-start-date').trigger('blur')
+    await wrapper.get('#reservation-end-date').setValue('12.12.2026')
+    await wrapper.get('#reservation-end-date').trigger('blur')
     await wrapper.get('form').trigger('submit')
 
     await vi.waitFor(() => expect(routerPush).toHaveBeenCalledWith({
@@ -776,8 +783,10 @@ describe('AdminView', () => {
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(PropDetailView, { props: { mode: 'create' } })
     await vi.waitFor(() => expect(wrapper.find('#reservation-start-date').exists()).toBe(true))
-    await wrapper.get('#reservation-start-date').setValue('2026-12-10')
-    await wrapper.get('#reservation-end-date').setValue('2026-12-12')
+    await wrapper.get('#reservation-start-date').setValue('10.12.2026')
+    await wrapper.get('#reservation-start-date').trigger('blur')
+    await wrapper.get('#reservation-end-date').setValue('12.12.2026')
+    await wrapper.get('#reservation-end-date').trigger('blur')
     await wrapper.get('form').trigger('submit')
 
     await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text())
@@ -1068,8 +1077,10 @@ describe('AdminView', () => {
     await wrapper.findAll('button')
       .find((button) => button.text() === 'Redigér')
       ?.trigger('click')
-    await wrapper.get('#reservation-start-date').setValue('2026-12-10')
-    await wrapper.get('#reservation-end-date').setValue('2026-12-12')
+    await wrapper.get('#reservation-start-date').setValue('10.12.2026')
+    await wrapper.get('#reservation-start-date').trigger('blur')
+    await wrapper.get('#reservation-end-date').setValue('12.12.2026')
+    await wrapper.get('#reservation-end-date').trigger('blur')
     await wrapper.get('form').trigger('submit')
 
     await vi.waitFor(() => {

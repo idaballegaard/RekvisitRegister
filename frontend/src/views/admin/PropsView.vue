@@ -64,7 +64,7 @@ const { props, propSearch, isLoadingProps, propsErrorMessage, filteredProps, ope
     </p>
     <ul
       v-else
-      class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+      class="grid auto-rows-fr grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
       aria-label="Foreningens rekvisitter"
     >
       <li
@@ -77,6 +77,7 @@ const { props, propSearch, isLoadingProps, propsErrorMessage, filteredProps, ope
           :name="prop.name"
           :description="prop.description"
           :image-id="prop.imageIds?.[0]"
+          :association-name="profile.associationName"
           :image-placeholder-label="`Billedområde for ${prop.name}`"
           @select="openProp(prop.id)"
         />

@@ -59,6 +59,16 @@ describe('router authentication guard', () => {
       .toBe('/admin/props/6b002a5c3c49f74ff7188de8')
   })
 
+  it('protects search prop details and allows them with a token', async () => {
+    await router.push('/props/6b002a5c3c49f74ff7188de8')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/props/6b002a5c3c49f74ff7188de8')
+
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    await router.push('/props/6b002a5c3c49f74ff7188de8')
+    expect(router.currentRoute.value.name).toBe('search-prop-detail')
+  })
+
   it('redirects to login when creating a prop without a token', async () => {
     await router.push('/admin/props/new')
     expect(router.currentRoute.value.name).toBe('login')

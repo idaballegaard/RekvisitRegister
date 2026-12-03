@@ -1,5 +1,7 @@
 import { clearAuthSession, UnauthorizedError } from './auth.service'
 
+export class PublicPropLoanConflictError extends Error {}
+
 export interface AssociationContactPerson {
   name: string
   email: string
@@ -25,11 +27,46 @@ export interface PublicPropSearchResult {
   association: AssociationDirectoryEntry
 }
 
+export interface PublicPropOccupiedPeriod {
+  id: string
+  type: 'reservation' | 'loan'
+  startDate: string
+  endDate: string
+}
+
+export interface PublicPropDetail {
+  id: string
+  name: string
+  description: string
+  imageIds: string[]
+  dimensions: AssociationProp['dimensions']
+  quantity: number
+  colour: string
+  historicalPeriod: string
+  condition: string
+  tags: string[]
+  placement: string
+  storageLocation: Omit<StorageLocation, 'id'>
+  association: {
+    id: string
+    name: string
+    contactPerson: AssociationContactPerson | null
+  }
+  occupiedPeriods: PublicPropOccupiedPeriod[]
+  pendingLoanPeriods: { startDate: string; endDate: string }[]
+}
+
 export interface PublicPropSearchInput {
   q?: string
   associationId?: string
   fromDate?: string
   toDate?: string
+}
+
+export interface PublicPropLoanRequestInput {
+  startDate: string
+  endDate: string
+  borrowerMessage?: string
 }
 
 export interface StorageLocation {
@@ -163,6 +200,67 @@ function isPublicPropSearchResult(value: unknown): value is PublicPropSearchResu
     && Array.isArray(result.imageIds)
     && result.imageIds.every((id) => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id))
     && isAssociationDirectoryEntry(result.association)
+}
+
+function isPublicPropOccupiedPeriod(value: unknown): value is PublicPropOccupiedPeriod {
+  if (typeof value !== 'object' || value === null) return false
+  const period = value as Partial<PublicPropOccupiedPeriod>
+  return typeof period.id === 'string'
+    && /^[a-f\d]{24}$/i.test(period.id)
+    && (period.type === 'reservation' || period.type === 'loan')
+    && isDateOnly(period.startDate)
+    && isDateOnly(period.endDate)
+    && period.startDate <= period.endDate
+}
+
+function isPublicStorageLocation(value: unknown): value is PublicPropDetail['storageLocation'] {
+  if (typeof value !== 'object' || value === null) return false
+  const location = value as Partial<PublicPropDetail['storageLocation']>
+  return typeof location.address === 'string'
+    && typeof location.postalCode === 'string'
+    && typeof location.city === 'string'
+}
+
+function isPublicPropDetail(value: unknown): value is PublicPropDetail {
+  if (typeof value !== 'object' || value === null) return false
+  const prop = value as Partial<PublicPropDetail>
+  const dimensions = prop.dimensions
+  return typeof prop.id === 'string'
+    && /^[a-f\d]{24}$/i.test(prop.id)
+    && typeof prop.name === 'string'
+    && typeof prop.description === 'string'
+    && Array.isArray(prop.imageIds)
+    && prop.imageIds.every((id) => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id))
+    && typeof dimensions === 'object'
+    && dimensions !== null
+    && Number.isFinite(dimensions.height)
+    && Number.isFinite(dimensions.width)
+    && Number.isFinite(dimensions.depth)
+    && typeof dimensions.unit === 'string'
+    && typeof prop.quantity === 'number'
+    && Number.isFinite(prop.quantity)
+    && typeof prop.colour === 'string'
+    && typeof prop.historicalPeriod === 'string'
+    && typeof prop.condition === 'string'
+    && Array.isArray(prop.tags)
+    && prop.tags.every((tag) => typeof tag === 'string')
+    && typeof prop.placement === 'string'
+    && isPublicStorageLocation(prop.storageLocation)
+    && typeof prop.association === 'object'
+    && prop.association !== null
+    && isAssociationDirectoryEntry(prop.association)
+    && (
+      prop.association.contactPerson === null
+      || isAssociationContactPerson(prop.association.contactPerson)
+    )
+    && Array.isArray(prop.occupiedPeriods)
+    && prop.occupiedPeriods.every(isPublicPropOccupiedPeriod)
+    && Array.isArray(prop.pendingLoanPeriods)
+    && prop.pendingLoanPeriods.every((period) => (
+      typeof period === 'object' && period !== null
+      && isDateOnly(period.startDate) && isDateOnly(period.endDate)
+      && period.startDate <= period.endDate
+    ))
 }
 
 function isStorageLocation(value: unknown): value is StorageLocation {
@@ -688,6 +786,94 @@ export async function searchPublicProps(
     throw new Error('Serveren returnerede ugyldige søgeresultater.')
   }
   return body.results
+}
+
+async function requestPublicProp(
+  propId: string,
+  action: 'detail' | 'loan',
+  input?: PublicPropLoanRequestInput,
+): Promise<unknown> {
+  const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!accessToken) throw new UnauthorizedError('Du er ikke logget ind.')
+
+  let response: Response
+  try {
+    response = await fetch(
+      action === 'detail'
+        ? `/api/props/${encodeURIComponent(propId)}`
+        : `/api/props/${encodeURIComponent(propId)}/loans`,
+      {
+        method: action === 'detail' ? 'GET' : 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          ...(input ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(input ? { body: JSON.stringify(input) } : {}),
+      },
+    )
+  } catch {
+    throw new Error('Kunne ikke kontakte serveren. Kontrollér, at backend kører.')
+  }
+
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new Error('Serveren returnerede et ugyldigt svar.')
+  }
+  if (response.status === 401) {
+    clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
+  }
+  if (!response.ok) {
+    if (action === 'loan' && response.status === 409) {
+      const message = typeof body === 'object' && body !== null && 'error' in body
+        && typeof body.error === 'string'
+        ? body.error
+        : 'Låneanmodningen kunne ikke sendes på grund af en konflikt.'
+      throw new PublicPropLoanConflictError(message)
+    }
+    if (typeof body === 'object' && body !== null && 'error' in body
+      && typeof body.error === 'string') {
+      throw new Error(body.error)
+    }
+    throw new Error(action === 'detail'
+      ? `Rekvisitten kunne ikke hentes (HTTP ${response.status}).`
+      : `Låneanmodningen kunne ikke sendes (HTTP ${response.status}).`)
+  }
+  return body
+}
+
+export async function getPublicPropDetail(propId: string): Promise<PublicPropDetail> {
+  const body = await requestPublicProp(propId, 'detail')
+  if (typeof body !== 'object' || body === null || !('prop' in body)
+    || !isPublicPropDetail(body.prop) || body.prop.id.toLowerCase() !== propId.toLowerCase()) {
+    throw new Error('Serveren returnerede ugyldige rekvisitoplysninger.')
+  }
+  return body.prop
+}
+
+export async function requestPublicPropLoan(
+  propId: string,
+  input: PublicPropLoanRequestInput,
+): Promise<void> {
+  const body = await requestPublicProp(propId, 'loan', input)
+  if (typeof body !== 'object' || body === null || !('message' in body)
+    || body.message !== 'Låneanmodningen er sendt.'
+    || !('loan' in body)
+    || typeof body.loan !== 'object'
+    || body.loan === null
+    || !('id' in body.loan)
+    || typeof body.loan.id !== 'string'
+    || !/^[a-f\d]{24}$/i.test(body.loan.id)
+    || !('status' in body.loan)
+    || body.loan.status !== 'Afventer svar'
+    || !('startDate' in body.loan)
+    || body.loan.startDate !== input.startDate
+    || !('endDate' in body.loan)
+    || body.loan.endDate !== input.endDate) {
+    throw new Error('Serveren returnerede et ugyldigt svar på låneanmodningen.')
+  }
 }
 
 export async function getCurrentAssociationProps(): Promise<AssociationProp[]> {

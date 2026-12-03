@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StyledDropdown from '../components/StyledDropdown.vue'
+import StyledDatePicker from '../components/StyledDatePicker.vue'
 import PropCard from '../components/PropCard.vue'
 import {
   getAssociationDirectory,
@@ -16,6 +17,7 @@ const searchQuery = ref('')
 const associationId = ref('')
 const fromDate = ref('')
 const toDate = ref('')
+const datePickerResetKey = ref(0)
 const hasSearched = ref(false)
 const associations = ref<AssociationDirectoryEntry[]>([])
 const associationOptions = computed(() => [
@@ -95,12 +97,17 @@ async function submitSearch(): Promise<void> {
   }
 }
 
+function openProp(propId: string): void {
+  void router.push({ name: 'search-prop-detail', params: { propId } })
+}
+
 function resetSearch(): void {
   searchRequestId++
   searchQuery.value = ''
   associationId.value = ''
   fromDate.value = ''
   toDate.value = ''
+  datePickerResetKey.value++
   hasSearched.value = false
   isSearching.value = false
   results.value = []
@@ -111,7 +118,7 @@ function resetSearch(): void {
 
 <template>
   <div class="flex-1 bg-white font-sans text-gray-dark">
-    <main class="mx-auto w-full max-w-[1440px] px-[6.7%] pt-14 pb-10 max-[700px]:px-5 max-[700px]:pt-9">
+    <main class="mx-auto w-full max-w-[1440px] px-5 pt-14 pb-10 sm:px-8 max-[700px]:pt-9">
       <header class="mb-7">
         <p class="mb-3 text-sm font-bold tracking-[0.16em] text-brand uppercase">
           Foreningernes fælles register
@@ -163,7 +170,7 @@ function resetSearch(): void {
         </div>
 
         <div class="grid grid-cols-3 gap-3 max-[700px]:grid-cols-1">
-          <div class="grid content-start gap-2 text-base font-bold">
+          <div class="grid min-w-0 content-start gap-2 text-base font-bold">
             <label for="association-filter">Forening</label>
             <StyledDropdown
               id="association-filter"
@@ -175,24 +182,26 @@ function resetSearch(): void {
               size="medium"
             />
           </div>
-          <label class="grid gap-2 text-base font-bold" for="from-date">
-            <span>Fra dato <span class="font-normal text-gray-medium">(valgfrit)</span></span>
-            <input
+          <div class="grid min-w-0 content-start gap-2 text-base font-bold">
+            <label for="from-date">Fra dato <span class="font-normal text-gray-medium">(valgfrit)</span></label>
+            <StyledDatePicker
+              :key="`from-${datePickerResetKey}`"
               id="from-date"
               v-model="fromDate"
-              class="h-[50px] w-full rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
-              type="date"
+              label="Fra dato"
+              size="medium"
             />
-          </label>
-          <label class="grid gap-2 text-base font-bold" for="to-date">
-            <span>Til dato <span class="font-normal text-gray-medium">(valgfrit)</span></span>
-            <input
+          </div>
+          <div class="grid min-w-0 content-start gap-2 text-base font-bold">
+            <label for="to-date">Til dato <span class="font-normal text-gray-medium">(valgfrit)</span></label>
+            <StyledDatePicker
+              :key="`to-${datePickerResetKey}`"
               id="to-date"
               v-model="toDate"
-              class="h-[50px] w-full rounded-md border border-gray-light bg-white px-4 font-normal focus-visible:outline-2 focus-visible:outline-brand"
-              type="date"
+              label="Til dato"
+              size="medium"
             />
-          </label>
+          </div>
         </div>
         <p v-if="searchValidationError" class="mt-3 text-sm text-brand" role="alert">
           {{ searchValidationError }}
@@ -239,7 +248,7 @@ function resetSearch(): void {
             {{ results.length }} {{ results.length === 1 ? 'rekvisit fundet' : 'rekvisitter fundet' }}
           </p>
           <ul
-            class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+            class="grid auto-rows-fr grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
             aria-label="Søgeresultater"
           >
             <li
@@ -247,12 +256,14 @@ function resetSearch(): void {
               :key="prop.id"
             >
               <PropCard
+                clickable
                 :prop-id="prop.id"
                 :name="prop.name"
                 :description="prop.description"
                 :image-id="prop.imageIds[0]"
                 image-source="search"
                 :association-name="prop.association.name"
+                @select="openProp(prop.id)"
               />
             </li>
           </ul>

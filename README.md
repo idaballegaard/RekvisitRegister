@@ -34,6 +34,16 @@ Kør derefter `npm --prefix backend run bootstrap:admin` én gang. Scriptet opre
 
 Brugerens dokument indeholder `firstName`, `lastName`, `userName`, `email`, `passwordHash`, `role` og `associationId`. E-mail kan ses og opdateres på profilsiden. Adgangskoden skal være gemt som bcrypt-hash; en adgangskode indsat som almindelig tekst kan ikke bruges til login. De interne roller er `associationAdmin`, `propManager` og `searchUser`. Rolle-rettighederne er defineret i `backend/src/models/user.model.ts`.
 
+### Foreningsansvarlig til en eksisterende forening
+
+Kontrollér først, at `MONGODB_URI` og `MONGODB_DB_NAME` i `backend/.env` peger på den ønskede Atlas-database. Kør i en interaktiv terminal:
+
+```sh
+npm --prefix backend run create:association-admin
+```
+
+Scriptet viser server og databasenavn og beder om bekræftelse før forbindelsen. Forbindelsen kan oprette manglende databaseindekser. Vælg derefter foreningen ved hjælp af dens id, indtast brugerens oplysninger og bekræft oprettelsen. Adgangskoden indtastes to gange uden at blive vist og gemmes kun som bcrypt-hash; den skal være 12–72 UTF-8 bytes. Brugernavn og e-mail skal være unikke. Gentag kommandoen for hver bruger. E-mailen er ikke bekræftet automatisk; brugeren kan bekræfte den på profilsiden. Del ikke adgangskoder eller databaseforbindelsen.
+
 ## Login
 
 Sæt `AUTH_TOKEN_SECRET` i `backend/.env` til en tilfældig hemmelighed på mindst 32 bytes. Du kan generere en med `openssl rand -base64 32`. Hold værdien hemmelig, og skift den ikke, mens aktive tokens stadig skal virke. Login-endpointet accepterer JSON med `userName` og `password`:

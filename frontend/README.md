@@ -65,3 +65,18 @@ npm run test:e2e -- tests/example.spec.ts
 # Runs the tests in debug mode
 npm run test:e2e -- --debug
 ```
+
+### Run the real-backend loan journey
+
+Install dependencies in both `frontend` and `backend` and install the Playwright Chromium browser.
+Then run from `frontend`:
+
+```sh
+npm run test:e2e:integration
+```
+
+The test starts the actual backend and a frontend development server on temporary ports with an
+isolated MongoDB Memory replica set. It creates its own users and data and does not connect to the
+database configured in `backend/.env`. The first run may download a MongoDB binary. It tests login,
+search, loan request, approval and availability at desktop and mobile viewport widths, as well as a
+conflict when another session has submitted an overlapping request.

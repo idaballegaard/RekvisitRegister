@@ -16,6 +16,19 @@ export async function lockPropForLoan(
   return result.matchedCount === 1
 }
 
+export async function lockAvailablePropForLoan(
+  associationId: ObjectId,
+  propId: ObjectId,
+  session: ClientSession,
+): Promise<boolean> {
+  const result = await getDatabase().collection<PropDocument>('prop').updateOne(
+    { _id: propId, associationId, availability: true },
+    { $inc: { reservationRevision: 1 } },
+    { session },
+  )
+  return result.matchedCount === 1
+}
+
 export async function lockPropForReservation(
   associationId: ObjectId,
   propId: ObjectId,

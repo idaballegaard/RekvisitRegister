@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 test('creates a prop and opens its detail page', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') })
   await page.addInitScript(() => {
     sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
   })
@@ -56,7 +57,28 @@ test('creates a prop and opens its detail page', async ({ page }) => {
   await page.getByLabel('Højde').fill('20')
   await page.getByLabel('Bredde').fill('30')
   await page.getByLabel('Dybde').fill('40')
-  await page.getByLabel('Lageradresse').selectOption(locationId)
+  await page.getByRole('combobox', { name: 'Lageradresse' }).click()
+  await page.getByRole('option', { name: 'Teatervej 1, 6700 Esbjerg' }).click()
+  const from = page.locator('#reservation-start-date')
+  const to = page.locator('#reservation-end-date')
+  await page.getByRole('button', { name: 'Åbn kalender for fra dato' }).click()
+  const calendar = page.getByRole('group', { name: 'Vælg fra dato' })
+  await expect(calendar).toBeVisible()
+  expect((await calendar.boundingBox())?.width).toBe(220)
+  await calendar.locator('[aria-label="10. december 2026"]').click()
+  await to.fill('12.12.2026')
+  await to.press('Tab')
+  await from.fill('15.12.2026')
+  await from.press('Tab')
+  await expect(to).toHaveValue('12.12.2026')
+  await expect(to).toHaveAttribute('aria-invalid', 'true')
+  await from.fill('10.12.2026')
+  await from.press('Tab')
+  await expect(to).not.toHaveAttribute('aria-invalid')
+  await from.fill('')
+  await from.press('Tab')
+  await to.fill('')
+  await to.press('Tab')
   await page.getByLabel('Tilføj billeder').setInputFiles({
     name: 'rekvisit.png',
     mimeType: 'image/png',
