@@ -76,15 +76,18 @@ onMounted(load)
         </dl>
         <details class="mt-6">
           <summary class="cursor-pointer text-brand focus-visible:outline-2 focus-visible:outline-brand">
-            Lageradresser ({{ association.storageLocations.length }})
+            Lageradresser<span v-if="!association.hasUnavailableStorageLocations"> ({{ association.storageLocations.length }})</span>
           </summary>
-          <p v-if="!association.storageLocations.length" class="mt-3 text-gray-medium">Ingen lageradresser oplyst.</p>
-          <ul v-else class="mt-3 grid grid-cols-3 gap-4 pl-5 text-gray-medium max-[600px]:grid-cols-1">
+          <p v-if="!association.storageLocations.length && !association.hasUnavailableStorageLocations" class="mt-3 text-gray-medium">Ingen lageradresser oplyst.</p>
+          <ul v-if="association.storageLocations.length" class="mt-3 grid grid-cols-3 gap-4 pl-5 text-gray-medium max-[600px]:grid-cols-1">
             <li v-for="location in association.storageLocations" :key="location.id">
               {{ location.address }}<br>{{ location.postalCode }} {{ location.city }}
             </li>
           </ul>
         </details>
+        <p v-if="association.hasUnavailableStorageLocations" class="mt-3 text-sm text-brand">
+          En eller flere lageradresser kunne ikke vises.
+        </p>
       </article>
     </section>
   </main>

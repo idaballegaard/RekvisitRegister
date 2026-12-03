@@ -55,7 +55,7 @@ export const openApiDocument = {
                 type: 'array',
                 items: {
                   type: 'object',
-                  required: ['id', 'name', 'contactPerson', 'storageLocations'],
+                  required: ['id', 'name', 'contactPerson', 'storageLocations', 'hasUnavailableStorageLocations'],
                   properties: {
                     id: { type: 'string' },
                     name: { type: 'string' },
@@ -69,6 +69,7 @@ export const openApiDocument = {
                         type: 'object', required: ['id', 'address', 'postalCode', 'city'],
                         properties: { id: { type: 'string' }, address: { type: 'string' }, postalCode: { type: 'string' }, city: { type: 'string' } },
                       },
+                      hasUnavailableStorageLocations: { type: 'boolean', description: 'En eller flere lagerreferencer er ugyldige eller kan ikke vises.' },
                     },
                   },
                 },
@@ -76,7 +77,7 @@ export const openApiDocument = {
             } } },
           },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
-          '500': { description: 'Foreningsoplysninger eller lageradresser kunne ikke hentes.' },
+          '500': { description: 'Foreningsoplysninger kunne ikke hentes.' },
         },
       },
     },

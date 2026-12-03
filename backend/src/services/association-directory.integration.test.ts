@@ -4,11 +4,12 @@ import express from 'express'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { ObjectId } from 'mongodb'
 import type { Server } from 'node:http'
-import test, { after, before } from 'node:test'
+import test, { after, before, mock } from 'node:test'
 import { closeDatabase, connectToDatabase, getDatabase } from '../config/database.ts'
 import type { AssociationDocument } from '../models/association.model.ts'
 import associationRouter from '../routes/association.routes.ts'
 import { createAccessToken } from './access-token.service.ts'
+import { getAssociationOverview } from './association.service.ts'
 
 const originalEnvironment = new Map(
   ['MONGODB_URI', 'MONGODB_DB_NAME', 'AUTH_TOKEN_SECRET']
@@ -115,17 +116,71 @@ test('association overview requires authentication and returns contact and linke
           id: associationIds.alpha.toHexString(), name: 'Alpha Theatre',
           contactPerson: { name: 'Private Contact', email: 'private@example.test', phone: '123' },
           storageLocations: [{ id: locationId.toHexString(), address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }],
+          hasUnavailableStorageLocations: false,
         },
-        { id: associationIds.beta.toHexString(), name: 'Beta Theatre', contactPerson: null, storageLocations: [] },
+        { id: associationIds.beta.toHexString(), name: 'Beta Theatre', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: false },
       ],
     })
 })
 
-test('association overview reports missing linked locations rather than omitting them', async () => {
-    await getDatabase().collection('storagelocation').deleteOne({ _id: locationId })
+test('association overview preserves valid locations and reports invalid references', async () => {
+    const missingId = new ObjectId()
+    const invalidId = new ObjectId()
+    const associations = getDatabase().collection('associations')
+    await getDatabase().collection('storagelocation').insertOne({
+      _id: invalidId, address: '', postalCode: '6700', city: 'Esbjerg',
+    })
+    await associations.updateOne({ _id: associationIds.alpha }, {
+      $set: { storageLocationIds: [locationId, missingId, invalidId, 'invalid-reference'] },
+    })
+    const log = mock.method(console, 'error', () => {})
+    try {
+      const response = await fetch(`${baseUrl}/associations/overview`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      })
+      assert.equal(response.status, 200)
+      const body = await response.json() as { associations: Array<{
+        id: string; storageLocations: Array<{ id: string }>; hasUnavailableStorageLocations: boolean
+      }> }
+      assert.equal(body.associations.length, 2)
+      assert.deepEqual(body.associations[0]?.storageLocations.map((location) => location.id), [locationId.toHexString()])
+      assert.equal(body.associations[0]?.hasUnavailableStorageLocations, true)
+      assert.equal(body.associations[1]?.hasUnavailableStorageLocations, false)
+      const messages = log.mock.calls.map((call) => String(call.arguments[0]))
+      assert.equal(messages.length, 3)
+      assert.ok(messages.every((message) => message.includes(associationIds.alpha.toHexString())))
+      assert.ok(messages.some((message) => message.includes(missingId.toHexString())))
+      assert.ok(messages.some((message) => message.includes(invalidId.toHexString())))
+      assert.ok(messages.some((message) => message.includes('indeks 3')))
+    } finally {
+      log.mock.restore()
+    }
+})
+
+test('association overview flags a malformed location list without affecting other associations', async () => {
+  await getDatabase().collection('associations').updateOne({ _id: associationIds.alpha }, {
+    $set: { storageLocationIds: 'invalid' },
+  })
+
+  const log = mock.method(console, 'error', () => {})
+  try {
     const response = await fetch(`${baseUrl}/associations/overview`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     })
-    assert.equal(response.status, 500)
-    assert.deepEqual(await response.json(), { error: 'En eller flere lageradresser kunne ikke hentes.' })
+    assert.equal(response.status, 200)
+    const body = await response.json() as { associations: Array<{
+      storageLocations: unknown[]; hasUnavailableStorageLocations: boolean
+    }> }
+    assert.deepEqual(body.associations[0]?.storageLocations, [])
+    assert.equal(body.associations[0]?.hasUnavailableStorageLocations, true)
+    assert.equal(body.associations[1]?.hasUnavailableStorageLocations, false)
+    assert.match(String(log.mock.calls[0]?.arguments[0]), new RegExp(associationIds.alpha.toHexString()))
+  } finally {
+    log.mock.restore()
+  }
+})
+
+test('association overview reports a database connection failure', async () => {
+  await closeDatabase()
+  await assert.rejects(getAssociationOverview(), /MongoDB er ikke forbundet/)
 })

@@ -48,6 +48,8 @@ Scriptet viser server og databasenavn og beder om bekræftelse før forbindelsen
 
 Indloggede brugere kan åbne **Teaterforeninger** i navigationen eller **Find din forening** i footeren. Oversigten henter foreningernes kontaktoplysninger og tilknyttede lageradresser fra den konfigurerede database. Manglende kontaktoplysninger og foreninger uden lageradresser vises særskilt. Lageradresser kan foldes ud for hver forening. Foreningslisten til søgefilteret returnerer fortsat kun id og navn.
 
+Hvis en lagerreference er ugyldig eller peger på en manglende eller ugyldig adresse, vises de øvrige oplysninger fortsat, og oversigten advarer ved den berørte forening. Backend logger forenings-id og lageradresse-id, når det findes, så dataene kan rettes.
+
 ## Login
 
 Sæt `AUTH_TOKEN_SECRET` i `backend/.env` til en tilfældig hemmelighed på mindst 32 bytes. Du kan generere en med `openssl rand -base64 32`. Hold værdien hemmelig, og skift den ikke, mens aktive tokens stadig skal virke. Login-endpointet accepterer JSON med `userName` og `password`:

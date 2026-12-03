@@ -31,6 +31,7 @@ export interface AssociationDirectoryEntry {
 
 export interface AssociationOverviewEntry extends AssociationProfile {
   id: string
+  hasUnavailableStorageLocations: boolean
 }
 
 export interface StorageLocation {
@@ -133,12 +134,9 @@ export async function getAssociationDirectory(): Promise<AssociationDirectoryEnt
 export async function getAssociationOverview(): Promise<AssociationOverviewEntry[]> {
   const associations = await findAssociationsForOverview()
   const ids = associations.flatMap((association) => {
-    if (association.storageLocationIds !== undefined
-      && (!Array.isArray(association.storageLocationIds)
-        || !association.storageLocationIds.every((id) => id instanceof ObjectId))) {
-      throw new AssociationStorageLocationsError('Foreningens lagerreferencer er ugyldige.')
-    }
-    return association.storageLocationIds ?? []
+    return Array.isArray(association.storageLocationIds)
+      ? association.storageLocationIds.filter((id) => id instanceof ObjectId)
+      : []
   })
   const locations = await findStorageLocationsByIds(ids)
   const locationsById = new Map(locations.map((location) => [location._id.toHexString(), location]))
@@ -151,15 +149,30 @@ export async function getAssociationOverview(): Promise<AssociationOverviewEntry
       ))) {
       throw new Error('Foreningens oplysninger er ugyldige.')
     }
-    const storageLocations = (association.storageLocationIds ?? []).map((id) => {
+    let hasUnavailableStorageLocations = false
+    const storageLocations: StorageLocation[] = []
+    const references = association.storageLocationIds
+    if (references !== undefined && !Array.isArray(references)) {
+      hasUnavailableStorageLocations = true
+      console.error(`Ugyldige lagerreferencer for forening ${association._id.toHexString()}: forventede en liste.`)
+    }
+    for (const [index, id] of (Array.isArray(references) ? references : []).entries()) {
+      if (!(id instanceof ObjectId)) {
+        hasUnavailableStorageLocations = true
+        console.error(`Ugyldig lagerreference for forening ${association._id.toHexString()} ved indeks ${index}.`)
+        continue
+      }
       const location = locationsById.get(id.toHexString())
       if (!location || typeof location.address !== 'string'
-        || typeof location.postalCode !== 'string' || typeof location.city !== 'string') {
-        throw new AssociationStorageLocationsError('En eller flere lageradresser kunne ikke hentes.')
+        || !location.address.trim() || typeof location.postalCode !== 'string' || !location.postalCode.trim()
+        || typeof location.city !== 'string' || !location.city.trim()) {
+        hasUnavailableStorageLocations = true
+        console.error(`Lageradresse ${id.toHexString()} for forening ${association._id.toHexString()} mangler eller er ugyldig.`)
+        continue
       }
-      return { id: location._id.toHexString(), address: location.address, postalCode: location.postalCode, city: location.city }
-    })
-    return { id: association._id.toHexString(), name: association.name, contactPerson: association.contactPerson ?? null, storageLocations }
+      storageLocations.push({ id: location._id.toHexString(), address: location.address, postalCode: location.postalCode, city: location.city })
+    }
+    return { id: association._id.toHexString(), name: association.name, contactPerson: association.contactPerson ?? null, storageLocations, hasUnavailableStorageLocations }
   })
 }
 

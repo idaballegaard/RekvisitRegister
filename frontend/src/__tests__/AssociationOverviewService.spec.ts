@@ -11,7 +11,7 @@ describe('association overview API', () => {
   it('fetches and validates the authenticated overview', async () => {
     sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
     const association = {
-      id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null, storageLocations: [],
+      id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: true,
     }
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ associations: [association] })))
     vi.stubGlobal('fetch', fetchMock)

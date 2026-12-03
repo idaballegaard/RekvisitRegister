@@ -12,8 +12,8 @@ for (const width of [1440, 390]) {
     await page.route('**/api/associations/overview', (route) => route.fulfill({ json: { associations: [
       { id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: {
         name: 'Ada', email: 'ada@example.dk', phone: '+45 12345678',
-      }, storageLocations: [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaa', address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }] },
-      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [] },
+      }, storageLocations: [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaa', address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }], hasUnavailableStorageLocations: true },
+      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: false },
     ] } }))
     await page.goto('/associations')
     await expect(page.getByRole('heading', { name: 'Teaterforeninger' })).toBeVisible()
@@ -21,7 +21,8 @@ for (const width of [1440, 390]) {
     await expect(page.getByText('Din forening', { exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'ada@example.dk' })).toHaveAttribute('href', 'mailto:ada@example.dk')
     await expect(page.getByText('Industrivej 7')).toBeHidden()
-    await page.getByText('Lageradresser (1)').click()
+    await expect(page.getByText('En eller flere lageradresser kunne ikke vises.')).toBeVisible()
+    await page.getByText('Lageradresser', { exact: true }).click()
     await expect(page.getByText('Industrivej 7')).toBeVisible()
     await page.getByText('Lageradresser (0)').click()
     await expect(page.getByText('Ingen lageradresser oplyst.')).toBeVisible()

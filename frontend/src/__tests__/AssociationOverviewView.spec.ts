@@ -24,14 +24,34 @@ describe('association overview', () => {
           { id: '1', address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' },
           { id: '2', address: 'Teatervej 2', postalCode: '6700', city: 'Esbjerg' },
         ],
+        hasUnavailableStorageLocations: false,
       },
-      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [] },
+      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: false },
     ])
   })
   afterEach(() => {
     overview.mockReset()
     profile.mockReset()
     replace.mockReset()
+  })
+
+  it.each([true, false])('warns without hiding valid locations when data is incomplete: %s', async (hasValidLocation) => {
+    overview.mockResolvedValue([
+      {
+        id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null,
+        storageLocations: hasValidLocation ? [{ id: '1', address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }] : [],
+        hasUnavailableStorageLocations: true,
+      },
+      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: false },
+    ])
+    const wrapper = mount(AssociationOverviewView)
+    await flushPromises()
+    const cards = wrapper.findAll('article')
+    expect(cards[0]!.text()).toContain('En eller flere lageradresser kunne ikke vises.')
+    expect(cards[0]!.text()).not.toContain('Ingen lageradresser oplyst.')
+    expect(cards[0]!.get('summary').text()).toBe('Lageradresser')
+    expect(cards[0]!.text().includes('Industrivej 7')).toBe(hasValidLocation)
+    expect(cards[1]!.text()).toContain('Ingen lageradresser oplyst.')
   })
 
   it('displays contacts, own association and expandable linked locations', async () => {

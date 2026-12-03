@@ -21,6 +21,7 @@ export interface AssociationDirectoryEntry {
 
 export interface AssociationOverviewEntry extends AssociationProfile {
   id: string
+  hasUnavailableStorageLocations: boolean
 }
 
 export interface PublicPropSearchResult {
@@ -744,7 +745,8 @@ export async function getAssociationOverview(): Promise<AssociationOverviewEntry
   const body = await fetchAssociationDirectory('/api/associations/overview')
   if (typeof body !== 'object' || body === null || !('associations' in body)
     || !Array.isArray(body.associations)
-    || !body.associations.every((entry: unknown) => isAssociationDirectoryEntry(entry) && isAssociationProfile(entry))) {
+    || !body.associations.every((entry: unknown) => isAssociationDirectoryEntry(entry) && isAssociationProfile(entry)
+      && 'hasUnavailableStorageLocations' in entry && typeof entry.hasUnavailableStorageLocations === 'boolean')) {
     throw new Error('Serveren returnerede ugyldige foreningsoplysninger.')
   }
   return body.associations
