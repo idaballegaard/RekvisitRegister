@@ -62,6 +62,18 @@ async function login(page: Page, userName: string) {
   await submitLogin(page, userName)
 }
 
+test('association overview loads real association and storage data', async ({ page }) => {
+  await login(page, 'journey.borrower')
+  await page.getByRole('link', { name: 'Teaterforeninger' }).click()
+  await expect(page).toHaveURL(`${baseUrl}/associations`)
+  await expect(page.getByText('2 foreninger')).toBeVisible()
+  const owner = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Ejerforeningen' }) })
+  await owner.getByText('Lageradresser (1)').click()
+  await expect(owner.getByText('Teatergade 2')).toBeVisible()
+  const borrower = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Lånerforeningen' }) })
+  await expect(borrower.getByText('Din forening')).toBeVisible()
+})
+
 for (const width of [1440, 390]) {
   test(`real backend: search, request and approval at ${width}px`, async ({ browser }) => {
     const borrowerContext = await browser.newContext({ viewport: { width, height: 900 } })

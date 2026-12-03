@@ -19,6 +19,10 @@ export interface AssociationDirectoryEntry {
   name: string
 }
 
+export interface AssociationOverviewEntry extends AssociationProfile {
+  id: string
+}
+
 export interface PublicPropSearchResult {
   id: string
   name: string
@@ -682,7 +686,7 @@ export function getCurrentAssociation(): Promise<AssociationProfile> {
   return requestAssociation('GET')
 }
 
-export async function getAssociationDirectory(): Promise<AssociationDirectoryEntry[]> {
+async function fetchAssociationDirectory(path: string): Promise<unknown> {
   const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
   if (!accessToken) {
     throw new UnauthorizedError('Du er ikke logget ind.')
@@ -690,7 +694,7 @@ export async function getAssociationDirectory(): Promise<AssociationDirectoryEnt
 
   let response: Response
   try {
-    response = await fetch('/api/associations', {
+    response = await fetch(path, {
       headers: { Authorization: `Bearer ${accessToken}` },
     })
   } catch {
@@ -719,6 +723,11 @@ export async function getAssociationDirectory(): Promise<AssociationDirectoryEnt
     }
     throw new Error(`Foreningerne kunne ikke hentes (HTTP ${response.status}).`)
   }
+  return body
+}
+
+export async function getAssociationDirectory(): Promise<AssociationDirectoryEntry[]> {
+  const body = await fetchAssociationDirectory('/api/associations')
   if (
     typeof body !== 'object'
     || body === null
@@ -726,6 +735,16 @@ export async function getAssociationDirectory(): Promise<AssociationDirectoryEnt
     || !Array.isArray(body.associations)
     || !body.associations.every(isAssociationDirectoryEntry)
   ) {
+    throw new Error('Serveren returnerede ugyldige foreningsoplysninger.')
+  }
+  return body.associations
+}
+
+export async function getAssociationOverview(): Promise<AssociationOverviewEntry[]> {
+  const body = await fetchAssociationDirectory('/api/associations/overview')
+  if (typeof body !== 'object' || body === null || !('associations' in body)
+    || !Array.isArray(body.associations)
+    || !body.associations.every((entry: unknown) => isAssociationDirectoryEntry(entry) && isAssociationProfile(entry))) {
     throw new Error('Serveren returnerede ugyldige foreningsoplysninger.')
   }
   return body.associations

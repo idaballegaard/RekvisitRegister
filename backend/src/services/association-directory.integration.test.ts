@@ -21,6 +21,7 @@ let httpServer: Server | undefined
 let baseUrl: string
 let accessToken: string
 let associationIds: { alpha: ObjectId; beta: ObjectId }
+let locationId: ObjectId
 
 before(async () => {
   mongoServer = await MongoMemoryServer.create()
@@ -30,6 +31,7 @@ before(async () => {
   await connectToDatabase()
 
   associationIds = { alpha: new ObjectId(), beta: new ObjectId() }
+  locationId = new ObjectId()
   const createdAt = new Date()
   const associations: Array<AssociationDocument & { _id: ObjectId }> = [
     { _id: associationIds.beta, name: 'Beta Theatre', createdAt, updatedAt: createdAt },
@@ -37,12 +39,15 @@ before(async () => {
       _id: associationIds.alpha,
       name: 'Alpha Theatre',
       contactPerson: { name: 'Private Contact', email: 'private@example.test', phone: '123' },
-      storageLocationIds: [new ObjectId()],
+      storageLocationIds: [locationId],
       createdAt,
       updatedAt: createdAt,
     },
   ]
   await getDatabase().collection<AssociationDocument>('associations').insertMany(associations)
+  await getDatabase().collection('storagelocation').insertOne({
+    _id: locationId, address: 'Industrivej 7', postalCode: '6740', city: 'Bramming',
+  })
 
   accessToken = await createAccessToken({
     userId: new ObjectId().toHexString(),
@@ -87,7 +92,6 @@ test('association directory returns only sorted ids and names', async () => {
   const response = await fetch(`${baseUrl}/associations`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   })
-
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), {
     associations: [
@@ -95,4 +99,33 @@ test('association directory returns only sorted ids and names', async () => {
       { id: associationIds.beta.toHexString(), name: 'Beta Theatre' },
     ],
   })
+})
+
+test('association overview requires authentication and returns contact and linked locations', async () => {
+    const anonymous = await fetch(`${baseUrl}/associations/overview`)
+    assert.equal(anonymous.status, 401)
+    const response = await fetch(`${baseUrl}/associations/overview`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('cache-control'), 'private, no-store')
+    assert.deepEqual(await response.json(), {
+      associations: [
+        {
+          id: associationIds.alpha.toHexString(), name: 'Alpha Theatre',
+          contactPerson: { name: 'Private Contact', email: 'private@example.test', phone: '123' },
+          storageLocations: [{ id: locationId.toHexString(), address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }],
+        },
+        { id: associationIds.beta.toHexString(), name: 'Beta Theatre', contactPerson: null, storageLocations: [] },
+      ],
+    })
+})
+
+test('association overview reports missing linked locations rather than omitting them', async () => {
+    await getDatabase().collection('storagelocation').deleteOne({ _id: locationId })
+    const response = await fetch(`${baseUrl}/associations/overview`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+    assert.equal(response.status, 500)
+    assert.deepEqual(await response.json(), { error: 'En eller flere lageradresser kunne ikke hentes.' })
 })

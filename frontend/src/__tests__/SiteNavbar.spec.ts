@@ -23,6 +23,7 @@ async function mountAt(path: string) {
     routes: [
       { path: '/', name: 'home', component },
       { path: '/login', name: 'login', component },
+      { path: '/associations', name: 'associations', component, meta: { requiresAuth: true } },
       { path: '/profile', name: 'profile', component, meta: { requiresAuth: true } },
       { path: '/admin', name: 'admin', component, meta: { requiresAuth: true } },
       { path: '/admin/props/new', name: 'admin-prop-create', component, meta: { requiresAuth: true } },
@@ -55,6 +56,7 @@ describe('site navigation', () => {
 
   it.each([
     ['/', 'Rekvisitter'],
+    ['/associations', 'Teaterforeninger'],
     ['/profile', 'Profil'],
     ['/admin', 'Adminpanel'],
     ['/admin/props/new', 'Adminpanel'],
@@ -67,8 +69,7 @@ describe('site navigation', () => {
     expect(nav.get('a[href="/profile"]').text()).toBe('Profil')
     expect(nav.get('a[href="/admin"]').text()).toBe('Adminpanel')
     expect(nav.get('a[href="/"]').text()).toBe('Rekvisitter')
-    expect(nav.findAll('[aria-disabled="true"]').map((item) => item.text()))
-      .toEqual(['Teaterforeninger'])
+    expect(nav.get('a[href="/associations"]').text()).toBe('Teaterforeninger')
   })
 
   it.each([

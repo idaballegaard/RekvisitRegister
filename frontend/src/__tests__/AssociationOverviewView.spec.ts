@@ -1,0 +1,77 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import AssociationOverviewView from '../views/AssociationOverviewView.vue'
+import { UnauthorizedError } from '../services/auth.service'
+
+const { overview, profile, replace } = vi.hoisted(() => ({
+  overview: vi.fn(), profile: vi.fn(), replace: vi.fn(),
+}))
+vi.mock('vue-router', () => ({ useRouter: () => ({ replace }) }))
+vi.mock('../services/association.service', () => ({ getAssociationOverview: overview }))
+vi.mock('../services/auth.service', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/auth.service')>(),
+  getCurrentUser: profile,
+}))
+
+describe('association overview', () => {
+  beforeEach(() => {
+    profile.mockResolvedValue({ associationId: 'ABCDEF0123456789ABCDEF01' })
+    overview.mockResolvedValue([
+      {
+        id: 'abcdef0123456789abcdef01', name: 'Teater',
+        contactPerson: { name: 'Kontakt', email: 'kontakt@example.dk', phone: '+45 12345678' },
+        storageLocations: [
+          { id: '1', address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' },
+          { id: '2', address: 'Teatervej 2', postalCode: '6700', city: 'Esbjerg' },
+        ],
+      },
+      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [] },
+    ])
+  })
+  afterEach(() => {
+    overview.mockReset()
+    profile.mockReset()
+    replace.mockReset()
+  })
+
+  it('displays contacts, own association and expandable linked locations', async () => {
+    const wrapper = mount(AssociationOverviewView)
+    await flushPromises()
+    expect(wrapper.text()).toContain('2 foreninger')
+    const cards = wrapper.findAll('article')
+    expect(cards[0]!.text()).toContain('Din forening')
+    expect(cards[0]!.get('a[href="mailto:kontakt@example.dk"]').text()).toBe('kontakt@example.dk')
+    expect(cards[0]!.get('a[href="tel:+45 12345678"]').attributes('href')).toBe('tel:+45 12345678')
+    expect(cards[0]!.get('summary').text()).toBe('Lageradresser (2)')
+    expect(cards[0]!.text()).toContain('Industrivej 7')
+    expect(cards[0]!.text()).toContain('Teatervej 2')
+    expect(cards[1]!.text()).toContain('Ikke oplyst')
+    expect(cards[1]!.text()).toContain('Ingen lageradresser oplyst.')
+    expect(cards[1]!.text()).not.toContain('Din forening')
+  })
+
+  it('handles an empty overview', async () => {
+    overview.mockResolvedValue([])
+    const wrapper = mount(AssociationOverviewView)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Der er endnu ingen foreninger')
+  })
+
+  it('shows errors and retries', async () => {
+    overview.mockRejectedValueOnce(new Error('Kunne ikke hente foreninger'))
+    const wrapper = mount(AssociationOverviewView)
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Kunne ikke hente foreninger')
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('2 foreninger')
+  })
+
+  it('redirects to login when the session expires', async () => {
+    overview.mockRejectedValueOnce(new UnauthorizedError())
+    mount(AssociationOverviewView)
+    await flushPromises()
+    expect(replace).toHaveBeenCalledWith({ name: 'login', query: { redirect: '/associations' } })
+  })
+})

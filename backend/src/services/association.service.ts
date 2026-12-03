@@ -4,6 +4,7 @@ import {
   createStorageLocationForAssociation,
   findAssociationById,
   findAssociations,
+  findAssociationsForOverview,
   findStorageLocationsByIds,
   removeStorageLocationFromAssociation,
   updateAssociationById,
@@ -26,6 +27,10 @@ export interface AssociationProfile {
 export interface AssociationDirectoryEntry {
   id: string
   name: string
+}
+
+export interface AssociationOverviewEntry extends AssociationProfile {
+  id: string
 }
 
 export interface StorageLocation {
@@ -123,6 +128,39 @@ export async function getAssociationDirectory(): Promise<AssociationDirectoryEnt
     id: association._id.toHexString(),
     name: association.name,
   }))
+}
+
+export async function getAssociationOverview(): Promise<AssociationOverviewEntry[]> {
+  const associations = await findAssociationsForOverview()
+  const ids = associations.flatMap((association) => {
+    if (association.storageLocationIds !== undefined
+      && (!Array.isArray(association.storageLocationIds)
+        || !association.storageLocationIds.every((id) => id instanceof ObjectId))) {
+      throw new AssociationStorageLocationsError('Foreningens lagerreferencer er ugyldige.')
+    }
+    return association.storageLocationIds ?? []
+  })
+  const locations = await findStorageLocationsByIds(ids)
+  const locationsById = new Map(locations.map((location) => [location._id.toHexString(), location]))
+  return associations.map((association) => {
+    if (typeof association.name !== 'string' || !association.name.trim()
+      || (association.contactPerson !== undefined && (
+        !association.contactPerson || typeof association.contactPerson.name !== 'string'
+        || typeof association.contactPerson.email !== 'string'
+        || typeof association.contactPerson.phone !== 'string'
+      ))) {
+      throw new Error('Foreningens oplysninger er ugyldige.')
+    }
+    const storageLocations = (association.storageLocationIds ?? []).map((id) => {
+      const location = locationsById.get(id.toHexString())
+      if (!location || typeof location.address !== 'string'
+        || typeof location.postalCode !== 'string' || typeof location.city !== 'string') {
+        throw new AssociationStorageLocationsError('En eller flere lageradresser kunne ikke hentes.')
+      }
+      return { id: location._id.toHexString(), address: location.address, postalCode: location.postalCode, city: location.city }
+    })
+    return { id: association._id.toHexString(), name: association.name, contactPerson: association.contactPerson ?? null, storageLocations }
+  })
 }
 
 export async function updateAssociationProfile(

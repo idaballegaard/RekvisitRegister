@@ -40,6 +40,46 @@ export const openApiDocument = {
         },
       },
     },
+    '/associations/overview': {
+      get: {
+        summary: 'Hent foreningernes kontaktoplysninger og lageradresser',
+        description: 'Tilgængelig for indloggede brugere. Lageradresser hentes via foreningernes tilknyttede id’er.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Foreninger sorteret efter navn. Svaret caches ikke.',
+            content: { 'application/json': { schema: {
+              type: 'object',
+              required: ['associations'],
+              properties: { associations: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['id', 'name', 'contactPerson', 'storageLocations'],
+                  properties: {
+                    id: { type: 'string' },
+                    name: { type: 'string' },
+                    contactPerson: {
+                      type: 'object', nullable: true, required: ['name', 'email', 'phone'],
+                      properties: { name: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } },
+                    },
+                    storageLocations: {
+                      type: 'array',
+                      items: {
+                        type: 'object', required: ['id', 'address', 'postalCode', 'city'],
+                        properties: { id: { type: 'string' }, address: { type: 'string' }, postalCode: { type: 'string' }, city: { type: 'string' } },
+                      },
+                    },
+                  },
+                },
+              } },
+            } } },
+          },
+          '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
+          '500': { description: 'Foreningsoplysninger eller lageradresser kunne ikke hentes.' },
+        },
+      },
+    },
     '/props/search': {
       get: {
         summary: 'Søg i rekvisitter på tværs af foreninger',

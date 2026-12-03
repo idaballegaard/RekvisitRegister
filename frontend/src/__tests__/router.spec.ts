@@ -69,6 +69,15 @@ describe('router authentication guard', () => {
     expect(router.currentRoute.value.name).toBe('search-prop-detail')
   })
 
+  it('requires authentication for the association overview', async () => {
+    await router.push('/associations')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/associations')
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    await router.push('/associations')
+    expect(router.currentRoute.value.name).toBe('associations')
+  })
+
   it('redirects to login when creating a prop without a token', async () => {
     await router.push('/admin/props/new')
     expect(router.currentRoute.value.name).toBe('login')
