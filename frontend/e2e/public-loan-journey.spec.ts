@@ -183,7 +183,7 @@ for (const width of [1440, 390]) {
       startDate: '2026-12-10', endDate: '2026-12-12', borrowerMessage: 'Til vores forestilling',
     }])
 
-    await page.getByRole('button', { name: 'Tilbage til søgeresultater' }).click()
+    await page.getByRole('button', { name: 'Tilbage til forsiden' }).click()
     await expect(page.getByLabel('Hvad leder du efter?')).toHaveValue('stol')
     await expect(page.getByRole('button', { name: 'Åbn rekvisit Træstol' })).toBeVisible()
   })

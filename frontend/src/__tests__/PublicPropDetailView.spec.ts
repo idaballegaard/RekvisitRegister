@@ -2,14 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import PublicPropDetailView from '../views/PublicPropDetailView.vue'
 
-const { getDetail, getProfile } = vi.hoisted(() => ({
+const { getDetail, getProfile, historyState, routerBack, routerReplace } = vi.hoisted(() => ({
   getDetail: vi.fn(),
   getProfile: vi.fn(),
+  historyState: { back: null as string | null },
+  routerBack: vi.fn(),
+  routerReplace: vi.fn(),
 }))
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { propId: '0123456789abcdef01234567' }, fullPath: '/props/0123456789abcdef01234567' }),
-  useRouter: () => ({ options: { history: { state: {} } }, replace: vi.fn(), back: vi.fn() }),
+  useRouter: () => ({ options: { history: { state: historyState } }, replace: routerReplace, back: routerBack }),
 }))
 
 vi.mock('../services/association.service', async (importOriginal) => ({
@@ -50,6 +53,33 @@ describe('loan request message', () => {
     sessionStorage.clear()
     getDetail.mockReset()
     getProfile.mockReset()
+    historyState.back = null
+    routerBack.mockReset()
+    routerReplace.mockReset()
+  })
+
+  it.each([
+    { back: null, label: 'Tilbage til forsiden', usesHistory: false },
+    { back: '/', label: 'Tilbage til forsiden', usesHistory: true },
+    { back: '/?search=stol', label: 'Tilbage til forsiden', usesHistory: true },
+    { back: '/admin?tab=loans', label: 'Tilbage', usesHistory: true },
+    { back: '/profile', label: 'Tilbage', usesHistory: true },
+    { back: 'https://example.com', label: 'Tilbage til forsiden', usesHistory: false },
+  ])('labels and navigates back correctly from $back', async ({ back, label, usesHistory }) => {
+    historyState.back = back
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    const button = wrapper.get('main > button')
+    expect(button.text()).toBe(`← ${label}`)
+    await button.trigger('click')
+    if (usesHistory) {
+      expect(routerBack).toHaveBeenCalledOnce()
+      expect(routerReplace).not.toHaveBeenCalled()
+    } else {
+      expect(routerReplace).toHaveBeenCalledWith({ name: 'home' })
+      expect(routerBack).not.toHaveBeenCalled()
+    }
+    wrapper.unmount()
   })
 
   it('shows the association in its details rather than above the prop title', async () => {

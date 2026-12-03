@@ -65,6 +65,10 @@ const canRequestLoan = computed(() => (
 ))
 const displayedImageId = computed(() => prop.value?.imageIds[imageIndex.value] ?? '')
 const backPath = router.options.history.state.back
+const hasInternalBackPath = typeof backPath === 'string' && backPath.startsWith('/')
+const backLabel = !hasInternalBackPath || backPath.split(/[?#]/, 1)[0] === '/'
+  ? 'Tilbage til forsiden'
+  : 'Tilbage'
 
 function openImageDialog(): void {
   imageDialog.value?.showModal()
@@ -104,7 +108,7 @@ async function loadDetails(): Promise<void> {
 }
 
 function goBack(): void {
-  if (typeof backPath === 'string' && backPath.startsWith('/')) {
+  if (hasInternalBackPath) {
     router.back()
   } else {
     void router.replace({ name: 'home' })
@@ -223,7 +227,7 @@ onMounted(loadDetails)
       class="mb-7 cursor-pointer text-sm text-gray-medium hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       @click="goBack"
     >
-      ← Tilbage til søgeresultater
+      ← {{ backLabel }}
     </button>
 
     <p v-if="isLoading" class="py-12 text-center text-base text-gray-medium" role="status">
