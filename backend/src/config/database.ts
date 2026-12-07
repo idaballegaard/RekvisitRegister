@@ -70,6 +70,14 @@ export async function connectToDatabase(): Promise<Db> {
       { propId: 1, status: 1, startDate: 1, endDate: 1 },
       { name: 'loans_by_prop_status_and_period' },
     )
+    await database.collection('projectProps').createIndex(
+      { projectId: 1, propId: 1 },
+      { unique: true, name: 'unique_project_prop' },
+    )
+    await database.collection('projectProps').createIndex(
+      { associationId: 1, propId: 1 },
+      { name: 'project_props_by_association_and_prop' },
+    )
 
     console.log(`Forbundet til MongoDB-databasen "${databaseName}"`)
     return database

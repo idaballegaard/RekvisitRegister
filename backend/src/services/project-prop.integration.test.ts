@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import type { Server } from 'node:http'
+import test, { after, before } from 'node:test'
+import express from 'express'
+import { ObjectId } from 'mongodb'
+import { MongoMemoryReplSet } from 'mongodb-memory-server'
+import { closeDatabase, connectToDatabase, getDatabase } from '../config/database.ts'
+import associationRouter from '../routes/association.routes.ts'
+import { createAccessToken } from './access-token.service.ts'
+import { deleteAssociationProp } from './prop.service.ts'
+
+const originalEnv = {
+  MONGODB_URI: process.env.MONGODB_URI,
+  MONGODB_DB_NAME: process.env.MONGODB_DB_NAME,
+  AUTH_TOKEN_SECRET: process.env.AUTH_TOKEN_SECRET,
+}
+const own = new ObjectId()
+const other = new ObjectId()
+const active = new ObjectId()
+const completed = new ObjectId()
+const foreign = new ObjectId()
+const prop = new ObjectId()
+const foreignProp = new ObjectId()
+let mongo: MongoMemoryReplSet
+let server: Server
+let baseUrl: string
+let admin: string
+let manager: string
+let search: string
+
+before(async () => {
+  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
+  process.env.MONGODB_URI = mongo.getUri()
+  process.env.MONGODB_DB_NAME = 'project_prop_test'
+  process.env.AUTH_TOKEN_SECRET = 'project-prop-test-secret-at-least-32-bytes'
+  await connectToDatabase()
+  const db = getDatabase()
+  await db.collection('projects').insertMany([
+    { _id: active, associationId: own, status: 'Aktivt' },
+    { _id: completed, associationId: own, status: 'Afsluttet' },
+    { _id: foreign, associationId: other, status: 'Aktivt' },
+  ])
+  await db.collection('prop').insertMany([
+    { _id: prop, associationId: own, name: 'Stol', availability: true, imageIds: [] },
+    { _id: foreignProp, associationId: other, name: 'Andens stol', availability: true, imageIds: [] },
+  ])
+  const token = (role: 'associationAdmin' | 'propManager' | 'searchUser') => createAccessToken({
+    userId: new ObjectId().toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
+    role, associationId: own.toHexString(),
+  })
+  ;[admin, manager, search] = await Promise.all([token('associationAdmin'), token('propManager'), token('searchUser')])
+  const app = express()
+  app.use(express.json())
+  app.use(associationRouter)
+  server = app.listen(0)
+  await once(server, 'listening')
+  const address = server.address()
+  assert.ok(address && typeof address !== 'string')
+  baseUrl = `http://127.0.0.1:${address.port}`
+})
+
+after(async () => {
+  if (server?.listening) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+  await closeDatabase()
+  await mongo?.stop()
+  for (const [key, value] of Object.entries(originalEnv)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
+})
+
+function url(projectId: ObjectId | string) {
+  return `${baseUrl}/associations/current/projects/${projectId}/props`
+}
+
+function get(projectId: ObjectId | string, token?: string) {
+  return fetch(url(projectId), { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+}
+
+function post(projectId: ObjectId | string, propId: unknown, token?: string) {
+  return fetch(url(projectId), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ propId, associationId: other.toHexString() }),
+  })
+}
+
+test('requires authentication and permission and enforces association boundaries', async () => {
+  assert.equal((await get(active)).status, 401)
+  assert.equal((await post(active, prop.toHexString())).status, 401)
+  assert.equal((await get(active, search)).status, 403)
+  assert.equal((await post(active, prop.toHexString(), search)).status, 403)
+  for (const token of [admin, manager]) {
+    assert.equal((await get(foreign, token)).status, 404)
+    assert.equal((await post(foreign, prop.toHexString(), token)).status, 404)
+    assert.equal((await post(active, foreignProp.toHexString(), token)).status, 404)
+    assert.equal((await post(active, new ObjectId().toHexString(), token)).status, 404)
+    assert.equal((await post(active, 'not-an-id', token)).status, 400)
+    assert.equal((await get('bad-id', token)).status, 404)
+  }
+  assert.equal(await getDatabase().collection('projectProps').countDocuments(), 0)
+})
+
+test('both roles add to active and completed projects without reserving or changing availability', async () => {
+  for (const [project, token] of [[active, admin], [completed, manager]] as const) {
+    const empty = await get(project, token)
+    assert.equal(empty.status, 200)
+    assert.equal(empty.headers.get('cache-control'), 'private, no-store')
+    assert.deepEqual(await empty.json(), { props: [] })
+    assert.equal((await post(project, prop.toHexString(), token)).status, 201)
+    assert.equal((await post(project, prop.toHexString(), token)).status, 409)
+    assert.deepEqual(await (await get(project, token)).json(), { props: [{ propId: prop.toHexString(), name: 'Stol', deleted: false }] })
+  }
+  assert.equal(await getDatabase().collection('reservation').countDocuments(), 0)
+  assert.equal((await getDatabase().collection('prop').findOne({ _id: prop }))?.availability, true)
+  await getDatabase().collection('prop').updateOne({ _id: prop }, { $set: { name: 'Ny stol' } })
+  assert.deepEqual(await (await get(active, manager)).json(), { props: [{ propId: prop.toHexString(), name: 'Ny stol', deleted: false }] })
+  await deleteAssociationProp(own.toHexString(), prop.toHexString())
+  for (const project of [active, completed]) {
+    assert.deepEqual(await (await get(project, manager)).json(), { props: [{ propId: prop.toHexString(), name: 'Ny stol', deleted: true }] })
+  }
+  assert.equal((await post(active, prop.toHexString(), admin)).status, 404)
+})
+
+test('concurrent additions cannot create duplicate links', async () => {
+  const id = new ObjectId()
+  await getDatabase().collection('prop').insertOne({ _id: id, associationId: own, name: 'Bord', availability: true, imageIds: [] })
+  const results = await Promise.all(Array.from({ length: 5 }, () => post(active, id.toHexString(), admin)))
+  assert.deepEqual(results.map((result) => result.status).sort(), [201, 409, 409, 409, 409])
+  assert.equal(await getDatabase().collection('projectProps').countDocuments({ projectId: active, propId: id }), 1)
+})
+
+test('concurrent addition and deletion never leave a dangling link', async () => {
+  for (let i = 0; i < 10; i++) {
+    const id = new ObjectId()
+    await getDatabase().collection('prop').insertOne({ _id: id, associationId: own, name: `Slet ${i}`, availability: true, imageIds: [] })
+    const [addition] = await Promise.all([
+      post(active, id.toHexString(), manager),
+      deleteAssociationProp(own.toHexString(), id.toHexString()),
+    ])
+    assert.ok([201, 404].includes(addition.status), `unexpected status ${addition.status}`)
+    const link = await getDatabase().collection('projectProps').findOne({ projectId: active, propId: id })
+    if (addition.status === 201) assert.equal(link?.deletedPropName, `Slet ${i}`)
+    else assert.equal(link, null)
+  }
+  assert.equal((await get(active, admin)).status, 200)
+})
+
+test('reading during deletion sees a consistent live or deleted prop', async () => {
+  for (let i = 0; i < 5; i++) {
+    const id = new ObjectId()
+    await getDatabase().collection('prop').insertOne({ _id: id, associationId: own, name: `Samtidig ${i}`, availability: true, imageIds: [] })
+    assert.equal((await post(completed, id.toHexString(), manager)).status, 201)
+    const [responses] = await Promise.all([
+      Promise.all(Array.from({ length: 4 }, () => get(completed, admin))),
+      deleteAssociationProp(own.toHexString(), id.toHexString()),
+    ])
+    for (const response of responses) {
+      assert.equal(response.status, 200)
+      const body = await response.json() as { props: Array<{ propId: string; name: string; deleted: boolean }> }
+      const item = body.props.find((entry) => entry.propId === id.toHexString())
+      assert.equal(item?.name, `Samtidig ${i}`)
+      assert.equal(typeof item?.deleted, 'boolean')
+    }
+  }
+})
+
+test('missing referenced props fail visibly instead of disappearing', async () => {
+  const id = new ObjectId()
+  await getDatabase().collection('projectProps').insertOne({ projectId: completed, associationId: own, propId: id, addedAt: new Date() })
+  const response = await get(completed, admin)
+  assert.equal(response.status, 500)
+  assert.match((await response.json() as { error: string }).error, /kunne ikke findes/)
+})

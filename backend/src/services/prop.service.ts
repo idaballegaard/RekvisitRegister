@@ -15,6 +15,7 @@ import {
 import { deletePropImages } from './prop-image.service.ts'
 import { deleteReservationsForProp } from '../repositories/reservation.repository.ts'
 import { preserveLoanPropName } from '../repositories/loan.repository.ts'
+import { preserveProjectPropName } from './project-prop.service.ts'
 
 export class AssociationPropsError extends Error {}
 export class AssociationPropNotFoundError extends Error {}
@@ -177,6 +178,7 @@ export async function deleteAssociationProp(
       throw new AssociationPropsError('Rekvisittens navn er ugyldigt, og den kan ikke slettes.')
     }
     await preserveLoanPropName(propObjectId, associationObjectId, prop.name, session)
+    await preserveProjectPropName(associationObjectId, propObjectId, prop.name, session)
     await deleteReservationsForProp(associationObjectId, propObjectId, session)
     return prop
   })

@@ -649,6 +649,46 @@ export const openApiDocument = {
         },
       },
     },
+    '/associations/current/projects/{projectId}/props': {
+      parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+      get: {
+        summary: 'Hent projektets rekvisitliste',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Slettede rekvisitter vises med deres gemte navn og deleted: true.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Projektets rekvisitter.', content: { 'application/json': { schema: {
+            type: 'object', required: ['props'], properties: { props: { type: 'array', items: {
+              type: 'object', required: ['propId', 'name', 'deleted'], properties: {
+                propId: { type: 'string' }, name: { type: 'string' }, deleted: { type: 'boolean' },
+              },
+            } } },
+          } } } },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '500': { description: 'Listen kunne ikke læses eller indeholder ugyldige oplysninger.' },
+        },
+      },
+      post: {
+        summary: 'Tilføj en af foreningens rekvisitter til projektlisten',
+        description: 'For foreningsansvarlige og rekvisitansvarlige, for aktive og afsluttede projekter. Tilføjelsen er kun planlægning og opretter ikke en reservation.',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['propId'], properties: { propId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+        } } } },
+        responses: {
+          '201': { description: 'Rekvisitten er tilføjet.', content: { 'application/json': { schema: {
+            type: 'object', required: ['propId'], properties: { propId: { type: 'string' } },
+          } } } },
+          '400': { description: 'Rekvisit-id er ugyldigt.' },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet eller rekvisitten findes ikke i brugerens forening.' },
+          '409': { description: 'Rekvisitten er allerede på projektlisten.' },
+          '500': { description: 'Rekvisitten kunne ikke tilføjes.' },
+        },
+      },
+    },
     '/associations/current/projects/{projectId}/complete': {
       post: {
         summary: 'Afslut et aktivt projekt i brugerens forening',
@@ -1132,7 +1172,7 @@ export const openApiDocument = {
       },
       delete: {
         summary: 'Slet en rekvisit i den indloggede brugers forening',
-        description: 'Kræver tilladelsen manageProps. Rekvisitter med lån, der afventer svar eller er godkendt, kan ikke slettes. Navnet bevares for afsluttede lån; billeder og reservationer fjernes.',
+        description: 'Kræver tilladelsen manageProps. Rekvisitter med lån, der afventer svar eller er godkendt, kan ikke slettes. Navnet bevares for afsluttede lån og projektlister; billeder og reservationer fjernes.',
         security: [{ bearerAuth: [] }],
         parameters: [
           {

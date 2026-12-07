@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { UnauthorizedError } from '../../services/auth.service'
 import { getCurrentAssociationProject, type AssociationProjectDetail } from '../../services/project.service'
 import { formatProjectDate } from '../../composables/admin/projectDate'
+import ProjectPropsList from './ProjectPropsList.vue'
 
 const props = defineProps<{ projectId: string, successMessage: string }>()
 const emit = defineEmits<{
@@ -66,10 +67,7 @@ onMounted(() => {
       <p class="mt-1 whitespace-pre-wrap break-words">{{ project.description.trim() ? project.description : 'Ingen beskrivelse' }}</p>
       <p class="mt-5 text-gray-medium">Status</p>
       <p class="mt-1">{{ project.status }}</p>
-      <div class="mt-8 border-t border-[#e2e0e0] py-6">
-        <h3 class="mb-3 text-xl font-bold">Rekvisitliste</h3>
-        <p class="text-gray-medium">Rekvisitlisten er endnu ikke tilgængelig. Tilknytning af rekvisitter kommer senere.</p>
-      </div>
+      <ProjectPropsList :project-id="project.id" />
     </div>
   </section>
 </template>

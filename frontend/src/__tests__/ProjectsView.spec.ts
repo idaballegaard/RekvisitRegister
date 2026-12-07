@@ -14,6 +14,10 @@ vi.mock('../services/project.service', async (importOriginal) => ({
   updateCurrentAssociationProject: update,
   completeCurrentAssociationProject: complete,
 }))
+vi.mock('../services/project-prop.service', () => ({
+  getProjectProps: vi.fn().mockResolvedValue([]),
+  addProjectProp: vi.fn(),
+}))
 
 describe('project overview', () => {
   const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
@@ -147,7 +151,7 @@ describe('project overview', () => {
     expect(wrapper.text()).toContain('1.3.2027 – 15.4.2027')
     expect(wrapper.text()).toContain('Beskrivelse')
     expect(wrapper.text()).toContain('Rekvisitliste')
-    expect(wrapper.text()).toContain('Rekvisitlisten er endnu ikke tilgængelig')
+    expect(wrapper.text()).toContain('Der er endnu ingen rekvisitter på projektlisten.')
     await wrapper.findAll('button').find((button) => button.text().includes('Tilbage til projekter'))!.trigger('click')
     expect(document.activeElement).toBe(wrapper.get('#projects-heading').element)
     expect(wrapper.text()).toContain('Forestilling')

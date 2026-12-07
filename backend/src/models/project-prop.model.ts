@@ -1,0 +1,9 @@
+import type { ObjectId } from 'mongodb'
+
+export interface ProjectPropDocument {
+  projectId: ObjectId
+  associationId: ObjectId
+  propId: ObjectId
+  addedAt: Date
+  deletedPropName?: string
+}
