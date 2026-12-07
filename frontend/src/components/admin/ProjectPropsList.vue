@@ -1,15 +1,23 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { UnauthorizedError } from '../../services/auth.service'
-import { getProjectProps, type ProjectProp } from '../../services/project-prop.service'
+import { getProjectProps, removeProjectProp, type ProjectProp } from '../../services/project-prop.service'
 import PropCard from '../PropCard.vue'
+import RemoveProjectPropDialog from './RemoveProjectPropDialog.vue'
 
 const props = defineProps<{ projectId: string, status: 'Aktivt' | 'Afsluttet', associationName?: string }>()
 const router = useRouter()
 const list = ref<ProjectProp[]>([])
 const isLoading = ref(true)
 const error = ref('')
+const selected = ref<ProjectProp | null>(null)
+const removalTrigger = ref<HTMLButtonElement | null>(null)
+const heading = ref<HTMLElement | null>(null)
+const isRemoving = ref(false)
+const removalError = ref('')
+const mustRefresh = ref(false)
+const success = ref('')
 
 async function handleError(value: unknown, fallback: string): Promise<string> {
   if (value instanceof UnauthorizedError) {
@@ -31,15 +39,62 @@ async function loadList(): Promise<void> {
   }
 }
 
+function confirmRemoval(prop: ProjectProp, event: MouseEvent): void {
+  removalTrigger.value = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null
+  selected.value = prop
+  removalError.value = ''
+  mustRefresh.value = false
+  success.value = ''
+}
+
+async function closeDialog(): Promise<void> {
+  selected.value = null
+  await nextTick()
+  if (removalTrigger.value?.isConnected) removalTrigger.value.focus()
+  else heading.value?.focus()
+}
+
+async function remove(): Promise<void> {
+  if (!selected.value || isRemoving.value || mustRefresh.value) return
+  isRemoving.value = true
+  removalError.value = ''
+  try {
+    const item = selected.value
+    await removeProjectProp(props.projectId, item.propId)
+    list.value = list.value.filter((prop) => prop.propId !== item.propId)
+    success.value = `"${item.name}" er fjernet fra rekvisitlisten.`
+    await closeDialog()
+  } catch (value) {
+    removalError.value = await handleError(value, 'Rekvisitten kunne ikke fjernes.')
+    if (removalError.value) mustRefresh.value = true
+  } finally {
+    isRemoving.value = false
+  }
+}
+
+async function refreshAfterRemoval(): Promise<void> {
+  if (isRemoving.value) return
+  isRemoving.value = true
+  try {
+    list.value = await getProjectProps(props.projectId)
+    await closeDialog()
+  } catch (value) {
+    removalError.value = await handleError(value, 'Rekvisitlisten kunne ikke hentes.')
+  } finally {
+    isRemoving.value = false
+  }
+}
+
 onMounted(loadList)
 </script>
 
 <template>
   <section class="mt-8 border-t border-[#e2e0e0] py-6" aria-labelledby="project-list-heading">
-    <h3 id="project-list-heading" class="text-xl font-bold">Rekvisitliste</h3>
+    <h3 id="project-list-heading" ref="heading" tabindex="-1" class="text-xl font-bold">Rekvisitliste</h3>
     <p v-if="status === 'Aktivt'" class="mt-3 text-gray-medium">Gå til Egne rekvisitter, åbn en rekvisit, og vælg dette projekt for at tilføje den til listen.</p>
     <p v-else class="mt-3 text-gray-medium">Der kan ikke tilføjes rekvisitter herfra til afsluttede projekter.</p>
     <p class="mt-3 text-gray-medium">Listen er til planlægning og reserverer ikke rekvisitter.</p>
+    <p v-if="success" class="mt-4 text-green-800" role="status">{{ success }}</p>
     <p v-if="isLoading" class="mt-4 text-gray-medium" role="status">Henter rekvisitliste…</p>
     <div v-else-if="error" class="mt-4 text-brand" role="alert">
       <p>{{ error }}</p>
@@ -47,8 +102,8 @@ onMounted(loadList)
     </div>
     <p v-else-if="!list.length" class="mt-4 text-gray-medium">Der er endnu ingen rekvisitter på projektlisten.</p>
     <ul v-else class="mt-6 grid auto-rows-fr grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4" aria-label="Projektets rekvisitter">
-      <li v-for="prop in list" :key="prop.propId" class="min-w-0">
-        <PropCard
+      <li v-for="prop in list" :key="prop.propId" class="flex min-w-0 flex-col gap-3">
+        <div class="flex-1"><PropCard
           :prop-id="prop.propId"
           :name="prop.name"
           :description="prop.deleted ? 'Slettet rekvisit' : prop.description"
@@ -56,8 +111,13 @@ onMounted(loadList)
           :association-name="associationName"
           :clickable="!prop.deleted"
           @select="router.push({ name: 'admin-prop-detail', params: { propId: prop.propId } })"
-        />
+        /></div>
+        <button type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
+          class="self-start rounded border border-brand px-3 py-2 text-sm font-semibold text-brand hover:bg-[#f5eded] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
       </li>
     </ul>
+    <RemoveProjectPropDialog v-if="selected" :name="selected.name" :busy="isRemoving" :error="removalError" :must-refresh="mustRefresh"
+      @cancel="closeDialog" @confirm="remove" @refresh="refreshAfterRemoval" />
   </section>
 </template>

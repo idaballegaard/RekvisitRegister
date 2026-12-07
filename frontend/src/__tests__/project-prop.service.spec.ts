@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UnauthorizedError } from '../services/auth.service'
-import { addProjectProp, getProjectProps, ProjectPropUncertainError } from '../services/project-prop.service'
+import { addProjectProp, getProjectProps, removeProjectProp, ProjectPropRemovalUncertainError, ProjectPropUncertainError } from '../services/project-prop.service'
 
 const projectId = 'a'.repeat(24)
 const propId = 'b'.repeat(24)
@@ -42,6 +42,26 @@ describe('project prop API', () => {
       .mockResolvedValueOnce(new Response('{}', { status: 401 })))
     await expect(addProjectProp(projectId, propId)).rejects.toThrow('Allerede tilføjet')
     await expect(getProjectProps(projectId)).rejects.toBeInstanceOf(UnauthorizedError)
+    expect(sessionStorage.getItem('rekvisit-register.access-token')).toBeNull()
+  })
+
+  it('removes a project prop and treats ambiguous responses as uncertain', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockRejectedValueOnce(new TypeError('network'))
+      .mockResolvedValueOnce(new Response('{}', { status: 500 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Ikke fundet' }), { status: 404 }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(removeProjectProp(projectId, propId)).resolves.toBeUndefined()
+    expect(fetch).toHaveBeenCalledWith(`/api/associations/current/projects/${projectId}/props/${propId}`, expect.objectContaining({ method: 'DELETE' }))
+    for (let i = 0; i < 3; i++) await expect(removeProjectProp(projectId, propId)).rejects.toBeInstanceOf(ProjectPropRemovalUncertainError)
+    await expect(removeProjectProp(projectId, propId)).rejects.toThrow('Ikke fundet')
+  })
+
+  it('clears the session when removal is unauthorized', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
+    await expect(removeProjectProp(projectId, propId)).rejects.toBeInstanceOf(UnauthorizedError)
     expect(sessionStorage.getItem('rekvisit-register.access-token')).toBeNull()
   })
 })

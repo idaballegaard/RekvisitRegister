@@ -1,19 +1,26 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import ProjectPropsList from '../components/admin/ProjectPropsList.vue'
 import PropCard from '../components/PropCard.vue'
 import { UnauthorizedError } from '../services/auth.service'
 
-const { load, replace, push } = vi.hoisted(() => ({ load: vi.fn(), replace: vi.fn(), push: vi.fn() }))
+const { load, remove, replace, push } = vi.hoisted(() => ({ load: vi.fn(), remove: vi.fn(), replace: vi.fn(), push: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace, push }) }))
-vi.mock('../services/project-prop.service', () => ({ getProjectProps: load }))
+vi.mock('../services/project-prop.service', () => ({ getProjectProps: load, removeProjectProp: remove }))
 
 const projectId = 'a'.repeat(24)
 const propId = 'b'.repeat(24)
 
 describe('project prop list', () => {
+  const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
+  beforeAll(() => Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: () => {} }))
+  afterAll(() => {
+    if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal)
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  })
   beforeEach(() => {
     load.mockReset().mockResolvedValue([])
+    remove.mockReset().mockResolvedValue(undefined)
     replace.mockReset()
     push.mockReset()
   })
@@ -60,5 +67,71 @@ describe('project prop list', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('afsluttede projekter')
     expect(replace).toHaveBeenCalledWith({ name: 'login' })
+  })
+
+  it('confirms removal of a deleted prop from a completed project without deleting on cancel', async () => {
+    load.mockResolvedValue([{ propId, name: 'Gammel stol', deleted: true }])
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Afsluttet' } })
+    await flushPromises()
+    await wrapper.get('button[aria-label="Fjern Gammel stol fra rekvisitlisten"]').trigger('click')
+    expect(wrapper.get('dialog').text()).toContain('reservationer og lån ændres ikke')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Annuller')!.trigger('click')
+    expect(remove).not.toHaveBeenCalled()
+    await wrapper.get('button[aria-label="Fjern Gammel stol fra rekvisitlisten"]').trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern fra listen')!.trigger('click')
+    await flushPromises()
+    expect(remove).toHaveBeenCalledWith(projectId, propId)
+    expect(wrapper.text()).toContain('er fjernet fra rekvisitlisten')
+    expect(wrapper.text()).toContain('Der er endnu ingen rekvisitter')
+  })
+
+  it('blocks retries after a failed removal until a successful refresh', async () => {
+    const item = { propId, name: 'Stol', deleted: false, description: '' }
+    load.mockResolvedValueOnce([item]).mockRejectedValueOnce(new Error('Ingen forbindelse')).mockResolvedValueOnce([item])
+    remove.mockRejectedValue(new Error('Fjernelsen kunne ikke bekræftes.'))
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt' } })
+    await flushPromises()
+    await wrapper.get('button[aria-label="Fjern Stol fra rekvisitlisten"]').trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern fra listen')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('dialog [role="alert"]').text()).toContain('kunne ikke bekræftes')
+    expect(wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern fra listen')!.attributes('disabled')).toBeDefined()
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Opdatér rekvisitlisten')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('dialog [role="alert"]').text()).toContain('Ingen forbindelse')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Opdatér rekvisitlisten')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('dialog').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Stol')
+    expect(remove).toHaveBeenCalledTimes(1)
+  })
+
+  it('redirects on unauthorized removal', async () => {
+    load.mockResolvedValue([{ propId, name: 'Stol', deleted: false, description: '' }])
+    remove.mockRejectedValue(new UnauthorizedError())
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt' } })
+    await flushPromises()
+    await wrapper.get('button[aria-label="Fjern Stol fra rekvisitlisten"]').trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern fra listen')!.trigger('click')
+    await flushPromises()
+    expect(replace).toHaveBeenCalledWith({ name: 'login' })
+  })
+
+  it('prevents duplicate removal while a request is pending', async () => {
+    load.mockResolvedValue([{ propId, name: 'Stol', deleted: false, description: '' }])
+    let resolve!: () => void
+    remove.mockReturnValue(new Promise<void>((done) => { resolve = done }))
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt' } })
+    await flushPromises()
+    await wrapper.get('button[aria-label="Fjern Stol fra rekvisitlisten"]').trigger('click')
+    const confirm = wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern fra listen')!
+    await confirm.trigger('click')
+    await confirm.trigger('click')
+    expect(remove).toHaveBeenCalledTimes(1)
+    expect(confirm.attributes('disabled')).toBeDefined()
+    expect(wrapper.get('dialog').findAll('button')[0]!.attributes('disabled')).toBeDefined()
+    resolve()
+    await flushPromises()
+    expect(wrapper.find('dialog').exists()).toBe(false)
   })
 })

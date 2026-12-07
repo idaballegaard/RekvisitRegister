@@ -87,6 +87,10 @@ function post(projectId: ObjectId | string, propId: unknown, token?: string) {
   })
 }
 
+function remove(projectId: ObjectId | string, propId: ObjectId | string, token?: string) {
+  return fetch(`${url(projectId)}/${propId}`, { method: 'DELETE', headers: token ? { Authorization: `Bearer ${token}` } : {} })
+}
+
 test('requires authentication and permission and enforces association boundaries', async () => {
   assert.equal((await get(active)).status, 401)
   assert.equal((await post(active, prop.toHexString())).status, 401)
@@ -185,4 +189,37 @@ test('invalid card data and foreign references fail visibly', async () => {
   assert.equal((await get(projectId, admin)).status, 500)
   await db.collection('prop').updateOne({ _id: id }, { $set: { associationId: other, imageIds: [] } })
   assert.equal((await get(projectId, admin)).status, 500)
+})
+
+test('removes only the requested project link for both roles, including deleted props', async () => {
+  const db = getDatabase()
+  const ownProp = new ObjectId()
+  const deletedProp = new ObjectId()
+  const reservationId = new ObjectId()
+  const loanId = new ObjectId()
+  await db.collection('prop').insertOne({ _id: ownProp, associationId: own, name: 'Lampe', description: '', availability: true, imageIds: [] })
+  await db.collection('reservation').insertOne({ _id: reservationId, associationId: own, propId: ownProp })
+  await db.collection('loan').insertOne({ _id: loanId, ownerAssociationId: own, propId: ownProp, status: 'Godkendt' })
+  assert.equal((await post(active, ownProp.toHexString(), admin)).status, 201)
+  assert.equal((await post(completed, ownProp.toHexString(), admin)).status, 201)
+  await db.collection('projectProps').insertOne({ projectId: completed, associationId: own, propId: deletedProp, addedAt: new Date(), deletedPropName: 'Slettet lampe' })
+  const savedProp = await db.collection('prop').findOne({ _id: ownProp })
+  const savedReservation = await db.collection('reservation').findOne({ _id: reservationId })
+  const savedLoan = await db.collection('loan').findOne({ _id: loanId })
+  assert.equal((await remove(active, ownProp)).status, 401)
+  assert.equal((await remove(active, ownProp, search)).status, 403)
+  assert.equal((await remove(foreign, ownProp, admin)).status, 404)
+  assert.equal((await remove(active, foreignProp, admin)).status, 404)
+  assert.equal((await remove(active, 'ugyldigt', admin)).status, 404)
+  const response = await remove(active, ownProp, admin)
+  assert.equal(response.status, 204)
+  assert.equal(response.headers.get('cache-control'), 'private, no-store')
+  assert.equal((await remove(active, ownProp, admin)).status, 404)
+  assert.equal(await db.collection('projectProps').countDocuments({ projectId: completed, propId: ownProp }), 1)
+  assert.deepEqual(await db.collection('prop').findOne({ _id: ownProp }), savedProp)
+  assert.deepEqual(await db.collection('reservation').findOne({ _id: reservationId }), savedReservation)
+  assert.deepEqual(await db.collection('loan').findOne({ _id: loanId }), savedLoan)
+  assert.equal((await remove(completed, deletedProp, manager)).status, 204)
+  assert.equal((await remove(completed, ownProp, manager)).status, 204)
+  assert.equal((await post(active, ownProp.toHexString(), admin)).status, 201)
 })

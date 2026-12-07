@@ -78,6 +78,18 @@ export async function addProjectProp(associationId: string, projectId: string, p
   }
 }
 
+export async function removeProjectProp(associationId: string, projectId: string, propId: string): Promise<void> {
+  const parsed = ids(associationId, projectId)
+  if (!/^[a-f\d]{24}$/i.test(propId)) throw new ProjectPropNotFoundError('Rekvisitten blev ikke fundet på projektlisten.')
+  const database = getDatabase()
+  if (!await database.collection('projects').findOne({ _id: parsed.projectId, associationId: parsed.associationId })) {
+    throw new ProjectNotFoundError('Projektet blev ikke fundet.')
+  }
+  const result = await database.collection<ProjectPropDocument>('projectProps')
+    .deleteOne({ ...parsed, propId: new ObjectId(propId) })
+  if (result.deletedCount !== 1) throw new ProjectPropNotFoundError('Rekvisitten blev ikke fundet på projektlisten.')
+}
+
 export async function preserveProjectPropName(associationId: ObjectId, propId: ObjectId, name: string, session: ClientSession): Promise<void> {
   await getDatabase().collection<ProjectPropDocument>('projectProps').updateMany(
     { associationId, propId, deletedPropName: { $exists: false } },

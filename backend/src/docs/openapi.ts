@@ -691,6 +691,24 @@ export const openApiDocument = {
         },
       },
     },
+    '/associations/current/projects/{projectId}/props/{propId}': {
+      parameters: [
+        { name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+        { name: 'propId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+      ],
+      delete: {
+        summary: 'Fjern en rekvisit fra projektlisten',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Fjerner kun koblingen, også for slettede rekvisitter og afsluttede projekter; rekvisit, reservationer og lån ændres ikke.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '204': { description: 'Rekvisitten er fjernet fra projektlisten.' },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet eller rekvisitten på projektlisten blev ikke fundet.' },
+          '500': { description: 'Rekvisitten kunne ikke fjernes.' },
+        },
+      },
+    },
     '/associations/current/projects/{projectId}/complete': {
       post: {
         summary: 'Afslut et aktivt projekt i brugerens forening',

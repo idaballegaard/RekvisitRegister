@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express'
 import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
 import { AssociationProjectsError, ProjectNotFoundError } from '../services/project.service.ts'
-import { addProjectProp, getProjectProps, InvalidProjectPropInputError, ProjectPropConflictError, ProjectPropNotFoundError, validateProjectPropInput } from '../services/project-prop.service.ts'
+import { addProjectProp, getProjectProps, removeProjectProp, InvalidProjectPropInputError, ProjectPropConflictError, ProjectPropNotFoundError, validateProjectPropInput } from '../services/project-prop.service.ts'
 
 export const getCurrentProjectProps: RequestHandler = async (request, response, next) => {
   try {
@@ -31,6 +31,7 @@ export const postCurrentProjectProp: RequestHandler = async (request, response, 
       response.status(400).json({ error: error.message })
       return
     }
+
     if (error instanceof ProjectNotFoundError || error instanceof ProjectPropNotFoundError) {
       response.status(404).json({ error: error.message })
       return
@@ -41,6 +42,24 @@ export const postCurrentProjectProp: RequestHandler = async (request, response, 
     }
     if (error instanceof AssociationProjectsError) {
       console.error('Kunne ikke tilføje projektets rekvisit:', error.message)
+      response.status(500).json({ error: error.message })
+      return
+    }
+    next(error)
+  }
+}
+
+export const deleteCurrentProjectProp: RequestHandler = async (request, response, next) => {
+  try {
+    await removeProjectProp(getAuthenticatedUser(request).associationId, String(request.params.projectId), String(request.params.propId))
+    response.set('Cache-Control', 'private, no-store').status(204).end()
+  } catch (error) {
+    if (error instanceof ProjectNotFoundError || error instanceof ProjectPropNotFoundError) {
+      response.status(404).json({ error: error.message })
+      return
+    }
+    if (error instanceof AssociationProjectsError) {
+      console.error('Kunne ikke fjerne projektets rekvisit:', error.message)
       response.status(500).json({ error: error.message })
       return
     }
