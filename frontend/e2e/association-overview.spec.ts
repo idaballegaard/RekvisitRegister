@@ -13,14 +13,15 @@ for (const width of [1440, 390]) {
       { id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: {
         name: 'Ada', email: '', phone: '+45 12345678',
       }, storageLocations: [{ id: 'aaaaaaaaaaaaaaaaaaaaaaaa', address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }], hasUnavailableContactInformation: true, hasUnavailableStorageLocations: true },
-      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
-    ] } }))
+      { id: 'fedcba9876543210fedcba98', name: null, contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
+    ], currentAssociationId: 'abcdef0123456789abcdef01' } }))
     await page.goto('/associations')
     await expect(page.getByRole('heading', { name: 'Teaterforeninger' })).toBeVisible()
     await expect(page.getByText('2 foreninger')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Foreningens navn er ikke tilgængeligt' })).toBeVisible()
     await expect(page.getByText('Din forening', { exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: '+45 12345678' })).toHaveAttribute('href', 'tel:+45 12345678')
-    await expect(page.getByText('Ikke tilgængelig')).toBeVisible()
+    await expect(page.getByText('Ikke tilgængelig', { exact: true })).toBeVisible()
     await expect(page.getByText('En eller flere kontaktoplysninger kunne ikke vises.')).toBeVisible()
     await expect(page.getByText('Industrivej 7')).toBeHidden()
     await expect(page.getByText('En eller flere lageradresser kunne ikke vises.')).toBeVisible()

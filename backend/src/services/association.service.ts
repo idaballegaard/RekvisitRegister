@@ -29,8 +29,9 @@ export interface AssociationDirectoryEntry {
   name: string
 }
 
-export interface AssociationOverviewEntry extends AssociationProfile {
+export interface AssociationOverviewEntry extends Omit<AssociationProfile, 'name'> {
   id: string
+  name: string | null
   hasUnavailableContactInformation: boolean
   hasUnavailableStorageLocations: boolean
 }
@@ -142,8 +143,11 @@ export async function getAssociationOverview(): Promise<AssociationOverviewEntry
   const locations = await findStorageLocationsByIds(ids)
   const locationsById = new Map(locations.map((location) => [location._id.toHexString(), location]))
   return associations.map((association) => {
-    if (typeof association.name !== 'string' || !association.name.trim()) {
-      throw new Error('Foreningens oplysninger er ugyldige.')
+    const name = typeof association.name === 'string' && association.name.trim()
+      ? association.name
+      : null
+    if (name === null) {
+      console.error(`Foreningsnavn for forening ${association._id.toHexString()} mangler eller er ugyldigt.`)
     }
     let hasUnavailableContactInformation = false
     let contactPerson: AssociationContactPerson | null = null
@@ -189,7 +193,7 @@ export async function getAssociationOverview(): Promise<AssociationOverviewEntry
       }
       storageLocations.push({ id: location._id.toHexString(), address: location.address, postalCode: location.postalCode, city: location.city })
     }
-    return { id: association._id.toHexString(), name: association.name, contactPerson, storageLocations, hasUnavailableContactInformation, hasUnavailableStorageLocations }
+    return { id: association._id.toHexString(), name, contactPerson, storageLocations, hasUnavailableContactInformation, hasUnavailableStorageLocations }
   })
 }
 

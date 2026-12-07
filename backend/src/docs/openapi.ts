@@ -50,15 +50,15 @@ export const openApiDocument = {
             description: 'Foreninger sorteret efter navn. Svaret caches ikke.',
             content: { 'application/json': { schema: {
               type: 'object',
-              required: ['associations'],
-              properties: { associations: {
+              required: ['associations', 'currentAssociationId'],
+              properties: { currentAssociationId: { type: 'string', description: 'Den indloggede brugers forenings-id.' }, associations: {
                 type: 'array',
                 items: {
                   type: 'object',
                   required: ['id', 'name', 'contactPerson', 'storageLocations', 'hasUnavailableContactInformation', 'hasUnavailableStorageLocations'],
                   properties: {
                     id: { type: 'string' },
-                    name: { type: 'string' },
+                    name: { type: 'string', nullable: true, description: 'Null, hvis foreningens navn mangler eller er ugyldigt.' },
                     contactPerson: {
                       type: 'object', nullable: true, required: ['name', 'email', 'phone'],
                       properties: { name: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } },

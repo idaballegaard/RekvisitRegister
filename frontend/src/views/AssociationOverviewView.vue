@@ -2,7 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getAssociationOverview, type AssociationOverviewEntry } from '../services/association.service'
-import { getCurrentUser, UnauthorizedError } from '../services/auth.service'
+import { UnauthorizedError } from '../services/auth.service'
 
 const router = useRouter()
 const associations = ref<AssociationOverviewEntry[]>([])
@@ -14,9 +14,9 @@ async function load(): Promise<void> {
   isLoading.value = true
   errorMessage.value = ''
   try {
-    const [overview, user] = await Promise.all([getAssociationOverview(), getCurrentUser()])
-    associations.value = overview
-    currentAssociationId.value = user.associationId
+    const overview = await getAssociationOverview()
+    associations.value = overview.associations
+    currentAssociationId.value = overview.currentAssociationId
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       await router.replace({ name: 'login', query: { redirect: '/associations' } })
@@ -51,7 +51,7 @@ onMounted(load)
       <p v-if="!associations.length" class="py-8 text-gray-medium">Der er endnu ingen foreninger på platformen.</p>
       <article v-for="association in associations" :key="association.id" class="border-b border-[#e2e0e0] py-8">
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h3 class="text-xl font-bold text-brand">{{ association.name }}</h3>
+          <h3 class="text-xl font-bold text-brand">{{ association.name ?? 'Foreningens navn er ikke tilgængeligt' }}</h3>
           <span v-if="association.id.toLowerCase() === currentAssociationId.toLowerCase()" class="text-sm text-gray-medium">Din forening</span>
         </div>
         <dl class="mt-6 grid grid-cols-3 gap-5 max-[600px]:grid-cols-1">

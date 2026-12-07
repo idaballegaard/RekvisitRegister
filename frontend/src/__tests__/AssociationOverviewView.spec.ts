@@ -3,20 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AssociationOverviewView from '../views/AssociationOverviewView.vue'
 import { UnauthorizedError } from '../services/auth.service'
 
-const { overview, profile, replace } = vi.hoisted(() => ({
-  overview: vi.fn(), profile: vi.fn(), replace: vi.fn(),
+const { overview, replace } = vi.hoisted(() => ({
+  overview: vi.fn(), replace: vi.fn(),
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace }) }))
 vi.mock('../services/association.service', () => ({ getAssociationOverview: overview }))
-vi.mock('../services/auth.service', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../services/auth.service')>(),
-  getCurrentUser: profile,
-}))
+const response = (associations: unknown[]) => ({ associations, currentAssociationId: 'ABCDEF0123456789ABCDEF01' })
 
 describe('association overview', () => {
   beforeEach(() => {
-    profile.mockResolvedValue({ associationId: 'ABCDEF0123456789ABCDEF01' })
-    overview.mockResolvedValue([
+    overview.mockResolvedValue(response([
       {
         id: 'abcdef0123456789abcdef01', name: 'Teater',
         contactPerson: { name: 'Kontakt', email: 'kontakt@example.dk', phone: '+45 12345678' },
@@ -28,16 +24,15 @@ describe('association overview', () => {
         hasUnavailableContactInformation: false,
       },
       { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
-    ])
+    ]))
   })
   afterEach(() => {
     overview.mockReset()
-    profile.mockReset()
     replace.mockReset()
   })
 
   it.each([true, false])('warns without hiding valid locations when data is incomplete: %s', async (hasValidLocation) => {
-    overview.mockResolvedValue([
+    overview.mockResolvedValue(response([
       {
         id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null,
         storageLocations: hasValidLocation ? [{ id: '1', address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }] : [],
@@ -45,7 +40,7 @@ describe('association overview', () => {
         hasUnavailableContactInformation: false,
       },
       { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
-    ])
+    ]))
     const wrapper = mount(AssociationOverviewView)
     await flushPromises()
     const cards = wrapper.findAll('article')
@@ -57,10 +52,10 @@ describe('association overview', () => {
   })
 
   it('shows valid contact fields and a warning without affecting other associations', async () => {
-    overview.mockResolvedValue([
+    overview.mockResolvedValue(response([
       { id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: { name: 'Kontakt', email: '', phone: '+45 12345678' }, storageLocations: [], hasUnavailableContactInformation: true, hasUnavailableStorageLocations: false },
       { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
-    ])
+    ]))
     const wrapper = mount(AssociationOverviewView)
     await flushPromises()
     const cards = wrapper.findAll('article')
@@ -89,8 +84,23 @@ describe('association overview', () => {
     expect(cards[1]!.text()).not.toContain('Din forening')
   })
 
+  it('shows a clear placeholder for an unavailable name and keeps the remaining data visible', async () => {
+    overview.mockResolvedValue(response([
+      { id: 'abcdef0123456789abcdef01', name: null, contactPerson: { name: 'Kontakt', email: 'kontakt@example.dk', phone: '' }, storageLocations: [{ id: '1', address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
+      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
+    ]))
+    const wrapper = mount(AssociationOverviewView)
+    await flushPromises()
+    const cards = wrapper.findAll('article')
+    expect(cards[0]!.get('h3').text()).toBe('Foreningens navn er ikke tilgængeligt')
+    expect(cards[0]!.text()).toContain('Din forening')
+    expect(cards[0]!.text()).toContain('Kontakt')
+    expect(cards[0]!.text()).toContain('Industrivej 7')
+    expect(cards[1]!.get('h3').text()).toBe('Andet teater')
+  })
+
   it('handles an empty overview', async () => {
-    overview.mockResolvedValue([])
+    overview.mockResolvedValue(response([]))
     const wrapper = mount(AssociationOverviewView)
     await flushPromises()
     expect(wrapper.text()).toContain('Der er endnu ingen foreninger')

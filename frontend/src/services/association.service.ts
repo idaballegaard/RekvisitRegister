@@ -19,8 +19,9 @@ export interface AssociationDirectoryEntry {
   name: string
 }
 
-export interface AssociationOverviewEntry extends AssociationProfile {
+export interface AssociationOverviewEntry extends Omit<AssociationProfile, 'name'> {
   id: string
+  name: string | null
   hasUnavailableContactInformation: boolean
   hasUnavailableStorageLocations: boolean
 }
@@ -742,16 +743,25 @@ export async function getAssociationDirectory(): Promise<AssociationDirectoryEnt
   return body.associations
 }
 
-export async function getAssociationOverview(): Promise<AssociationOverviewEntry[]> {
+export async function getAssociationOverview(): Promise<{ associations: AssociationOverviewEntry[]; currentAssociationId: string }> {
   const body = await fetchAssociationDirectory('/api/associations/overview')
   if (typeof body !== 'object' || body === null || !('associations' in body)
+    || !('currentAssociationId' in body) || typeof body.currentAssociationId !== 'string'
+    || !/^[a-f\d]{24}$/i.test(body.currentAssociationId)
     || !Array.isArray(body.associations)
-    || !body.associations.every((entry: unknown) => isAssociationDirectoryEntry(entry) && isAssociationProfile(entry)
-      && 'hasUnavailableContactInformation' in entry && typeof entry.hasUnavailableContactInformation === 'boolean'
-      && 'hasUnavailableStorageLocations' in entry && typeof entry.hasUnavailableStorageLocations === 'boolean')) {
+    || !body.associations.every((entry: unknown): entry is AssociationOverviewEntry => {
+      if (typeof entry !== 'object' || entry === null) return false
+      const value = entry as Partial<AssociationOverviewEntry>
+      return typeof value.id === 'string' && /^[a-f\d]{24}$/i.test(value.id)
+        && (value.name === null || (typeof value.name === 'string' && value.name.trim().length > 0))
+        && (value.contactPerson === null || isAssociationContactPerson(value.contactPerson))
+        && Array.isArray(value.storageLocations) && value.storageLocations.every(isStorageLocation)
+        && typeof value.hasUnavailableContactInformation === 'boolean'
+        && typeof value.hasUnavailableStorageLocations === 'boolean'
+    })) {
     throw new Error('Serveren returnerede ugyldige foreningsoplysninger.')
   }
-  return body.associations
+  return { associations: body.associations, currentAssociationId: body.currentAssociationId }
 }
 
 export async function searchPublicProps(

@@ -38,10 +38,11 @@ export const getAssociations: RequestHandler = async (_request, response, next) 
   }
 }
 
-export const getAssociationsOverview: RequestHandler = async (_request, response, next) => {
+export const getAssociationsOverview: RequestHandler = async (request, response, next) => {
   try {
     const associations = await getAssociationOverview()
-    response.set('Cache-Control', 'private, no-store').json({ associations })
+    const currentAssociationId = getAuthenticatedUser(request).associationId
+    response.set('Cache-Control', 'private, no-store').json({ associations, currentAssociationId })
   } catch (error) {
     if (error instanceof AssociationStorageLocationsError) {
       response.status(500).json({ error: 'En eller flere lageradresser kunne ikke hentes.' })

@@ -74,6 +74,22 @@ test('association overview loads real association and storage data', async ({ pa
   await expect(borrower.getByText('Din forening')).toBeVisible()
 })
 
+test('association overview remains available when own association has no valid name', async ({ page }) => {
+  await login(page, 'journey.borrower')
+  await backend.setBorrowerName(null)
+  try {
+    await page.getByRole('link', { name: 'Teaterforeninger' }).click()
+    await expect(page.getByText('2 foreninger')).toBeVisible()
+    const ownAssociation = page.locator('article').filter({
+      has: page.getByRole('heading', { name: 'Foreningens navn er ikke tilgængeligt' }),
+    })
+    await expect(ownAssociation.getByText('Din forening')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Ejerforeningen' })).toBeVisible()
+  } finally {
+    await backend.setBorrowerName('Lånerforeningen')
+  }
+})
+
 for (const width of [1440, 390]) {
   test(`real backend: search, request and approval at ${width}px`, async ({ browser }) => {
     const borrowerContext = await browser.newContext({ viewport: { width, height: 900 } })
