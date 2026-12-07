@@ -516,6 +516,58 @@ export const openApiDocument = {
       },
     },
     '/associations/current/projects': {
+      post: {
+        summary: 'Opret et projekt for den indloggede brugers forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Forening og bruger bestemmes af login; projektet oprettes med status Aktivt.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'description', 'startDate', 'endDate'],
+                properties: {
+                  name: { type: 'string', minLength: 1, maxLength: 120 },
+                  description: { type: 'string', maxLength: 2000, description: 'Kan være en tom streng.' },
+                  startDate: { type: 'string', format: 'date' },
+                  endDate: { type: 'string', format: 'date', description: 'Samme dag som eller efter startdatoen.' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Projektet er oprettet.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['project'],
+                  properties: {
+                    project: {
+                      type: 'object',
+                      required: ['id', 'name', 'startDate', 'endDate', 'status'],
+                      properties: {
+                        id: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+                        name: { type: 'string' },
+                        startDate: { type: 'string', format: 'date' },
+                        endDate: { type: 'string', format: 'date' },
+                        status: { type: 'string', enum: ['Aktivt'] },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': { description: 'Projektoplysningerne er ugyldige.' },
+          '401': { description: 'Login mangler, er ugyldigt eller udløbet.' },
+          '403': { description: 'Brugeren har ikke adgang til at oprette projekter.' },
+          '500': { description: 'Projektet kunne ikke oprettes.' },
+        },
+      },
       get: {
         summary: 'Hent projekter for den indloggede brugers forening',
         description: 'For foreningsansvarlige og rekvisitansvarlige. Status hentes fra databasen og ændres ikke automatisk efter slutdatoen.',

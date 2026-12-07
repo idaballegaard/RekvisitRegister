@@ -21,6 +21,8 @@ const ownId = new ObjectId()
 let adminToken: string
 let managerToken: string
 let searchToken: string
+const adminId = new ObjectId()
+const managerId = new ObjectId()
 
 before(async () => {
   mongo = await MongoMemoryServer.create()
@@ -34,11 +36,12 @@ before(async () => {
     { associationId: other, name: 'Anden forenings projekt', status: 'Aktivt', startDate: new Date('2027-03-01T00:00:00Z'), endDate: new Date('2027-04-01T00:00:00Z') },
   ])
   const token = (role: 'associationAdmin' | 'propManager' | 'searchUser') => createAccessToken({
-    userId: new ObjectId().toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
+    userId: (role === 'associationAdmin' ? adminId : role === 'propManager' ? managerId : new ObjectId()).toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
     role, associationId: own.toHexString(),
   })
   ;[adminToken, managerToken, searchToken] = await Promise.all([token('associationAdmin'), token('propManager'), token('searchUser')])
   const app = express()
+  app.use(express.json())
   app.use(associationRouter)
   server = app.listen(0)
   await once(server, 'listening')
@@ -82,6 +85,51 @@ test('returns an empty list for an association with no projects', async () => {
   const response = await fetch(`${baseUrl}/associations/current/projects`, { headers: { Authorization: `Bearer ${token}` } })
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { projects: [] })
+})
+
+test('creates projects for both roles using authenticated identity, not client fields', async () => {
+  for (const [token, userId] of [[adminToken, adminId], [managerToken, managerId]] as const) {
+    const response = await fetch(`${baseUrl}/associations/current/projects`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '  Ny forestilling  ', description: '  Beskrivelse  ', startDate: '2027-03-01', endDate: '2027-03-01', associationId: other.toHexString(), createdBy: other.toHexString(), status: 'Afsluttet' }),
+    })
+    assert.equal(response.status, 201)
+    const { project } = await response.json() as { project: { id: string; name: string; status: string; startDate: string; endDate: string } }
+    assert.deepEqual({ ...project, id: undefined }, { id: undefined, name: 'Ny forestilling', status: 'Aktivt', startDate: '2027-03-01', endDate: '2027-03-01' })
+    const stored = await getDatabase().collection('projects').findOne({ _id: new ObjectId(project.id) })
+    assert.ok(stored)
+    assert.ok(stored.associationId.equals(own))
+    assert.ok(stored.createdBy.equals(userId))
+    assert.equal(stored.description, 'Beskrivelse')
+    assert.equal(stored.startDate.toISOString(), '2027-03-01T00:00:00.000Z')
+    assert.ok(stored.createdAt instanceof Date)
+  }
+  const list = await fetch(`${baseUrl}/associations/current/projects`, { headers: { Authorization: `Bearer ${adminToken}` } })
+  const body = await list.json() as { projects: Array<{ name: string }> }
+  assert.equal(body.projects.filter((project) => project.name === 'Ny forestilling').length, 2)
+})
+
+test('rejects unauthorized and invalid creation without writing', async () => {
+  const url = `${baseUrl}/associations/current/projects`
+  const valid = { name: 'Projekt', description: '', startDate: '2027-01-01', endDate: '2027-01-01' }
+  const count = await getDatabase().collection('projects').countDocuments()
+  const post = (body: unknown, token?: string) => fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  })
+  assert.equal((await post(valid)).status, 401)
+  assert.equal((await post(valid, searchToken)).status, 403)
+  for (const value of [
+    null, [], { ...valid, name: '  ' }, { ...valid, name: 'a'.repeat(121) },
+    { ...valid, description: 'a'.repeat(2001) }, { ...valid, description: 5 },
+    { ...valid, startDate: '2027-02-29' }, { ...valid, endDate: '2026-12-31' },
+    { ...valid, endDate: '' },
+  ]) {
+    assert.equal((await post(value, adminToken)).status, 400)
+  }
+  assert.equal(await getDatabase().collection('projects').countDocuments(), count)
 })
 
 test('reports invalid project data explicitly', async () => {

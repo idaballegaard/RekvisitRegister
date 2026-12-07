@@ -10,29 +10,46 @@ const projects = ref<AssociationProject[]>([])
 const selectedStatus = ref<AssociationProject['status']>('Aktivt')
 const isLoading = ref(true)
 const errorMessage = ref('')
+const successMessage = ref('')
 const isCreating = ref(false)
 const createButton = ref<HTMLButtonElement | null>(null)
+let loadRequest = 0
 const visibleProjects = computed(() => projects.value.filter((project) => project.status === selectedStatus.value))
 
-async function closeForm(): Promise<void> {
+async function closeForm(refresh = false): Promise<void> {
   isCreating.value = false
   await nextTick()
   createButton.value?.focus()
+  if (refresh) await loadProjects()
+}
+
+async function projectCreated(): Promise<void> {
+  selectedStatus.value = 'Aktivt'
+  successMessage.value = 'Projektet er oprettet.'
+  await closeForm(true)
+}
+
+function openForm(): void {
+  successMessage.value = ''
+  isCreating.value = true
 }
 
 async function loadProjects(): Promise<void> {
+  const requestId = ++loadRequest
   isLoading.value = true
   errorMessage.value = ''
   try {
-    projects.value = await getCurrentAssociationProjects()
+    const result = await getCurrentAssociationProjects()
+    if (requestId === loadRequest) projects.value = result
   } catch (error) {
+    if (requestId !== loadRequest) return
     if (error instanceof UnauthorizedError) {
       await router.replace({ name: 'login' })
       return
     }
     errorMessage.value = error instanceof Error ? error.message : 'Projekterne kunne ikke hentes.'
   } finally {
-    isLoading.value = false
+    if (requestId === loadRequest) isLoading.value = false
   }
 }
 
@@ -46,17 +63,18 @@ onMounted(loadProjects)
 </script>
 
 <template>
-  <ProjectForm v-if="isCreating" @cancel="closeForm" />
+  <ProjectForm v-if="isCreating" @cancel="closeForm" @created="projectCreated" />
   <section v-else class="py-10" aria-labelledby="projects-heading">
     <div class="flex flex-wrap items-center justify-between gap-5">
       <div>
         <h2 id="projects-heading" class="text-xl font-bold text-brand">Projekter</h2>
         <p class="mt-3 text-base text-gray-medium">Saml rekvisitter til foreningens forestillinger og andre projekter.</p>
       </div>
-      <button ref="createButton" type="button" class="rounded bg-brand px-5 py-3 font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="isCreating = true">
+      <button ref="createButton" type="button" class="rounded bg-brand px-5 py-3 font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="openForm">
         + Opret projekt
       </button>
     </div>
+    <p v-if="successMessage" class="mt-5" role="status">{{ successMessage }}</p>
 
     <div class="mt-10 flex flex-wrap gap-7 border-b border-[#e2e0e0]" aria-label="Projektstatus">
       <button v-for="status in (['Aktivt', 'Afsluttet'] as const)" :key="status" type="button"

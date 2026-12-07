@@ -1,8 +1,60 @@
 import { ObjectId } from 'mongodb'
 import { getDatabase } from '../config/database.ts'
-import type { ProjectDocument } from '../models/project.model.ts'
+import type { NewProjectDocument, ProjectDocument } from '../models/project.model.ts'
 
 export class AssociationProjectsError extends Error {}
+export class InvalidProjectInputError extends Error {}
+
+interface ProjectInput {
+  name: string
+  description: string
+  startDate: string
+  endDate: string
+}
+
+function isDateOnly(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(`${value}T00:00:00.000Z`)
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+}
+
+export function validateProjectInput(input: unknown): ProjectInput {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    throw new InvalidProjectInputError('Angiv gyldige projektoplysninger.')
+  }
+  const value = input as Record<string, unknown>
+  if (typeof value.name !== 'string' || !value.name.trim() || value.name.trim().length > 120) {
+    throw new InvalidProjectInputError('Angiv et projektnavn på højst 120 tegn.')
+  }
+  if (typeof value.description !== 'string' || value.description.length > 2000) {
+    throw new InvalidProjectInputError('Beskrivelsen skal være tekst på højst 2000 tegn.')
+  }
+  if (!isDateOnly(value.startDate) || !isDateOnly(value.endDate)) {
+    throw new InvalidProjectInputError('Angiv en gyldig start- og slutdato.')
+  }
+  if (value.startDate > value.endDate) {
+    throw new InvalidProjectInputError('Slutdatoen skal være samme dag som eller efter startdatoen.')
+  }
+  return { name: value.name.trim(), description: value.description.trim(), startDate: value.startDate, endDate: value.endDate }
+}
+
+export async function createAssociationProject(associationId: string, userId: string, input: ProjectInput) {
+  if (!/^[a-f\d]{24}$/i.test(associationId) || !/^[a-f\d]{24}$/i.test(userId)) {
+    throw new AssociationProjectsError('Brugerens forenings-id eller bruger-id er ugyldigt.')
+  }
+  const document: NewProjectDocument = {
+    name: input.name,
+    description: input.description,
+    associationId: new ObjectId(associationId),
+    createdBy: new ObjectId(userId),
+    createdAt: new Date(),
+    startDate: new Date(`${input.startDate}T00:00:00.000Z`),
+    endDate: new Date(`${input.endDate}T00:00:00.000Z`),
+    status: 'Aktivt',
+  }
+  const result = await getDatabase().collection<NewProjectDocument>('projects').insertOne(document)
+  return { id: result.insertedId.toHexString(), name: document.name, startDate: input.startDate, endDate: input.endDate, status: document.status }
+}
 
 export async function getAssociationProjects(associationId: string): Promise<Array<{
   id: string

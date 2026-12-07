@@ -8,6 +8,19 @@ export interface AssociationProject {
   status: 'Aktivt' | 'Afsluttet'
 }
 
+export interface ProjectInput {
+  name: string
+  description: string
+  startDate: string
+  endDate: string
+}
+
+export class ProjectCreationUncertainError extends Error {
+  constructor() {
+    super('Oprettelsen kunne ikke bekræftes. Gå tilbage til oversigten og kontrollér, om projektet er oprettet, før du prøver igen.')
+  }
+}
+
 function isDateOnly(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const date = new Date(`${value}T00:00:00.000Z`)
@@ -35,6 +48,7 @@ export async function getCurrentAssociationProjects(): Promise<AssociationProjec
   } catch {
     throw new Error('Projekterne kunne ikke hentes. Kontrollér forbindelsen, og prøv igen.')
   }
+
   if (response.status === 401) {
     clearAuthSession()
     throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
@@ -56,4 +70,44 @@ export async function getCurrentAssociationProjects(): Promise<AssociationProjec
     throw new Error('Serveren returnerede ugyldige projektoplysninger.')
   }
   return body.projects
+}
+
+export async function createCurrentAssociationProject(input: ProjectInput): Promise<AssociationProject> {
+  const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!accessToken) throw new UnauthorizedError('Du er ikke logget ind.')
+  let response: Response
+  try {
+    response = await fetch('/api/associations/current/projects', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+  } catch {
+    throw new ProjectCreationUncertainError()
+  }
+  if (response.status === 401) {
+    clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
+  }
+  if (response.status >= 500) throw new ProjectCreationUncertainError()
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    if (response.ok) throw new ProjectCreationUncertainError()
+    throw new Error(`Projektet kunne ikke oprettes (HTTP ${response.status}).`)
+  }
+  if (!response.ok) {
+    if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') {
+      throw new Error(body.error)
+    }
+    throw new Error(`Projektet kunne ikke oprettes (HTTP ${response.status}).`)
+  }
+  if (response.status !== 201 || typeof body !== 'object' || body === null || !('project' in body)
+    || !isProject(body.project) || body.project.status !== 'Aktivt'
+    || body.project.name !== input.name.trim() || body.project.startDate !== input.startDate
+    || body.project.endDate !== input.endDate) {
+    throw new ProjectCreationUncertainError()
+  }
+  return body.project
 }

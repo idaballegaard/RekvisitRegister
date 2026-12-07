@@ -2,13 +2,18 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ProjectsView from '../views/admin/ProjectsView.vue'
 import { UnauthorizedError } from '../services/auth.service'
+import { ProjectCreationUncertainError } from '../services/project.service'
 
-const { load, replace } = vi.hoisted(() => ({ load: vi.fn(), replace: vi.fn() }))
+const { load, create, replace } = vi.hoisted(() => ({ load: vi.fn(), create: vi.fn(), replace: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace }) }))
-vi.mock('../services/project.service', () => ({ getCurrentAssociationProjects: load }))
+vi.mock('../services/project.service', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/project.service')>(),
+  getCurrentAssociationProjects: load,
+  createCurrentAssociationProject: create,
+}))
 
 describe('project overview', () => {
-  afterEach(() => { load.mockReset(); replace.mockReset() })
+  afterEach(() => { load.mockReset(); create.mockReset(); replace.mockReset() })
 
   it('filters by stored status and displays project periods', async () => {
     load.mockResolvedValue([
@@ -52,8 +57,7 @@ describe('project overview', () => {
     await wrapper.get('#project-end-date').trigger('blur')
     expect((wrapper.get('#project-start-date').element as HTMLInputElement).value).toBe('01.03.2027')
     expect((wrapper.get('#project-end-date').element as HTMLInputElement).value).toBe('15.04.2027')
-    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
-    expect(wrapper.text()).toContain('Indtastede oplysninger bliver ikke gemt')
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
     await wrapper.findAll('button').find((button) => button.text() === 'Annuller')!.trigger('click')
     expect(wrapper.text()).toContain('Tidligere')
     expect(document.activeElement).toBe(wrapper.findAll('button').find((button) => button.text().includes('+ Opret projekt'))!.element)
@@ -63,6 +67,110 @@ describe('project overview', () => {
     expect(wrapper.text()).toContain('Tidligere')
     expect(load).toHaveBeenCalledTimes(1)
     wrapper.unmount()
+  })
+
+  it('creates a project and refreshes the active overview', async () => {
+    const project = { id: 'a'.repeat(24), name: 'Ny forestilling', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt' }
+    load.mockResolvedValueOnce([]).mockResolvedValueOnce([project])
+    create.mockResolvedValue(project)
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')!.trigger('click')
+    await wrapper.findAll('button').find((button) => button.text().includes('+ Opret projekt'))!.trigger('click')
+    await wrapper.get('#project-name').setValue(' Ny forestilling ')
+    await wrapper.get('#project-description').setValue(' Beskrivelse ')
+    await wrapper.get('#project-start-date').setValue('01.03.2027')
+    await wrapper.get('#project-start-date').trigger('blur')
+    await wrapper.get('#project-end-date').setValue('15.04.2027')
+    await wrapper.get('#project-end-date').trigger('blur')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(create).toHaveBeenCalledWith({ name: 'Ny forestilling', description: 'Beskrivelse', startDate: '2027-03-01', endDate: '2027-04-15' })
+    expect(wrapper.text()).toContain('Projektet er oprettet.')
+    expect(wrapper.text()).toContain('Ny forestilling')
+    expect(wrapper.findAll('button').find((button) => button.text() === 'Aktive projekter')!.attributes('aria-pressed')).toBe('true')
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('preserves form values after an actionable server error', async () => {
+    load.mockResolvedValue([])
+    create.mockRejectedValue(new Error('Ingen adgang'))
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text().includes('+ Opret projekt'))!.trigger('click')
+    await wrapper.get('#project-name').setValue('Projekt')
+    await wrapper.get('#project-start-date').setValue('01.03.2027')
+    await wrapper.get('#project-start-date').trigger('blur')
+    await wrapper.get('#project-end-date').setValue('15.04.2027')
+    await wrapper.get('#project-end-date').trigger('blur')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Ingen adgang')
+    expect((wrapper.get('#project-name').element as HTMLInputElement).value).toBe('Projekt')
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
+  })
+
+  it('prevents retry after an uncertain result and refreshes the overview on return', async () => {
+    load.mockResolvedValue([])
+    create.mockRejectedValue(new ProjectCreationUncertainError())
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text().includes('+ Opret projekt'))!.trigger('click')
+    await wrapper.get('#project-name').setValue('Projekt')
+    await wrapper.get('#project-start-date').setValue('01.03.2027')
+    await wrapper.get('#project-start-date').trigger('blur')
+    await wrapper.get('#project-end-date').setValue('15.04.2027')
+    await wrapper.get('#project-end-date').trigger('blur')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('kontrollér')
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('form').trigger('submit')
+    expect(create).toHaveBeenCalledTimes(1)
+    await wrapper.findAll('button').find((button) => button.text() === 'Annuller')!.trigger('click')
+    await flushPromises()
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('prevents duplicate submissions while creation is in progress', async () => {
+    load.mockResolvedValue([])
+    let rejectCreation: (error: Error) => void = () => {}
+    create.mockReturnValue(new Promise((_resolve, reject) => { rejectCreation = reject }))
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text().includes('+ Opret projekt'))!.trigger('click')
+    await wrapper.get('#project-name').setValue('Projekt')
+    await wrapper.get('#project-start-date').setValue('01.03.2027')
+    await wrapper.get('#project-start-date').trigger('blur')
+    await wrapper.get('#project-end-date').setValue('15.04.2027')
+    await wrapper.get('#project-end-date').trigger('blur')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('form').trigger('submit')
+    expect(create).toHaveBeenCalledTimes(1)
+    rejectCreation(new Error('Afvist'))
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Afvist')
+  })
+
+  it('rejects whitespace names and redirects when creation is unauthorized', async () => {
+    load.mockResolvedValue([])
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text().includes('+ Opret projekt'))!.trigger('click')
+    await wrapper.get('#project-name').setValue('  ')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.get('[role="alert"]').text()).toContain('projektnavn')
+    expect(create).not.toHaveBeenCalled()
+    await wrapper.get('#project-name').setValue('Projekt')
+    await wrapper.get('#project-start-date').setValue('01.03.2027')
+    await wrapper.get('#project-start-date').trigger('blur')
+    await wrapper.get('#project-end-date').setValue('15.04.2027')
+    await wrapper.get('#project-end-date').trigger('blur')
+    create.mockRejectedValue(new UnauthorizedError())
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(replace).toHaveBeenCalledWith({ name: 'login' })
   })
 
   it('shows empty states and retries errors', async () => {

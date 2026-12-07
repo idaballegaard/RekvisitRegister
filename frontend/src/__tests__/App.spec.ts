@@ -1710,7 +1710,7 @@ describe('AdminView', () => {
     })
     await wrapper.findAll('button').find((button) => button.text().includes('+ Opret projekt'))!.trigger('click')
     expect(wrapper.get('#create-project-heading').text()).toBe('Opret projekt')
-    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
   })
 
   it('opens the projects tab from a direct admin link', async () => {

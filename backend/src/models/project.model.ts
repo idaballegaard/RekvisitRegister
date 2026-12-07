@@ -7,3 +7,9 @@ export interface ProjectDocument {
   endDate: Date
   status: 'Aktivt' | 'Afsluttet'
 }
+
+export interface NewProjectDocument extends ProjectDocument {
+  description: string
+  createdBy: ObjectId
+  createdAt: Date
+}
