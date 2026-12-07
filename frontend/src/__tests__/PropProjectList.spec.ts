@@ -34,6 +34,7 @@ describe('adding a prop to a project', () => {
   })
 
   it('offers active projects only, then adds the current prop', async () => {
+    list.mockResolvedValueOnce([]).mockResolvedValueOnce([{ propId, name: 'Stol', deleted: false, description: '' }])
     const wrapper = mount(PropProjectList, { props: { propId } })
     await flushPromises()
     expect(wrapper.findAll('option').map((option) => option.text())).toEqual(['Vælg projekt', 'Aktivt projekt (1.3.2027 – 15.4.2027)', 'Andet projekt (1.3.2027 – 15.4.2027)'])
@@ -44,7 +45,7 @@ describe('adding a prop to a project', () => {
     await flushPromises()
     expect(add).toHaveBeenCalledWith(activeId, propId)
     expect(wrapper.text()).toContain('Rekvisitten er tilføjet')
-    expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+    expect(wrapper.findAll('button').find((button) => button.text() === 'Tilføj til rekvisitliste')!.attributes('disabled')).toBeDefined()
   })
 
   it('prevents duplicates and handles no active projects', async () => {
@@ -54,7 +55,7 @@ describe('adding a prop to a project', () => {
     await wrapper.get('select').setValue(activeId)
     await flushPromises()
     expect(wrapper.text()).toContain('allerede på projektlisten')
-    expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+    expect(wrapper.findAll('button').find((button) => button.text() === 'Tilføj til rekvisitliste')!.attributes('disabled')).toBeDefined()
     projects.mockResolvedValue([data[2]])
     const empty = mount(PropProjectList, { props: { propId } })
     await flushPromises()

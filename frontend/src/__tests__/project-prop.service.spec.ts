@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { UnauthorizedError } from '../services/auth.service'
-import { addProjectProp, getProjectProps, removeProjectProp, ProjectPropRemovalUncertainError, ProjectPropUncertainError } from '../services/project-prop.service'
+import { addProjectProp, getProjectProps, removeProjectProp, reserveProjectProp, ProjectPropRemovalUncertainError, ProjectPropUncertainError } from '../services/project-prop.service'
 
 const projectId = 'a'.repeat(24)
 const propId = 'b'.repeat(24)
@@ -63,5 +63,21 @@ describe('project prop API', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 401 })))
     await expect(removeProjectProp(projectId, propId)).rejects.toBeInstanceOf(UnauthorizedError)
     expect(sessionStorage.getItem('rekvisit-register.access-token')).toBeNull()
+  })
+
+  it('handles project reservations and validates their periods', async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Reservationen er oprettet.' }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [{ propId, name: 'Stol', deleted: false, description: '', reservation: { id: 'c'.repeat(24), startDate: '2027-03-01', endDate: '2027-03-10' } }] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [{ propId, name: 'Stol', deleted: false, description: '', reservation: { id: 'c'.repeat(24), startDate: '2027-03-10', endDate: '2027-03-01' } }] })))
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Optaget' }), { status: 409 }))
+    vi.stubGlobal('fetch', fetch)
+    await reserveProjectProp(projectId, propId)
+    expect(fetch).toHaveBeenCalledWith(`/api/associations/current/projects/${projectId}/props/${propId}/reservation`, expect.objectContaining({ method: 'POST' }))
+    expect((await getProjectProps(projectId))[0]).toMatchObject({ reservation: { startDate: '2027-03-01', endDate: '2027-03-10' } })
+    await expect(getProjectProps(projectId)).rejects.toThrow('ugyldig rekvisitliste')
+    await expect(reserveProjectProp(projectId, propId)).rejects.toThrow('kunne ikke bekræftes')
+    await expect(reserveProjectProp(projectId, propId)).rejects.toThrow('Optaget')
   })
 })

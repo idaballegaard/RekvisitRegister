@@ -6,4 +6,5 @@ export interface ProjectPropDocument {
   propId: ObjectId
   addedAt: Date
   deletedPropName?: string
+  reservationRevision?: number
 }

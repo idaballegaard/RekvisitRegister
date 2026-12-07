@@ -1,7 +1,8 @@
 import type { RequestHandler } from 'express'
 import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
 import { AssociationProjectsError, ProjectNotFoundError } from '../services/project.service.ts'
-import { addProjectProp, getProjectProps, removeProjectProp, InvalidProjectPropInputError, ProjectPropConflictError, ProjectPropNotFoundError, validateProjectPropInput } from '../services/project-prop.service.ts'
+import { addProjectProp, getProjectProps, removeProjectProp, reserveProjectProp, InvalidProjectPropInputError, ProjectPropConflictError, ProjectPropNotFoundError, validateProjectPropInput } from '../services/project-prop.service.ts'
+import { PropUnavailableError, ReservationConflictError } from '../services/reservation.service.ts'
 
 export const getCurrentProjectProps: RequestHandler = async (request, response, next) => {
   try {
@@ -58,8 +59,32 @@ export const deleteCurrentProjectProp: RequestHandler = async (request, response
       response.status(404).json({ error: error.message })
       return
     }
+
     if (error instanceof AssociationProjectsError) {
       console.error('Kunne ikke fjerne projektets rekvisit:', error.message)
+      response.status(500).json({ error: error.message })
+      return
+    }
+    next(error)
+  }
+}
+
+export const postProjectPropReservation: RequestHandler = async (request, response, next) => {
+  try {
+    const user = getAuthenticatedUser(request)
+    await reserveProjectProp(user.associationId, String(request.params.projectId), String(request.params.propId), user.userId)
+    response.set('Cache-Control', 'private, no-store').status(201).json({ message: 'Reservationen er oprettet.' })
+  } catch (error) {
+    if (error instanceof ProjectNotFoundError || error instanceof ProjectPropNotFoundError) {
+      response.status(404).json({ error: error.message })
+      return
+    }
+    if (error instanceof PropUnavailableError || error instanceof ReservationConflictError) {
+      response.status(409).json({ error: error instanceof PropUnavailableError ? 'Rekvisitten er markeret som utilgængelig.' : error.message })
+      return
+    }
+    if (error instanceof AssociationProjectsError) {
+      console.error('Kunne ikke reservere projektets rekvisit:', error.message)
       response.status(500).json({ error: error.message })
       return
     }

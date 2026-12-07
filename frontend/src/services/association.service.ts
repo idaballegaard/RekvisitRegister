@@ -103,6 +103,7 @@ export interface AssociationReservation {
   startDate: string
   endDate: string
   createdAt: string
+  projectId?: string
 }
 
 export interface AssociationLoan {
@@ -320,6 +321,7 @@ function isAssociationReservation(value: unknown): value is AssociationReservati
     && typeof reservation.endDate === 'string'
     && /^\d{4}-\d{2}-\d{2}$/.test(reservation.endDate)
     && typeof reservation.createdAt === 'string'
+    && (reservation.projectId === undefined || (typeof reservation.projectId === 'string' && /^[a-f\d]{24}$/i.test(reservation.projectId)))
 }
 
 function isDateOnly(value: unknown): value is string {

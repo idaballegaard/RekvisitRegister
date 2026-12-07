@@ -10,6 +10,7 @@ vi.mock('../services/project-prop.service', () => ({ getProjectProps: load, remo
 
 const projectId = 'a'.repeat(24)
 const propId = 'b'.repeat(24)
+const dates = { startDate: '2027-03-01', endDate: '2027-04-15' }
 
 describe('project prop list', () => {
   const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
@@ -26,10 +27,10 @@ describe('project prop list', () => {
   })
 
   it('shows guidance and an empty list without an add button', async () => {
-    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt' } })
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
     await flushPromises()
     expect(wrapper.text()).toContain('Gå til Egne rekvisitter')
-    expect(wrapper.text()).toContain('reserverer ikke')
+    expect(wrapper.text()).toContain('ikke reserveret')
     expect(wrapper.text()).toContain('Der er endnu ingen rekvisitter')
     expect(wrapper.findAll('button')).toHaveLength(0)
   })
@@ -38,7 +39,7 @@ describe('project prop list', () => {
     let reject!: (error: Error) => void
     load.mockReturnValueOnce(new Promise((_resolve, rejectPromise) => { reject = rejectPromise }))
       .mockResolvedValueOnce([{ propId, name: 'Gammel stol', deleted: true }])
-    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt' } })
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
     expect(wrapper.text()).toContain('Henter rekvisitliste')
     reject(new Error('Kan ikke hente'))
     await flushPromises()
@@ -52,7 +53,7 @@ describe('project prop list', () => {
 
   it('shows clickable cards with current image, description and association', async () => {
     load.mockResolvedValue([{ propId, name: 'Stol', deleted: false, description: 'En stol', imageId: 'c'.repeat(24) }])
-    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', associationName: 'Foreningen' }, global: { stubs: { PropImage: true } } })
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', associationName: 'Foreningen', ...dates }, global: { stubs: { PropImage: true } } })
     await flushPromises()
     const card = wrapper.getComponent(PropCard)
     expect(card.props()).toMatchObject({ name: 'Stol', description: 'En stol', imageId: 'c'.repeat(24), associationName: 'Foreningen', clickable: true })
@@ -63,7 +64,7 @@ describe('project prop list', () => {
 
   it('shows different guidance for completed projects and redirects unauthorized users', async () => {
     load.mockRejectedValue(new UnauthorizedError())
-    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Afsluttet' } })
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Afsluttet', ...dates } })
     await flushPromises()
     expect(wrapper.text()).toContain('afsluttede projekter')
     expect(replace).toHaveBeenCalledWith({ name: 'login' })
@@ -71,10 +72,10 @@ describe('project prop list', () => {
 
   it('confirms removal of a deleted prop from a completed project without deleting on cancel', async () => {
     load.mockResolvedValue([{ propId, name: 'Gammel stol', deleted: true }])
-    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Afsluttet' } })
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Afsluttet', ...dates } })
     await flushPromises()
     await wrapper.get('button[aria-label="Fjern Gammel stol fra rekvisitlisten"]').trigger('click')
-    expect(wrapper.get('dialog').text()).toContain('reservationer og lån ændres ikke')
+    expect(wrapper.get('dialog').text()).toContain('En reservation knyttet til dette projekt fjernes også')
     await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Annuller')!.trigger('click')
     expect(remove).not.toHaveBeenCalled()
     await wrapper.get('button[aria-label="Fjern Gammel stol fra rekvisitlisten"]').trigger('click')
@@ -89,7 +90,7 @@ describe('project prop list', () => {
     const item = { propId, name: 'Stol', deleted: false, description: '' }
     load.mockResolvedValueOnce([item]).mockRejectedValueOnce(new Error('Ingen forbindelse')).mockResolvedValueOnce([item])
     remove.mockRejectedValue(new Error('Fjernelsen kunne ikke bekræftes.'))
-    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt' } })
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
     await flushPromises()
     await wrapper.get('button[aria-label="Fjern Stol fra rekvisitlisten"]').trigger('click')
     await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern fra listen')!.trigger('click')
@@ -109,7 +110,7 @@ describe('project prop list', () => {
   it('redirects on unauthorized removal', async () => {
     load.mockResolvedValue([{ propId, name: 'Stol', deleted: false, description: '' }])
     remove.mockRejectedValue(new UnauthorizedError())
-    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt' } })
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
     await flushPromises()
     await wrapper.get('button[aria-label="Fjern Stol fra rekvisitlisten"]').trigger('click')
     await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern fra listen')!.trigger('click')
@@ -121,7 +122,7 @@ describe('project prop list', () => {
     load.mockResolvedValue([{ propId, name: 'Stol', deleted: false, description: '' }])
     let resolve!: () => void
     remove.mockReturnValue(new Promise<void>((done) => { resolve = done }))
-    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt' } })
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
     await flushPromises()
     await wrapper.get('button[aria-label="Fjern Stol fra rekvisitlisten"]').trigger('click')
     const confirm = wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern fra listen')!

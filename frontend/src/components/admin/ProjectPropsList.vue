@@ -5,8 +5,9 @@ import { UnauthorizedError } from '../../services/auth.service'
 import { getProjectProps, removeProjectProp, type ProjectProp } from '../../services/project-prop.service'
 import PropCard from '../PropCard.vue'
 import RemoveProjectPropDialog from './RemoveProjectPropDialog.vue'
+import ProjectReservationControl from './ProjectReservationControl.vue'
 
-const props = defineProps<{ projectId: string, status: 'Aktivt' | 'Afsluttet', associationName?: string }>()
+const props = defineProps<{ projectId: string, status: 'Aktivt' | 'Afsluttet', associationName?: string, startDate: string, endDate: string }>()
 const router = useRouter()
 const list = ref<ProjectProp[]>([])
 const isLoading = ref(true)
@@ -93,7 +94,7 @@ onMounted(loadList)
     <h3 id="project-list-heading" ref="heading" tabindex="-1" class="text-xl font-bold">Rekvisitliste</h3>
     <p v-if="status === 'Aktivt'" class="mt-3 text-gray-medium">Gå til Egne rekvisitter, åbn en rekvisit, og vælg dette projekt for at tilføje den til listen.</p>
     <p v-else class="mt-3 text-gray-medium">Der kan ikke tilføjes rekvisitter herfra til afsluttede projekter.</p>
-    <p class="mt-3 text-gray-medium">Listen er til planlægning og reserverer ikke rekvisitter.</p>
+    <p class="mt-3 text-gray-medium">Rekvisitter på listen er ikke reserveret, før du reserverer dem til projektet.</p>
     <p v-if="success" class="mt-4 text-green-800" role="status">{{ success }}</p>
     <p v-if="isLoading" class="mt-4 text-gray-medium" role="status">Henter rekvisitliste…</p>
     <div v-else-if="error" class="mt-4 text-brand" role="alert">
@@ -112,6 +113,10 @@ onMounted(loadList)
           :clickable="!prop.deleted"
           @select="router.push({ name: 'admin-prop-detail', params: { propId: prop.propId } })"
         /></div>
+        <ProjectReservationControl v-if="!prop.deleted && (status === 'Aktivt' || prop.reservation)"
+          :key="`${prop.propId}-${prop.reservation?.id ?? 'unreserved'}`" :project-id="projectId" :prop-id="prop.propId"
+          :start-date="startDate" :end-date="endDate" :reservation="prop.reservation" @refresh="loadList" />
+        <p v-else-if="!prop.deleted" class="rounded bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">Gemt til planlægning</p>
         <button type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
           class="self-start rounded border border-brand px-3 py-2 text-sm font-semibold text-brand hover:bg-[#f5eded] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           @click="confirmRemoval(prop, $event)">Fjern fra listen</button>

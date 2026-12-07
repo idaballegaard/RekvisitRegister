@@ -82,6 +82,7 @@ onMounted(() => {
       {{ projectId ? 'Redigér projekt' : 'Opret projekt' }}
     </h2>
     <p class="mt-3 text-gray-medium">Udfyld oplysningerne om foreningens projekt.</p>
+    <p v-if="projectId" class="mt-2 text-sm text-gray-medium">Ændres perioden, opdateres projektets reservationer, hvis rekvisitterne er ledige i den nye periode.</p>
     <p v-if="isLoading" class="mt-6 text-gray-medium" role="status">Henter projekt…</p>
     <div v-else-if="loadError" class="mt-6 text-brand" role="alert">
       <p>{{ loadError }}</p>

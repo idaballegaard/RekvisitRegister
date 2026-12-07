@@ -4,9 +4,14 @@ interface ProjectPropBase {
   propId: string
   name: string
 }
+export interface ProjectReservation {
+  id: string
+  startDate: string
+  endDate: string
+}
 export type ProjectProp = ProjectPropBase & (
   | { deleted: true }
-  | { deleted: false, description: string, imageId?: string }
+  | { deleted: false, description: string, imageId?: string, reservation?: ProjectReservation }
 )
 
 export class ProjectPropUncertainError extends Error {
@@ -57,11 +62,24 @@ async function request(projectId: string, propId?: string): Promise<unknown> {
 
 function isProjectProp(value: unknown): value is ProjectProp {
   if (typeof value !== 'object' || value === null) return false
-  const prop = value as { propId?: unknown, name?: unknown, deleted?: unknown, description?: unknown, imageId?: unknown }
+  const prop = value as { propId?: unknown, name?: unknown, deleted?: unknown, description?: unknown, imageId?: unknown, reservation?: unknown }
   return typeof prop.propId === 'string' && /^[a-f\d]{24}$/i.test(prop.propId)
     && typeof prop.name === 'string' && !!prop.name.trim()
     && (prop.deleted === true || (prop.deleted === false && typeof prop.description === 'string'
-      && (prop.imageId === undefined || (typeof prop.imageId === 'string' && /^[a-f\d]{24}$/i.test(prop.imageId)))))
+      && (prop.imageId === undefined || (typeof prop.imageId === 'string' && /^[a-f\d]{24}$/i.test(prop.imageId)))
+      && (prop.reservation === undefined || isProjectReservation(prop.reservation))))
+}
+
+function isProjectReservation(value: unknown): value is ProjectReservation {
+  if (typeof value !== 'object' || value === null) return false
+  const item = value as { id?: unknown, startDate?: unknown, endDate?: unknown }
+  const validDate = (date: unknown): date is string => {
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+    const parsed = new Date(`${date}T00:00:00.000Z`)
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date
+  }
+  return typeof item.id === 'string' && /^[a-f\d]{24}$/i.test(item.id)
+    && validDate(item.startDate) && validDate(item.endDate) && item.startDate <= item.endDate
 }
 
 export async function getProjectProps(projectId: string): Promise<ProjectProp[]> {
@@ -93,6 +111,7 @@ export async function removeProjectProp(projectId: string, propId: string): Prom
   } catch {
     throw new ProjectPropRemovalUncertainError()
   }
+
   if (response.status === 401) {
     clearAuthSession()
     throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
@@ -109,4 +128,38 @@ export async function removeProjectProp(projectId: string, propId: string): Prom
     throw new Error(body.error)
   }
   throw new Error(`Rekvisitten kunne ikke fjernes (HTTP ${response.status}).`)
+}
+
+export async function reserveProjectProp(projectId: string, propId: string): Promise<void> {
+  const token = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!token) throw new UnauthorizedError('Du er ikke logget ind.')
+  let response: Response
+  try {
+    response = await fetch(`/api/associations/current/projects/${encodeURIComponent(projectId)}/props/${encodeURIComponent(propId)}/reservation`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}` },
+    })
+  } catch {
+    throw new Error('Reservationen kunne ikke bekræftes. Opdatér projektlisten, før du prøver igen.')
+  }
+  if (response.status === 401) {
+    clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
+  }
+  if (response.status >= 500 || (response.ok && response.status !== 201)) {
+    throw new Error('Reservationen kunne ikke bekræftes. Opdatér projektlisten, før du prøver igen.')
+  }
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    if (response.ok) throw new Error('Reservationen kunne ikke bekræftes. Opdatér projektlisten, før du prøver igen.')
+    throw new Error(`Reservationen kunne ikke oprettes (HTTP ${response.status}).`)
+  }
+  if (!response.ok) {
+    if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') throw new Error(body.error)
+    throw new Error(`Reservationen kunne ikke oprettes (HTTP ${response.status}).`)
+  }
+  if (typeof body !== 'object' || body === null || !('message' in body) || body.message !== 'Reservationen er oprettet.') {
+    throw new Error('Reservationen kunne ikke bekræftes. Opdatér projektlisten, før du prøver igen.')
+  }
 }

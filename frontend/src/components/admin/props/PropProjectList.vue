@@ -5,6 +5,8 @@ import { formatProjectDate } from '../../../composables/admin/projectDate'
 import { UnauthorizedError } from '../../../services/auth.service'
 import { getCurrentAssociationProjects, type AssociationProject } from '../../../services/project.service'
 import { addProjectProp, getProjectProps } from '../../../services/project-prop.service'
+import type { ProjectProp } from '../../../services/project-prop.service'
+import ProjectReservationControl from '../ProjectReservationControl.vue'
 
 const props = defineProps<{ propId: string }>()
 const router = useRouter()
@@ -14,6 +16,7 @@ const loading = ref(true)
 const checking = ref(false)
 const saving = ref(false)
 const alreadyAdded = ref(false)
+const selectedProp = ref<ProjectProp | undefined>()
 const projectsError = ref('')
 const listError = ref('')
 const saveError = ref('')
@@ -45,6 +48,7 @@ async function checkList(): Promise<void> {
   const projectId = selected.value
   const version = ++checkVersion
   alreadyAdded.value = false
+  selectedProp.value = undefined
   listError.value = ''
   saveError.value = ''
   success.value = ''
@@ -55,7 +59,10 @@ async function checkList(): Promise<void> {
   checking.value = true
   try {
     const list = await getProjectProps(projectId)
-    if (version === checkVersion) alreadyAdded.value = list.some((item) => item.propId === props.propId)
+    if (version === checkVersion) {
+      selectedProp.value = list.find((item) => item.propId === props.propId)
+      alreadyAdded.value = !!selectedProp.value
+    }
   } catch (error) {
     if (version === checkVersion) listError.value = await errorMessage(error, 'Projektlisten kunne ikke hentes.')
   } finally {
@@ -69,8 +76,8 @@ async function add(): Promise<void> {
   saveError.value = ''
   try {
     await addProjectProp(selected.value, props.propId)
-    alreadyAdded.value = true
-    success.value = 'Rekvisitten er tilføjet til projektets rekvisitliste.'
+    await checkList()
+    if (!listError.value) success.value = 'Rekvisitten er tilføjet til projektets rekvisitliste.'
   } catch (error) {
     saveError.value = await errorMessage(error, 'Rekvisitten kunne ikke tilføjes.')
     if (saveError.value) listError.value = 'Opdatér projektlisten, før du prøver igen.'
@@ -102,6 +109,11 @@ onMounted(loadProjects)
       <p v-if="checking" class="text-sm text-gray-medium" role="status">Kontrollerer projektlisten…</p>
       <p v-if="alreadyAdded && !success" class="text-sm text-gray-medium" role="status">Rekvisitten er allerede på projektlisten.</p>
       <p v-if="success" class="text-sm text-green-800" role="status">{{ success }}</p>
+      <ProjectReservationControl v-if="selectedProp && !selectedProp.deleted && activeProjects.find((project) => project.id === selected)"
+        :key="`${selected}-${selectedProp.reservation?.id ?? 'unreserved'}`" :project-id="selected" :prop-id="propId"
+        :start-date="activeProjects.find((project) => project.id === selected)!.startDate"
+        :end-date="activeProjects.find((project) => project.id === selected)!.endDate"
+        :reservation="selectedProp.reservation" @refresh="checkList" />
       <p v-if="saveError" class="text-sm text-brand" role="alert">{{ saveError }}</p>
       <div v-if="listError" class="text-sm text-brand" role="alert">
         <p>{{ listError }}</p>

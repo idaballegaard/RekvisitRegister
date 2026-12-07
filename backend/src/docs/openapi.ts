@@ -630,7 +630,7 @@ export const openApiDocument = {
       },
       patch: {
         summary: 'Redigér et projekt i brugerens forening',
-        description: 'For foreningsansvarlige og rekvisitansvarlige. Status og oprettelsesoplysninger ændres ikke.',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status og oprettelsesoplysninger ændres ikke. Projektreservationer flyttes til den nye periode, hvis alle rekvisitter er ledige.',
         security: [{ bearerAuth: [] }],
         requestBody: { required: true, content: { 'application/json': { schema: {
           type: 'object', required: ['name', 'description', 'startDate', 'endDate'], properties: {
@@ -645,6 +645,7 @@ export const openApiDocument = {
           '401': { description: 'Login mangler eller er ugyldigt.' },
           '403': { description: 'Brugeren mangler adgang.' },
           '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '409': { description: 'En projektreservation kan ikke flyttes til den nye periode.' },
           '500': { description: 'Projektet kunne ikke opdateres.' },
         },
       },
@@ -662,6 +663,9 @@ export const openApiDocument = {
                 propId: { type: 'string' }, name: { type: 'string' }, deleted: { type: 'boolean' },
                 description: { type: 'string', description: 'Angives for eksisterende rekvisitter.' },
                 imageId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Første billede, når et sådant findes.' },
+                reservation: { type: 'object', description: 'Reservation knyttet til projektet, hvis den findes.', required: ['id', 'startDate', 'endDate'], properties: {
+                  id: { type: 'string' }, startDate: { type: 'string', format: 'date' }, endDate: { type: 'string', format: 'date' },
+                } },
               },
             } } },
           } } } },
@@ -691,6 +695,25 @@ export const openApiDocument = {
         },
       },
     },
+    '/associations/current/projects/{projectId}/props/{propId}/reservation': {
+      parameters: [
+        { name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+        { name: 'propId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+      ],
+      post: {
+        summary: 'Reservér en rekvisit til et projekt',
+        description: 'Reserverer en rekvisit på listen til et aktivt projekt i hele projektperioden. Eksisterende reservationer og godkendte lån må ikke overlappe.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '201': { description: 'Reservationen er oprettet.' },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet eller rekvisitten på projektlisten blev ikke fundet.' },
+          '409': { description: 'Projektet er afsluttet, eller rekvisitten er utilgængelig eller optaget.' },
+          '500': { description: 'Reservationen kunne ikke oprettes.' },
+        },
+      },
+    },
     '/associations/current/projects/{projectId}/props/{propId}': {
       parameters: [
         { name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
@@ -698,7 +721,7 @@ export const openApiDocument = {
       ],
       delete: {
         summary: 'Fjern en rekvisit fra projektlisten',
-        description: 'For foreningsansvarlige og rekvisitansvarlige. Fjerner kun koblingen, også for slettede rekvisitter og afsluttede projekter; rekvisit, reservationer og lån ændres ikke.',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Fjerner koblingen og en eventuel projektreservation atomisk. Rekvisit, andre reservationer og lån ændres ikke.',
         security: [{ bearerAuth: [] }],
         responses: {
           '204': { description: 'Rekvisitten er fjernet fra projektlisten.' },

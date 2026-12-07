@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import express from 'express'
-import { MongoMemoryServer } from 'mongodb-memory-server'
+import { MongoMemoryReplSet } from 'mongodb-memory-server'
 import { ObjectId } from 'mongodb'
 import type { Server } from 'node:http'
 import test, { after, before } from 'node:test'
@@ -12,7 +12,7 @@ import { createAccessToken } from './access-token.service.ts'
 const originalUri = process.env.MONGODB_URI
 const originalDb = process.env.MONGODB_DB_NAME
 const originalSecret = process.env.AUTH_TOKEN_SECRET
-let mongo: MongoMemoryServer
+let mongo: MongoMemoryReplSet
 let server: Server
 let baseUrl: string
 const own = new ObjectId()
@@ -27,7 +27,7 @@ const adminId = new ObjectId()
 const managerId = new ObjectId()
 
 before(async () => {
-  mongo = await MongoMemoryServer.create()
+  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1 } })
   process.env.MONGODB_URI = mongo.getUri()
   process.env.MONGODB_DB_NAME = 'project_overview_test'
   process.env.AUTH_TOKEN_SECRET = 'project-overview-test-secret-at-least-32-bytes'

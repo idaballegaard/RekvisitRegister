@@ -41,6 +41,7 @@ const {
         class="flex flex-wrap items-center justify-between gap-3 rounded border border-gray-light p-3"
       >
         <p class="text-sm">
+          <span v-if="reservation.projectId" class="font-semibold">Projektreservation: </span>
           {{ formatReservationDate(reservation.startDate) }} –
           {{ formatReservationDate(reservation.endDate) }}
         </p>

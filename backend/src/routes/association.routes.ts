@@ -29,7 +29,7 @@ import { getCurrentAssociationLoan, getCurrentAssociationLoans, patchCurrentAsso
 import { getPublicPropSearchResults } from '../controllers/public-prop-search.controller.ts'
 import { getPublicPropDetailById } from '../controllers/public-prop-detail.controller.ts'
 import { completeCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, patchCurrentAssociationProject, postCurrentAssociationProject } from '../controllers/project.controller.ts'
-import { deleteCurrentProjectProp, getCurrentProjectProps, postCurrentProjectProp } from '../controllers/project-prop.controller.ts'
+import { deleteCurrentProjectProp, getCurrentProjectProps, postCurrentProjectProp, postProjectPropReservation } from '../controllers/project-prop.controller.ts'
 
 const associationRouter = Router()
 const publicPropSearchRateLimit = rateLimit({
@@ -126,6 +126,12 @@ associationRouter.delete(
   requireAuthentication,
   requirePermission(PERMISSIONS.UPDATE_PROJECTS),
   deleteCurrentProjectProp,
+)
+associationRouter.post(
+  '/associations/current/projects/:projectId/props/:propId/reservation',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_PROJECTS),
+  postProjectPropReservation,
 )
 associationRouter.get(
   '/associations/current/loans',

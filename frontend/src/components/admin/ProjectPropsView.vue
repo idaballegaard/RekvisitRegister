@@ -67,7 +67,7 @@ onMounted(() => {
       <p class="mt-1 whitespace-pre-wrap break-words">{{ project.description.trim() ? project.description : 'Ingen beskrivelse' }}</p>
       <p class="mt-5 text-gray-medium">Status</p>
       <p class="mt-1">{{ project.status }}</p>
-      <ProjectPropsList :project-id="project.id" :status="project.status" :association-name="associationName" />
+      <ProjectPropsList :project-id="project.id" :status="project.status" :association-name="associationName" :start-date="project.startDate" :end-date="project.endDate" />
     </div>
   </section>
 </template>

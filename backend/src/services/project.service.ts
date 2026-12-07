@@ -1,11 +1,15 @@
 import { ObjectId, type WithId } from 'mongodb'
-import { getDatabase } from '../config/database.ts'
+import { getDatabase, withTransaction } from '../config/database.ts'
 import type { NewProjectDocument, ProjectDocument } from '../models/project.model.ts'
+import type { ReservationDocument } from '../models/reservation.model.ts'
+import { findOverlappingReservation, lockPropForReservation } from '../repositories/reservation.repository.ts'
+import { findOverlappingApprovedLoan } from '../repositories/loan.repository.ts'
 
 export class AssociationProjectsError extends Error {}
 export class InvalidProjectInputError extends Error {}
 export class ProjectNotFoundError extends Error {}
 export class ProjectStatusConflictError extends Error {}
+export class ProjectReservationConflictError extends Error {}
 
 interface ProjectInput {
   name: string
@@ -101,21 +105,38 @@ export async function getAssociationProject(associationId: string, projectId: st
 
 export async function updateAssociationProject(associationId: string, projectId: string, input: ProjectInput) {
   const filter = projectFilter(associationId, projectId)
-  const collection = getDatabase().collection<NewProjectDocument>('projects')
-  const project = await collection.findOneAndUpdate(
-    { ...filter, status: { $in: ['Aktivt', 'Afsluttet'] } },
-    { $set: { name: input.name, description: input.description,
-      startDate: new Date(`${input.startDate}T00:00:00.000Z`),
-      endDate: new Date(`${input.endDate}T00:00:00.000Z`) } },
-    { returnDocument: 'after' },
-  )
-  if (!project) {
-    if (await collection.findOne(filter, { projection: { _id: 1 } })) {
-      throw new AssociationProjectsError('Projektets status er ugyldig.')
+  return withTransaction(async (database, session) => {
+    const collection = database.collection<NewProjectDocument>('projects')
+    const startDate = new Date(`${input.startDate}T00:00:00.000Z`)
+    const endDate = new Date(`${input.endDate}T00:00:00.000Z`)
+    const previous = await collection.findOneAndUpdate(
+      { ...filter, status: { $in: ['Aktivt', 'Afsluttet'] } },
+      { $set: { name: input.name, description: input.description, startDate, endDate } },
+      { session, returnDocument: 'before' },
+    )
+    if (!previous) {
+      if (await collection.findOne(filter, { session, projection: { _id: 1 } })) {
+        throw new AssociationProjectsError('Projektets status er ugyldig.')
+      }
+      throw new ProjectNotFoundError('Projektet blev ikke fundet.')
     }
-    throw new ProjectNotFoundError('Projektet blev ikke fundet.')
-  }
-  return { ...mapProject(project), description: project.description }
+    if (!(previous.startDate instanceof Date) || !(previous.endDate instanceof Date)
+      || previous.startDate.getTime() !== startDate.getTime() || previous.endDate.getTime() !== endDate.getTime()) {
+      const reservations = database.collection<ReservationDocument>('reservation')
+      const linked = await reservations.find({ associationId: filter.associationId, projectId: filter._id }, { session }).sort({ propId: 1 }).toArray()
+      for (const reservation of linked) {
+        if (!(reservation.propId instanceof ObjectId)) throw new AssociationProjectsError('Projektets reservation indeholder ugyldige oplysninger.')
+        const status = await lockPropForReservation(filter.associationId, reservation.propId, session)
+        if (status !== 'available'
+          || await findOverlappingReservation(filter.associationId, reservation.propId, startDate, endDate, session, reservation._id)
+          || await findOverlappingApprovedLoan(reservation.propId, startDate, endDate, session)) {
+          throw new ProjectReservationConflictError('Projektperioden kan ikke ændres, fordi en reserveret rekvisit ikke er ledig i den nye periode.')
+        }
+        await reservations.updateOne({ _id: reservation._id }, { $set: { startDate, endDate } }, { session })
+      }
+    }
+    return { ...mapProject({ ...previous, name: input.name, startDate, endDate }), description: input.description }
+  })
 }
 
 export async function getAssociationProjects(associationId: string): Promise<Array<{

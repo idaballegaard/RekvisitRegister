@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express'
 import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
-import { AssociationProjectsError, InvalidProjectInputError, ProjectNotFoundError, ProjectStatusConflictError, completeAssociationProject, createAssociationProject, getAssociationProject, getAssociationProjects, updateAssociationProject, validateProjectInput } from '../services/project.service.ts'
+import { AssociationProjectsError, InvalidProjectInputError, ProjectNotFoundError, ProjectReservationConflictError, ProjectStatusConflictError, completeAssociationProject, createAssociationProject, getAssociationProject, getAssociationProjects, updateAssociationProject, validateProjectInput } from '../services/project.service.ts'
 
 export const completeCurrentAssociationProject: RequestHandler = async (request, response, next) => {
   try {
@@ -48,6 +48,10 @@ export const patchCurrentAssociationProject: RequestHandler = async (request, re
     const project = await updateAssociationProject(getAuthenticatedUser(request).associationId, String(request.params.projectId), validateProjectInput(request.body))
     response.set('Cache-Control', 'private, no-store').json({ project })
   } catch (error) {
+    if (error instanceof ProjectReservationConflictError) {
+      response.status(409).json({ error: error.message })
+      return
+    }
     if (error instanceof InvalidProjectInputError) {
       response.status(400).json({ error: error.message })
       return

@@ -6,6 +6,7 @@ export interface ProjectDocument {
   startDate: Date
   endDate: Date
   status: 'Aktivt' | 'Afsluttet'
+  projectReservationRevision?: number
 }
 
 export interface NewProjectDocument extends ProjectDocument {
