@@ -55,7 +55,7 @@ export const openApiDocument = {
                 type: 'array',
                 items: {
                   type: 'object',
-                  required: ['id', 'name', 'contactPerson', 'storageLocations', 'hasUnavailableStorageLocations'],
+                  required: ['id', 'name', 'contactPerson', 'storageLocations', 'hasUnavailableContactInformation', 'hasUnavailableStorageLocations'],
                   properties: {
                     id: { type: 'string' },
                     name: { type: 'string' },
@@ -63,6 +63,7 @@ export const openApiDocument = {
                       type: 'object', nullable: true, required: ['name', 'email', 'phone'],
                       properties: { name: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } },
                     },
+                    hasUnavailableContactInformation: { type: 'boolean', description: 'En eller flere kontaktoplysninger er ugyldige og kan ikke vises.' },
                     storageLocations: {
                       type: 'array',
                       items: {

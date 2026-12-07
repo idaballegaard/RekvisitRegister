@@ -25,8 +25,9 @@ describe('association overview', () => {
           { id: '2', address: 'Teatervej 2', postalCode: '6700', city: 'Esbjerg' },
         ],
         hasUnavailableStorageLocations: false,
+        hasUnavailableContactInformation: false,
       },
-      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: false },
+      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
     ])
   })
   afterEach(() => {
@@ -41,8 +42,9 @@ describe('association overview', () => {
         id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null,
         storageLocations: hasValidLocation ? [{ id: '1', address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }] : [],
         hasUnavailableStorageLocations: true,
+        hasUnavailableContactInformation: false,
       },
-      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: false },
+      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
     ])
     const wrapper = mount(AssociationOverviewView)
     await flushPromises()
@@ -52,6 +54,23 @@ describe('association overview', () => {
     expect(cards[0]!.get('summary').text()).toBe('Lageradresser')
     expect(cards[0]!.text().includes('Industrivej 7')).toBe(hasValidLocation)
     expect(cards[1]!.text()).toContain('Ingen lageradresser oplyst.')
+  })
+
+  it('shows valid contact fields and a warning without affecting other associations', async () => {
+    overview.mockResolvedValue([
+      { id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: { name: 'Kontakt', email: '', phone: '+45 12345678' }, storageLocations: [], hasUnavailableContactInformation: true, hasUnavailableStorageLocations: false },
+      { id: 'fedcba9876543210fedcba98', name: 'Andet teater', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
+    ])
+    const wrapper = mount(AssociationOverviewView)
+    await flushPromises()
+    const cards = wrapper.findAll('article')
+    expect(cards[0]!.text()).toContain('Kontakt')
+    expect(cards[0]!.get('a[href="tel:+45 12345678"]').text()).toBe('+45 12345678')
+    expect(cards[0]!.find('a[href^="mailto:"]').exists()).toBe(false)
+    expect(cards[0]!.text()).toContain('Ikke tilgængelig')
+    expect(cards[0]!.text()).toContain('En eller flere kontaktoplysninger kunne ikke vises.')
+    expect(cards[1]!.text()).toContain('Ikke oplyst')
+    expect(cards[1]!.text()).not.toContain('En eller flere kontaktoplysninger kunne ikke vises.')
   })
 
   it('displays contacts, own association and expandable linked locations', async () => {

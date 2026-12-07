@@ -57,23 +57,26 @@ onMounted(load)
         <dl class="mt-6 grid grid-cols-3 gap-5 max-[600px]:grid-cols-1">
           <div>
             <dt class="text-sm text-gray-medium">Kontaktperson</dt>
-            <dd class="mt-1">{{ association.contactPerson?.name || 'Ikke oplyst' }}</dd>
+            <dd class="mt-1">{{ association.contactPerson?.name || (association.hasUnavailableContactInformation ? 'Ikke tilgængelig' : 'Ikke oplyst') }}</dd>
           </div>
           <div class="min-w-0">
             <dt class="text-sm text-gray-medium">E-mail</dt>
             <dd class="mt-1 break-words">
               <a v-if="association.contactPerson?.email" class="text-brand underline" :href="`mailto:${association.contactPerson.email}`">{{ association.contactPerson.email }}</a>
-              <span v-else class="text-gray-medium">Ikke oplyst</span>
+              <span v-else class="text-gray-medium">{{ association.hasUnavailableContactInformation ? 'Ikke tilgængelig' : 'Ikke oplyst' }}</span>
             </dd>
           </div>
           <div>
             <dt class="text-sm text-gray-medium">Telefon</dt>
             <dd class="mt-1">
               <a v-if="association.contactPerson?.phone" class="text-brand underline" :href="`tel:${association.contactPerson.phone}`">{{ association.contactPerson.phone }}</a>
-              <span v-else class="text-gray-medium">Ikke oplyst</span>
+              <span v-else class="text-gray-medium">{{ association.hasUnavailableContactInformation ? 'Ikke tilgængelig' : 'Ikke oplyst' }}</span>
             </dd>
           </div>
         </dl>
+        <p v-if="association.hasUnavailableContactInformation" class="mt-3 text-sm text-brand">
+          En eller flere kontaktoplysninger kunne ikke vises.
+        </p>
         <details class="mt-6">
           <summary class="cursor-pointer text-brand focus-visible:outline-2 focus-visible:outline-brand">
             Lageradresser<span v-if="!association.hasUnavailableStorageLocations"> ({{ association.storageLocations.length }})</span>

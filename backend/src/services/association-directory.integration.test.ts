@@ -116,11 +116,48 @@ test('association overview requires authentication and returns contact and linke
           id: associationIds.alpha.toHexString(), name: 'Alpha Theatre',
           contactPerson: { name: 'Private Contact', email: 'private@example.test', phone: '123' },
           storageLocations: [{ id: locationId.toHexString(), address: 'Industrivej 7', postalCode: '6740', city: 'Bramming' }],
+          hasUnavailableContactInformation: false,
           hasUnavailableStorageLocations: false,
         },
-        { id: associationIds.beta.toHexString(), name: 'Beta Theatre', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: false },
+        { id: associationIds.beta.toHexString(), name: 'Beta Theatre', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: false, hasUnavailableStorageLocations: false },
       ],
     })
+})
+
+test('association overview preserves valid contact fields and logs invalid contact data', async () => {
+  const associations = getDatabase().collection('associations')
+  const log = mock.method(console, 'error', () => {})
+  try {
+    for (const [contactPerson, expected] of [
+      [{ name: 'Kontakt', email: 'invalid-email', phone: '123' }, { name: 'Kontakt', email: '', phone: '123' }],
+      [{ name: 'Kontakt', email: 'test@example.dk' }, { name: 'Kontakt', email: 'test@example.dk', phone: '' }],
+      ['invalid', null],
+    ] as const) {
+      await associations.updateOne({ _id: associationIds.alpha }, { $set: { contactPerson } })
+      const response = await fetch(`${baseUrl}/associations/overview`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+      assert.equal(response.status, 200)
+      const body = await response.json() as { associations: Array<{
+        contactPerson: unknown; hasUnavailableContactInformation: boolean; storageLocations: unknown[]
+      }> }
+      assert.equal(body.associations.length, 2)
+      assert.deepEqual(body.associations[0]?.contactPerson, expected)
+      assert.equal(body.associations[0]?.hasUnavailableContactInformation, true)
+      assert.equal(body.associations[0]?.storageLocations.length, 1)
+      assert.equal(body.associations[1]?.hasUnavailableContactInformation, false)
+    }
+    assert.equal(log.mock.calls.length, 3)
+    for (const call of log.mock.calls) {
+      assert.match(String(call.arguments[0]), new RegExp(associationIds.alpha.toHexString()))
+      assert.doesNotMatch(String(call.arguments[0]), /invalid-email|test@example.dk/)
+    }
+  } finally {
+    log.mock.restore()
+    await associations.updateOne({ _id: associationIds.alpha }, {
+      $set: { contactPerson: { name: 'Private Contact', email: 'private@example.test', phone: '123' } },
+    })
+  }
 })
 
 test('association overview preserves valid locations and reports invalid references', async () => {

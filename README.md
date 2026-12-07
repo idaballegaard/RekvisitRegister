@@ -50,6 +50,8 @@ Indloggede brugere kan åbne **Teaterforeninger** i navigationen eller **Find di
 
 Hvis en lagerreference er ugyldig eller peger på en manglende eller ugyldig adresse, vises de øvrige oplysninger fortsat, og oversigten advarer ved den berørte forening. Backend logger forenings-id og lageradresse-id, når det findes, så dataene kan rettes.
 
+Ugyldige kontaktoplysninger skjules, mens eventuelle gyldige kontaktfelter og den øvrige oversigt fortsat vises. Den berørte forening markeres med en advarsel, og backend logger foreningens id. En forening uden kontaktperson vises fortsat med “Ikke oplyst”.
+
 ## Login
 
 Sæt `AUTH_TOKEN_SECRET` i `backend/.env` til en tilfældig hemmelighed på mindst 32 bytes. Du kan generere en med `openssl rand -base64 32`. Hold værdien hemmelig, og skift den ikke, mens aktive tokens stadig skal virke. Login-endpointet accepterer JSON med `userName` og `password`:

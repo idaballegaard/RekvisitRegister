@@ -11,7 +11,7 @@ describe('association overview API', () => {
   it('fetches and validates the authenticated overview', async () => {
     sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
     const association = {
-      id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: true,
+      id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null, storageLocations: [], hasUnavailableContactInformation: true, hasUnavailableStorageLocations: true,
     }
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ associations: [association] })))
     vi.stubGlobal('fetch', fetchMock)
@@ -19,6 +19,14 @@ describe('association overview API', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/associations/overview', {
       headers: { Authorization: 'Bearer test-token' },
     })
+  })
+
+  it('rejects overview responses missing the contact warning flag', async () => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      associations: [{ id: 'abcdef0123456789abcdef01', name: 'Teater', contactPerson: null, storageLocations: [], hasUnavailableStorageLocations: false }],
+    }))))
+    await expect(getAssociationOverview()).rejects.toThrow('Serveren returnerede ugyldige foreningsoplysninger.')
   })
 
   it('rejects invalid overview data and clears expired sessions', async () => {

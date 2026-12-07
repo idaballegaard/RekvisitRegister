@@ -31,6 +31,7 @@ export interface AssociationDirectoryEntry {
 
 export interface AssociationOverviewEntry extends AssociationProfile {
   id: string
+  hasUnavailableContactInformation: boolean
   hasUnavailableStorageLocations: boolean
 }
 
@@ -141,13 +142,29 @@ export async function getAssociationOverview(): Promise<AssociationOverviewEntry
   const locations = await findStorageLocationsByIds(ids)
   const locationsById = new Map(locations.map((location) => [location._id.toHexString(), location]))
   return associations.map((association) => {
-    if (typeof association.name !== 'string' || !association.name.trim()
-      || (association.contactPerson !== undefined && (
-        !association.contactPerson || typeof association.contactPerson.name !== 'string'
-        || typeof association.contactPerson.email !== 'string'
-        || typeof association.contactPerson.phone !== 'string'
-      ))) {
+    if (typeof association.name !== 'string' || !association.name.trim()) {
       throw new Error('Foreningens oplysninger er ugyldige.')
+    }
+    let hasUnavailableContactInformation = false
+    let contactPerson: AssociationContactPerson | null = null
+    const contact: unknown = association.contactPerson
+    if (contact !== undefined && contact !== null) {
+      if (typeof contact !== 'object' || Array.isArray(contact)) {
+        hasUnavailableContactInformation = true
+      } else {
+        const name = 'name' in contact && typeof contact.name === 'string' && contact.name.trim().length <= 120
+          ? contact.name.trim() : null
+        const email = 'email' in contact && typeof contact.email === 'string'
+          ? contact.email.trim() : null
+        const phone = 'phone' in contact && typeof contact.phone === 'string' && contact.phone.trim().length <= 50
+          ? contact.phone.trim() : null
+        const validEmail = email !== null && (!email || isValidEmail(email))
+        hasUnavailableContactInformation = name === null || !validEmail || phone === null
+        contactPerson = { name: name ?? '', email: validEmail ? email : '', phone: phone ?? '' }
+      }
+      if (hasUnavailableContactInformation) {
+        console.error(`Kontaktoplysninger for forening ${association._id.toHexString()} er ugyldige.`)
+      }
     }
     let hasUnavailableStorageLocations = false
     const storageLocations: StorageLocation[] = []
@@ -172,7 +189,7 @@ export async function getAssociationOverview(): Promise<AssociationOverviewEntry
       }
       storageLocations.push({ id: location._id.toHexString(), address: location.address, postalCode: location.postalCode, city: location.city })
     }
-    return { id: association._id.toHexString(), name: association.name, contactPerson: association.contactPerson ?? null, storageLocations, hasUnavailableStorageLocations }
+    return { id: association._id.toHexString(), name: association.name, contactPerson, storageLocations, hasUnavailableContactInformation, hasUnavailableStorageLocations }
   })
 }
 

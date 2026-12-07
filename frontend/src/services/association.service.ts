@@ -21,6 +21,7 @@ export interface AssociationDirectoryEntry {
 
 export interface AssociationOverviewEntry extends AssociationProfile {
   id: string
+  hasUnavailableContactInformation: boolean
   hasUnavailableStorageLocations: boolean
 }
 
@@ -746,6 +747,7 @@ export async function getAssociationOverview(): Promise<AssociationOverviewEntry
   if (typeof body !== 'object' || body === null || !('associations' in body)
     || !Array.isArray(body.associations)
     || !body.associations.every((entry: unknown) => isAssociationDirectoryEntry(entry) && isAssociationProfile(entry)
+      && 'hasUnavailableContactInformation' in entry && typeof entry.hasUnavailableContactInformation === 'boolean'
       && 'hasUnavailableStorageLocations' in entry && typeof entry.hasUnavailableStorageLocations === 'boolean')) {
     throw new Error('Serveren returnerede ugyldige foreningsoplysninger.')
   }
