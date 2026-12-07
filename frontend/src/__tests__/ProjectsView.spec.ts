@@ -1,10 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import ProjectsView from '../views/admin/ProjectsView.vue'
 import { UnauthorizedError } from '../services/auth.service'
-import { ProjectCreationUncertainError, ProjectUpdateUncertainError } from '../services/project.service'
+import { ProjectCompletionConflictError, ProjectCompletionUncertainError, ProjectCreationUncertainError, ProjectUpdateUncertainError } from '../services/project.service'
 
-const { load, create, detail, update, replace } = vi.hoisted(() => ({ load: vi.fn(), create: vi.fn(), detail: vi.fn(), update: vi.fn(), replace: vi.fn() }))
+const { load, create, detail, update, complete, replace } = vi.hoisted(() => ({ load: vi.fn(), create: vi.fn(), detail: vi.fn(), update: vi.fn(), complete: vi.fn(), replace: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace }) }))
 vi.mock('../services/project.service', async (importOriginal) => ({
   ...await importOriginal<typeof import('../services/project.service')>(),
@@ -12,10 +12,88 @@ vi.mock('../services/project.service', async (importOriginal) => ({
   createCurrentAssociationProject: create,
   getCurrentAssociationProject: detail,
   updateCurrentAssociationProject: update,
+  completeCurrentAssociationProject: complete,
 }))
 
 describe('project overview', () => {
-  afterEach(() => { load.mockReset(); create.mockReset(); detail.mockReset(); update.mockReset(); replace.mockReset() })
+  const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
+  beforeAll(() => Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: () => {} }))
+  afterAll(() => {
+    if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal)
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  })
+  afterEach(() => { load.mockReset(); create.mockReset(); detail.mockReset(); update.mockReset(); complete.mockReset(); replace.mockReset(); vi.restoreAllMocks() })
+
+  it('confirms completion and shows the project on the completed tab', async () => {
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(() => {})
+    const project = { id: 'a'.repeat(24), name: 'Projekt', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt' }
+    load.mockResolvedValueOnce([project]).mockResolvedValueOnce([{ ...project, status: 'Afsluttet' }])
+    complete.mockResolvedValue(undefined)
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.get('button[aria-label="Afslut projekt Projekt"]').trigger('click')
+    expect(complete).not.toHaveBeenCalled()
+    expect(wrapper.get('dialog').text()).toContain('endnu ikke muligt at genaktivere')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Annuller')!.trigger('click')
+    expect(complete).not.toHaveBeenCalled()
+    await wrapper.get('button[aria-label="Afslut projekt Projekt"]').trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Afslut projekt')!.trigger('click')
+    await flushPromises()
+    expect(complete).toHaveBeenCalledWith(project.id)
+    expect(wrapper.text()).toContain('Projektet er afsluttet.')
+    expect(wrapper.text()).toContain('Projekt')
+    expect(wrapper.find('button[aria-label="Afslut projekt Projekt"]').exists()).toBe(false)
+    expect(wrapper.find('button[aria-label="Redigér projekt Projekt"]').exists()).toBe(true)
+    expect(wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')!.attributes('aria-pressed')).toBe('true')
+  })
+
+  it.each([new ProjectCompletionUncertainError(), new ProjectCompletionConflictError('Projektet er allerede afsluttet.')])('requires a refresh after an uncertain or conflicting completion', async (error) => {
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(() => {})
+    load.mockResolvedValue([{ id: 'a'.repeat(24), name: 'Projekt', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt' }])
+    complete.mockRejectedValue(error)
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.get('button[aria-label="Afslut projekt Projekt"]').trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Afslut projekt')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('dialog [role="alert"]').text()).toBe(error.message)
+    expect(wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Afslut projekt')!.attributes('disabled')).toBeDefined()
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Opdatér oversigten')!.trigger('click')
+    await flushPromises()
+    expect(load).toHaveBeenCalledTimes(2)
+    expect(complete).toHaveBeenCalledTimes(1)
+  })
+
+  it('prevents duplicate completion while a request is pending', async () => {
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(() => {})
+    load.mockResolvedValue([{ id: 'a'.repeat(24), name: 'Projekt', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt' }])
+    let rejectCompletion: (error: Error) => void = () => {}
+    complete.mockReturnValue(new Promise((_resolve, reject) => { rejectCompletion = reject }))
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.get('button[aria-label="Afslut projekt Projekt"]').trigger('click')
+    const button = wrapper.get('dialog').findAll('button').find((entry) => entry.text() === 'Afslut projekt')!
+    await button.trigger('click')
+    expect(button.attributes('disabled')).toBeDefined()
+    await button.trigger('click')
+    expect(complete).toHaveBeenCalledTimes(1)
+    rejectCompletion(new Error('Ingen adgang'))
+    await flushPromises()
+    expect(wrapper.get('dialog [role="alert"]').text()).toBe('Ingen adgang')
+    expect(button.attributes('disabled')).toBeUndefined()
+  })
+
+  it('redirects to login when completion is unauthorized', async () => {
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(() => {})
+    load.mockResolvedValue([{ id: 'a'.repeat(24), name: 'Projekt', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt' }])
+    complete.mockRejectedValue(new UnauthorizedError())
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.get('button[aria-label="Afslut projekt Projekt"]').trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Afslut projekt')!.trigger('click')
+    await flushPromises()
+    expect(replace).toHaveBeenCalledWith({ name: 'login' })
+  })
 
   it('filters by stored status and displays project periods', async () => {
     load.mockResolvedValue([

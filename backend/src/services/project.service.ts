@@ -5,6 +5,7 @@ import type { NewProjectDocument, ProjectDocument } from '../models/project.mode
 export class AssociationProjectsError extends Error {}
 export class InvalidProjectInputError extends Error {}
 export class ProjectNotFoundError extends Error {}
+export class ProjectStatusConflictError extends Error {}
 
 interface ProjectInput {
   name: string
@@ -61,6 +62,17 @@ function projectFilter(associationId: string, projectId: string) {
   if (!/^[a-f\d]{24}$/i.test(associationId)) throw new AssociationProjectsError('Forenings-id’et er ugyldigt.')
   if (!/^[a-f\d]{24}$/i.test(projectId)) throw new ProjectNotFoundError('Projektet blev ikke fundet.')
   return { _id: new ObjectId(projectId), associationId: new ObjectId(associationId) }
+}
+
+export async function completeAssociationProject(associationId: string, projectId: string): Promise<void> {
+  const filter = projectFilter(associationId, projectId)
+  const collection = getDatabase().collection<ProjectDocument>('projects')
+  const result = await collection.updateOne({ ...filter, status: 'Aktivt' }, { $set: { status: 'Afsluttet' } })
+  if (result.matchedCount === 1) return
+  const project = await collection.findOne(filter, { projection: { status: 1 } })
+  if (!project) throw new ProjectNotFoundError('Projektet blev ikke fundet.')
+  if (project.status === 'Afsluttet') throw new ProjectStatusConflictError('Projektet er allerede afsluttet.')
+  throw new AssociationProjectsError('Projektets status er ugyldig.')
 }
 
 function mapProject(project: WithId<ProjectDocument>) {

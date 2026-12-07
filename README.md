@@ -21,7 +21,7 @@ Rekvisitter med lån, der afventer svar eller er godkendt, kan ikke slettes. Ved
 
 Foreningsansvarlige og rekvisitansvarlige kan se deres egen forenings projekter i adminpanelet. Backend læser `projects` via `GET /associations/current/projects` og filtrerer efter foreningen i brugerens login. Fanerne bruger de gemte statusser `Aktivt` og `Afsluttet`; slutdatoen ændrer ikke status automatisk. Ugyldige projektoplysninger vises som en fejl.
 
-Begge roller kan oprette og redigere projekter med navn, valgfri beskrivelse og start- og slutdato. Backend validerer oplysningerne og gemmer nye projekter i brugerens egen forening med status `Aktivt` og brugerens id som `createdBy`. Redigering er mulig for både aktive og afsluttede projekter og ændrer ikke deres status eller oprettelsesoplysninger. Hvis en lagring ikke kan bekræftes, bør projektet kontrolleres før et nyt forsøg. Afslutning af projekter og tilknytning af rekvisitter er endnu ikke implementeret, og knappen til rekvisitlisten er derfor deaktiveret.
+Begge roller kan oprette og redigere projekter med navn, valgfri beskrivelse og start- og slutdato. Backend validerer oplysningerne og gemmer nye projekter i brugerens egen forening med status `Aktivt` og brugerens id som `createdBy`. Redigering er mulig for både aktive og afsluttede projekter og ændrer ikke deres status eller oprettelsesoplysninger. Begge roller kan afslutte aktive projekter efter bekræftelse; de flyttes til oversigten over afsluttede projekter og kan stadig redigeres. Genaktivering er endnu ikke implementeret. Hvis en lagring ikke kan bekræftes, bør projektet kontrolleres før et nyt forsøg. Tilknytning af rekvisitter er endnu ikke implementeret, og knappen til rekvisitlisten er derfor deaktiveret.
 
 ## Første bruger og forening
 

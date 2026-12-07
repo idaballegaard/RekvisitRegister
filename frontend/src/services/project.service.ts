@@ -31,6 +31,18 @@ export class ProjectCreationUncertainError extends Error {
   }
 }
 
+export class ProjectCompletionUncertainError extends Error {
+  constructor() {
+    super('Afslutningen kunne ikke bekræftes. Opdatér oversigten for at kontrollere projektets status.')
+  }
+}
+
+export class ProjectCompletionConflictError extends Error {
+  constructor(message: string) {
+    super(message)
+  }
+}
+
 function isDateOnly(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const date = new Date(`${value}T00:00:00.000Z`)
@@ -195,4 +207,42 @@ export async function updateCurrentAssociationProject(id: string, input: Project
     throw new ProjectUpdateUncertainError()
   }
   return body.project
+}
+
+export async function completeCurrentAssociationProject(id: string): Promise<void> {
+  const token = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!token) throw new UnauthorizedError('Du er ikke logget ind.')
+  let response: Response
+  try {
+    response = await fetch(`/api/associations/current/projects/${encodeURIComponent(id)}/complete`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  } catch {
+    throw new ProjectCompletionUncertainError()
+  }
+  if (response.status === 401) {
+    clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
+  }
+  if (response.status >= 500) throw new ProjectCompletionUncertainError()
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    if (response.ok) throw new ProjectCompletionUncertainError()
+    if (response.status === 409 || response.status === 404) throw new ProjectCompletionConflictError('Projektets status kunne ikke bekræftes.')
+    throw new Error(`Projektet kunne ikke afsluttes (HTTP ${response.status}).`)
+  }
+  if (!response.ok) {
+    const message = typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
+      ? body.error : `Projektet kunne ikke afsluttes (HTTP ${response.status}).`
+    if (response.status === 409 || response.status === 404) throw new ProjectCompletionConflictError(message)
+    throw new Error(message)
+  }
+  if (response.status !== 200 || typeof body !== 'object' || body === null || !('id' in body)
+    || typeof body.id !== 'string' || body.id.toLowerCase() !== id.toLowerCase()
+    || !('status' in body) || body.status !== 'Afsluttet') {
+    throw new ProjectCompletionUncertainError()
+  }
 }

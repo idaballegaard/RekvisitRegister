@@ -2,8 +2,9 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ProjectForm from '../../components/admin/ProjectForm.vue'
+import CompleteProjectDialog from '../../components/admin/CompleteProjectDialog.vue'
 import { UnauthorizedError } from '../../services/auth.service'
-import { getCurrentAssociationProjects, type AssociationProject } from '../../services/project.service'
+import { completeCurrentAssociationProject, getCurrentAssociationProjects, ProjectCompletionConflictError, ProjectCompletionUncertainError, type AssociationProject } from '../../services/project.service'
 
 const router = useRouter()
 const projects = ref<AssociationProject[]>([])
@@ -13,6 +14,11 @@ const errorMessage = ref('')
 const successMessage = ref('')
 const isCreating = ref(false)
 const editingId = ref<string | null>(null)
+const completingProject = ref<AssociationProject | null>(null)
+const isCompleting = ref(false)
+const completionError = ref('')
+const mustRefresh = ref(false)
+const completionTrigger = ref<HTMLButtonElement | null>(null)
 const createButton = ref<HTMLButtonElement | null>(null)
 let loadRequest = 0
 const visibleProjects = computed(() => projects.value.filter((project) => project.status === selectedStatus.value))
@@ -39,6 +45,47 @@ function openForm(): void {
 function editProject(id: string): void {
   successMessage.value = ''
   editingId.value = id
+}
+
+function openCompletion(project: AssociationProject, event: MouseEvent): void {
+  completionTrigger.value = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null
+  completionError.value = ''
+  mustRefresh.value = false
+  successMessage.value = ''
+  completingProject.value = project
+}
+
+async function closeCompletion(refresh = false): Promise<void> {
+  if (isCompleting.value) return
+  completingProject.value = null
+  if (refresh) await loadProjects()
+  await nextTick()
+  if (completionTrigger.value?.isConnected) completionTrigger.value.focus()
+  else createButton.value?.focus()
+}
+
+async function completeProject(): Promise<void> {
+  if (!completingProject.value || isCompleting.value || mustRefresh.value) return
+  isCompleting.value = true
+  completionError.value = ''
+  try {
+    await completeCurrentAssociationProject(completingProject.value.id)
+    completingProject.value = null
+    selectedStatus.value = 'Afsluttet'
+    successMessage.value = 'Projektet er afsluttet.'
+    await loadProjects()
+    await nextTick()
+    createButton.value?.focus()
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login' })
+      return
+    }
+    mustRefresh.value = error instanceof ProjectCompletionUncertainError || error instanceof ProjectCompletionConflictError
+    completionError.value = error instanceof Error ? error.message : 'Projektet kunne ikke afsluttes.'
+  } finally {
+    isCompleting.value = false
+  }
 }
 
 async function projectUpdated(): Promise<void> {
@@ -113,11 +160,14 @@ onMounted(loadProjects)
         </div>
         <div class="flex flex-wrap gap-5">
           <button type="button" class="text-brand underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" :aria-label="`Redigér projekt ${project.name}`" @click="editProject(project.id)">Redigér</button>
+          <button v-if="project.status === 'Aktivt'" type="button" class="text-brand underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" :aria-label="`Afslut projekt ${project.name}`" @click="openCompletion(project, $event)">Afslut</button>
           <button type="button" disabled title="Rekvisitlisten kommer senere" class="text-gray-medium underline disabled:cursor-not-allowed">
             Se rekvisitliste <span aria-hidden="true">→</span>
           </button>
         </div>
       </li>
     </ul>
+    <CompleteProjectDialog v-if="completingProject" :name="completingProject.name" :is-saving="isCompleting"
+      :error="completionError" :must-refresh="mustRefresh" @cancel="closeCompletion()" @refresh="closeCompletion(true)" @confirm="completeProject" />
   </section>
 </template>

@@ -1,6 +1,29 @@
 import type { RequestHandler } from 'express'
 import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
-import { AssociationProjectsError, InvalidProjectInputError, ProjectNotFoundError, createAssociationProject, getAssociationProject, getAssociationProjects, updateAssociationProject, validateProjectInput } from '../services/project.service.ts'
+import { AssociationProjectsError, InvalidProjectInputError, ProjectNotFoundError, ProjectStatusConflictError, completeAssociationProject, createAssociationProject, getAssociationProject, getAssociationProjects, updateAssociationProject, validateProjectInput } from '../services/project.service.ts'
+
+export const completeCurrentAssociationProject: RequestHandler = async (request, response, next) => {
+  try {
+    const projectId = String(request.params.projectId)
+    await completeAssociationProject(getAuthenticatedUser(request).associationId, projectId)
+    response.set('Cache-Control', 'private, no-store').json({ id: projectId.toLowerCase(), status: 'Afsluttet' })
+  } catch (error) {
+    if (error instanceof ProjectNotFoundError) {
+      response.status(404).json({ error: error.message })
+      return
+    }
+    if (error instanceof ProjectStatusConflictError) {
+      response.status(409).json({ error: error.message })
+      return
+    }
+    if (error instanceof AssociationProjectsError) {
+      console.error('Kunne ikke afslutte projekt:', error.message)
+      response.status(500).json({ error: error.message })
+      return
+    }
+    next(error)
+  }
+}
 
 export const getCurrentAssociationProject: RequestHandler = async (request, response, next) => {
   try {

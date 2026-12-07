@@ -649,6 +649,27 @@ export const openApiDocument = {
         },
       },
     },
+    '/associations/current/projects/{projectId}/complete': {
+      post: {
+        summary: 'Afslut et aktivt projekt i brugerens forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status ændres atomisk til Afsluttet; øvrige oplysninger bevares. Genaktivering understøttes ikke.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        responses: {
+          '200': {
+            description: 'Projektet er afsluttet.',
+            content: { 'application/json': { schema: { type: 'object', required: ['id', 'status'], properties: {
+              id: { type: 'string' }, status: { type: 'string', enum: ['Afsluttet'] },
+            } } } },
+          },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '409': { description: 'Projektet er allerede afsluttet.' },
+          '500': { description: 'Projektet kunne ikke afsluttes eller har ugyldig status.' },
+        },
+      },
+    },
     '/associations/current/loans': {
       get: {
         summary: 'Hent lån og udlån for den indloggede brugers forening',
