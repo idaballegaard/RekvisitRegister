@@ -17,6 +17,12 @@ Lånerforeningens foreningsansvarlige og rekvisitansvarlige kan annullere lån, 
 
 Rekvisitter med lån, der afventer svar eller er godkendt, kan ikke slettes. Ved sletning af en rekvisit med afsluttede lån gemmes dens aktuelle navn på lånene, så historikken fortsat kan vises. Sletning og lagring af navnene sker i en MongoDB-transaktion.
 
+## Projektoversigt
+
+Foreningsansvarlige og rekvisitansvarlige kan se deres egen forenings projekter i adminpanelet. Backend læser `projects` via `GET /associations/current/projects` og filtrerer efter foreningen i brugerens login. Fanerne bruger de gemte statusser `Aktivt` og `Afsluttet`; slutdatoen ændrer ikke status automatisk. Ugyldige projektoplysninger vises som en fejl.
+
+Oprettelse, redigering og tilknytning af rekvisitter er endnu ikke implementeret; knapperne til oprettelse og rekvisitliste er derfor deaktiverede.
+
 ## Første bruger og forening
 
 Tilføj disse værdier til din lokale `backend/.env` med foreningens navn og den første foreningsansvarliges oplysninger:

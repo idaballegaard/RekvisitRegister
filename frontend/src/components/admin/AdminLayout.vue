@@ -33,8 +33,8 @@ async function logout(): Promise<void> {
             </h1>
             <p class="mt-3 text-lg text-gray-medium">
               {{ !propPage && profile?.role === 'propManager'
-                ? 'Find og slet foreningens rekvisitter.'
-                : 'Administrér din forenings oplysninger, rekvisitter og lån.' }}
+                ? 'Find foreningens rekvisitter, lån og projekter.'
+                : 'Administrér din forenings oplysninger, rekvisitter, lån og projekter.' }}
             </p>
           </div>
           <p v-if="profile" class="mt-4 text-sm text-gray-medium max-[540px]:hidden">
@@ -102,6 +102,19 @@ async function logout(): Promise<void> {
               @click="emit('selectTab', 'loans')"
             >
               Lån
+            </button>
+          </li>
+          <li v-if="profile?.role === 'associationAdmin' || profile?.role === 'propManager'">
+            <button
+              class="inline-flex h-[54px] items-center border-b-2 px-0.5 text-base"
+              :class="activeTab === 'projects'
+                ? 'border-brand font-bold text-brand'
+                : 'border-transparent text-gray-medium hover:text-brand'"
+              :aria-current="activeTab === 'projects' ? 'page' : undefined"
+              type="button"
+              @click="emit('selectTab', 'projects')"
+            >
+              Projekter
             </button>
           </li>
         </ul>

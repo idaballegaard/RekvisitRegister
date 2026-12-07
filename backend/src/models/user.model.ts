@@ -16,6 +16,7 @@ export const PERMISSIONS = {
   REQUEST_LOANS: 'requestLoans',
   APPROVE_LOANS: 'approveLoans',
   VIEW_LOANS: 'viewLoans',
+  VIEW_PROJECTS: 'viewProjects',
   CANCEL_LOANS: 'cancelLoans',
 } as const
 
@@ -29,6 +30,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     PERMISSIONS.REQUEST_LOANS,
     PERMISSIONS.APPROVE_LOANS,
     PERMISSIONS.VIEW_LOANS,
+    PERMISSIONS.VIEW_PROJECTS,
     PERMISSIONS.CANCEL_LOANS,
   ],
   [ROLES.SEARCH_USER]: [PERMISSIONS.SEARCH_PROPS, PERMISSIONS.REQUEST_LOANS],

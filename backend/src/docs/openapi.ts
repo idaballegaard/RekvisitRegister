@@ -515,6 +515,45 @@ export const openApiDocument = {
         },
       },
     },
+    '/associations/current/projects': {
+      get: {
+        summary: 'Hent projekter for den indloggede brugers forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status hentes fra databasen og ændres ikke automatisk efter slutdatoen.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Foreningens projekter sorteret efter startdato.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['projects'],
+                  properties: {
+                    projects: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'name', 'startDate', 'endDate', 'status'],
+                        properties: {
+                          id: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+                          name: { type: 'string' },
+                          startDate: { type: 'string', format: 'date' },
+                          endDate: { type: 'string', format: 'date' },
+                          status: { type: 'string', enum: ['Aktivt', 'Afsluttet'] },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '401': { description: 'Login mangler, er ugyldigt eller udløbet.' },
+          '403': { description: 'Brugeren har ikke adgang til projektoversigten.' },
+          '500': { description: 'Projekterne kunne ikke læses eller indeholder ugyldige oplysninger.' },
+        },
+      },
+    },
     '/associations/current/loans': {
       get: {
         summary: 'Hent lån og udlån for den indloggede brugers forening',

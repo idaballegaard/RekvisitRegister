@@ -6,9 +6,11 @@ import PropForm from '../../components/admin/props/PropForm.vue'
 import PropImages from '../../components/admin/props/PropImages.vue'
 import PropReservations from '../../components/admin/props/PropReservations.vue'
 import DeletePropDialog from '../../components/admin/props/DeletePropDialog.vue'
+import { useRouter } from 'vue-router'
 
 const viewProps = defineProps<{ mode?: 'create' }>()
 const isCreating = viewProps.mode === 'create'
+const router = useRouter()
 const state = usePropDetail(isCreating)
 const {
   profile, association, isLoading, errorMessage, isEditing, isDeleting, deleteErrorMessage,
@@ -20,6 +22,7 @@ function selectTab(tab: AdminTab): void {
   if (tab === 'general') void openGeneralTab()
   else if (tab === 'props') void backToProps()
   else if (tab === 'loans') void openLoansTab()
+  else if (tab === 'projects') void router.push({ name: 'admin', query: { tab: 'projects' } })
 }
 </script>
 

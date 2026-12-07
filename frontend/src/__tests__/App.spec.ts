@@ -1686,6 +1686,42 @@ describe('AdminView', () => {
     expect(routerPush).toHaveBeenCalledWith({ name: 'admin-prop-create' })
   })
 
+  it.each(['associationAdmin', 'propManager'] as const)('opens projects for %s', async (role) => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ user: { ...currentUserResponse.user, role } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
+    if (role === 'propManager') {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(associationPropsResponse), { status: 200 }))
+    }
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ projects: [
+      { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Forestillingen', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt' },
+    ] }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(AdminView)
+    await vi.waitFor(() => expect(wrapper.find(role === 'propManager' ? '#props-heading' : '#contacts-heading').exists()).toBe(true))
+    const tab = wrapper.findAll('nav button').find((button) => button.text() === 'Projekter')
+    expect(tab).toBeDefined()
+    await tab!.trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Forestillingen'))
+    expect(tab!.attributes('aria-current')).toBe('page')
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/associations/current/projects', {
+      headers: { Authorization: 'Bearer current-test-token' },
+    })
+  })
+
+  it('opens the projects tab from a direct admin link', async () => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
+    routeState.query.tab = 'projects'
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(currentUserResponse), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ projects: [] }), { status: 200 })))
+    const wrapper = mount(AdminView)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Der er ingen aktive projekter.'))
+    expect(wrapper.get('#projects-heading').text()).toBe('Projekter')
+  })
+
   it('shows actual loans and lending in separate tabs', async () => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     const fetchMock = vi.fn()
