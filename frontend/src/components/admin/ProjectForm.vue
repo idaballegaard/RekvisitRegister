@@ -76,7 +76,7 @@ onMounted(() => {
 <template>
   <section class="py-10" aria-labelledby="create-project-heading">
     <button type="button" :disabled="isSaving" class="mb-8 font-semibold text-brand hover:underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('cancel', uncertain)">
-      ← Tilbage til projekter
+      {{ projectId ? '← Tilbage til projekt' : '← Tilbage til projekter' }}
     </button>
     <h2 id="create-project-heading" ref="heading" tabindex="-1" class="text-2xl font-bold text-brand">
       {{ projectId ? 'Redigér projekt' : 'Opret projekt' }}

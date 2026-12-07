@@ -21,7 +21,7 @@ export interface AssociationProjectDetail extends AssociationProject {
 
 export class ProjectUpdateUncertainError extends Error {
   constructor() {
-    super('Ændringerne kunne ikke bekræftes. Gå tilbage til oversigten og åbn projektet igen for at kontrollere oplysningerne.')
+    super('Ændringerne kunne ikke bekræftes. Gå tilbage til projektet for at kontrollere oplysningerne.')
   }
 }
 
@@ -33,7 +33,7 @@ export class ProjectCreationUncertainError extends Error {
 
 export class ProjectCompletionUncertainError extends Error {
   constructor() {
-    super('Afslutningen kunne ikke bekræftes. Opdatér oversigten for at kontrollere projektets status.')
+    super('Afslutningen kunne ikke bekræftes. Opdatér projektet for at kontrollere dets status.')
   }
 }
 

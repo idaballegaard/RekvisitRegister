@@ -3,6 +3,8 @@ import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import ProjectForm from '../../components/admin/ProjectForm.vue'
 import CompleteProjectDialog from '../../components/admin/CompleteProjectDialog.vue'
+import ProjectPropsView from '../../components/admin/ProjectPropsView.vue'
+import { formatProjectDate } from '../../composables/admin/projectDate'
 import { UnauthorizedError } from '../../services/auth.service'
 import { completeCurrentAssociationProject, getCurrentAssociationProjects, ProjectCompletionConflictError, ProjectCompletionUncertainError, type AssociationProject } from '../../services/project.service'
 
@@ -14,6 +16,10 @@ const errorMessage = ref('')
 const successMessage = ref('')
 const isCreating = ref(false)
 const editingId = ref<string | null>(null)
+const selectedProjectId = ref<string | null>(null)
+const detailVersion = ref(0)
+const overviewNeedsRefresh = ref(false)
+const projectsHeading = ref<HTMLElement | null>(null)
 const completingProject = ref<AssociationProject | null>(null)
 const isCompleting = ref(false)
 const completionError = ref('')
@@ -26,6 +32,10 @@ const visibleProjects = computed(() => projects.value.filter((project) => projec
 async function closeForm(refresh = false): Promise<void> {
   isCreating.value = false
   editingId.value = null
+  if (selectedProjectId.value) {
+    if (refresh) overviewNeedsRefresh.value = true
+    return
+  }
   await nextTick()
   createButton.value?.focus()
   if (refresh) await loadProjects()
@@ -47,6 +57,31 @@ function editProject(id: string): void {
   editingId.value = id
 }
 
+async function closeProjectProps(): Promise<void> {
+  selectedProjectId.value = null
+  successMessage.value = ''
+  if (overviewNeedsRefresh.value) {
+    overviewNeedsRefresh.value = false
+    await loadProjects()
+  }
+  await nextTick()
+  projectsHeading.value?.focus()
+}
+
+function showProject(project: AssociationProject): void {
+  successMessage.value = ''
+  selectedProjectId.value = project.id
+}
+
+function projectLoaded(project: AssociationProject): void {
+  const listed = projects.value.find((entry) => entry.id === project.id)
+  if (!listed || listed.name !== project.name || listed.startDate !== project.startDate
+    || listed.endDate !== project.endDate || listed.status !== project.status) {
+    overviewNeedsRefresh.value = true
+  }
+  selectedStatus.value = project.status
+}
+
 function openCompletion(project: AssociationProject, event: MouseEvent): void {
   completionTrigger.value = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null
   completionError.value = ''
@@ -58,10 +93,13 @@ function openCompletion(project: AssociationProject, event: MouseEvent): void {
 async function closeCompletion(refresh = false): Promise<void> {
   if (isCompleting.value) return
   completingProject.value = null
-  if (refresh) await loadProjects()
+  if (refresh) {
+    overviewNeedsRefresh.value = true
+    detailVersion.value++
+  }
   await nextTick()
   if (completionTrigger.value?.isConnected) completionTrigger.value.focus()
-  else createButton.value?.focus()
+  else projectsHeading.value?.focus()
 }
 
 async function completeProject(): Promise<void> {
@@ -71,11 +109,9 @@ async function completeProject(): Promise<void> {
   try {
     await completeCurrentAssociationProject(completingProject.value.id)
     completingProject.value = null
-    selectedStatus.value = 'Afsluttet'
     successMessage.value = 'Projektet er afsluttet.'
-    await loadProjects()
-    await nextTick()
-    createButton.value?.focus()
+    overviewNeedsRefresh.value = true
+    detailVersion.value++
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       await router.replace({ name: 'login' })
@@ -90,7 +126,8 @@ async function completeProject(): Promise<void> {
 
 async function projectUpdated(): Promise<void> {
   successMessage.value = 'Projektet er opdateret.'
-  await closeForm(true)
+  overviewNeedsRefresh.value = true
+  await closeForm()
 }
 
 async function loadProjects(): Promise<void> {
@@ -112,21 +149,17 @@ async function loadProjects(): Promise<void> {
   }
 }
 
-function formatDate(date: string): string {
-  return new Intl.DateTimeFormat('da-DK', {
-    day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC',
-  }).format(new Date(`${date}T00:00:00.000Z`))
-}
-
 onMounted(loadProjects)
 </script>
 
 <template>
   <ProjectForm v-if="isCreating || editingId" :project-id="editingId ?? undefined" @cancel="closeForm" @created="projectCreated" @updated="projectUpdated" />
+  <ProjectPropsView v-else-if="selectedProjectId" :key="detailVersion" :project-id="selectedProjectId"
+    :success-message="successMessage" @back="closeProjectProps" @edit="editProject" @complete="openCompletion" @loaded="projectLoaded" />
   <section v-else class="py-10" aria-labelledby="projects-heading">
     <div class="flex flex-wrap items-center justify-between gap-5">
       <div>
-        <h2 id="projects-heading" class="text-xl font-bold text-brand">Projekter</h2>
+        <h2 id="projects-heading" ref="projectsHeading" tabindex="-1" class="text-xl font-bold text-brand">Projekter</h2>
         <p class="mt-3 text-base text-gray-medium">Saml rekvisitter til foreningens forestillinger og andre projekter.</p>
       </div>
       <button ref="createButton" type="button" class="rounded bg-brand px-5 py-3 font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="openForm">
@@ -156,18 +189,14 @@ onMounted(loadProjects)
         <h3 class="break-words text-lg font-bold">{{ project.name }}</h3>
         <div>
           <p class="text-sm text-gray-medium">Projektperiode</p>
-          <p class="mt-1">{{ formatDate(project.startDate) }} – {{ formatDate(project.endDate) }}</p>
+          <p class="mt-1">{{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }}</p>
         </div>
-        <div class="flex flex-wrap gap-5">
-          <button type="button" class="text-brand underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" :aria-label="`Redigér projekt ${project.name}`" @click="editProject(project.id)">Redigér</button>
-          <button v-if="project.status === 'Aktivt'" type="button" class="text-brand underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" :aria-label="`Afslut projekt ${project.name}`" @click="openCompletion(project, $event)">Afslut</button>
-          <button type="button" disabled title="Rekvisitlisten kommer senere" class="text-gray-medium underline disabled:cursor-not-allowed">
-            Se rekvisitliste <span aria-hidden="true">→</span>
-          </button>
-        </div>
+        <button type="button" class="text-brand underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" :aria-label="`Se projekt ${project.name}`" @click="showProject(project)">
+          Se projekt <span aria-hidden="true">→</span>
+        </button>
       </li>
     </ul>
-    <CompleteProjectDialog v-if="completingProject" :name="completingProject.name" :is-saving="isCompleting"
-      :error="completionError" :must-refresh="mustRefresh" @cancel="closeCompletion()" @refresh="closeCompletion(true)" @confirm="completeProject" />
   </section>
+  <CompleteProjectDialog v-if="completingProject" :name="completingProject.name" :is-saving="isCompleting"
+    :error="completionError" :must-refresh="mustRefresh" @cancel="closeCompletion()" @refresh="closeCompletion(true)" @confirm="completeProject" />
 </template>

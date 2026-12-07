@@ -1708,6 +1708,15 @@ describe('AdminView', () => {
     expect(fetchMock).toHaveBeenLastCalledWith('/api/associations/current/projects', {
       headers: { Authorization: 'Bearer current-test-token' },
     })
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ project: {
+      id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Forestillingen', description: '', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt',
+    } }), { status: 200 }))
+    await wrapper.get('button[aria-label="Se projekt Forestillingen"]').trigger('click')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Rekvisitlisten er endnu ikke tilgængelig'))
+    expect(fetchMock).toHaveBeenLastCalledWith('/api/associations/current/projects/aaaaaaaaaaaaaaaaaaaaaaaa', {
+      headers: { Authorization: 'Bearer current-test-token' },
+    })
+    await wrapper.findAll('button').find((button) => button.text().includes('Tilbage til projekter'))!.trigger('click')
     await wrapper.findAll('button').find((button) => button.text().includes('+ Opret projekt'))!.trigger('click')
     expect(wrapper.get('#create-project-heading').text()).toBe('Opret projekt')
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined()
