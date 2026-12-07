@@ -23,6 +23,9 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: routerPush, replace: routerReplace }),
   useRoute: () => routeState,
 }))
+vi.mock('../components/admin/props/PropProjectList.vue', () => ({
+  default: { template: '<div />' },
+}))
 
 const currentUserResponse = {
   user: {
@@ -1711,9 +1714,10 @@ describe('AdminView', () => {
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ project: {
       id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Forestillingen', description: '', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt',
     } }), { status: 200 }))
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ props: [] }), { status: 200 }))
     await wrapper.get('button[aria-label="Se projekt Forestillingen"]').trigger('click')
-    await vi.waitFor(() => expect(wrapper.text()).toContain('Rekvisitlisten er endnu ikke tilgængelig'))
-    expect(fetchMock).toHaveBeenLastCalledWith('/api/associations/current/projects/aaaaaaaaaaaaaaaaaaaaaaaa', {
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Der er endnu ingen rekvisitter på projektlisten.'))
+    expect(fetchMock).toHaveBeenCalledWith('/api/associations/current/projects/aaaaaaaaaaaaaaaaaaaaaaaa', {
       headers: { Authorization: 'Bearer current-test-token' },
     })
     await wrapper.findAll('button').find((button) => button.text().includes('Tilbage til projekter'))!.trigger('click')

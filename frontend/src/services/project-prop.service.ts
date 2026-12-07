@@ -1,10 +1,13 @@
 import { clearAuthSession, UnauthorizedError } from './auth.service'
 
-export interface ProjectProp {
+interface ProjectPropBase {
   propId: string
   name: string
-  deleted: boolean
 }
+export type ProjectProp = ProjectPropBase & (
+  | { deleted: true }
+  | { deleted: false, description: string, imageId?: string }
+)
 
 export class ProjectPropUncertainError extends Error {
   constructor() {
@@ -48,9 +51,11 @@ async function request(projectId: string, propId?: string): Promise<unknown> {
 
 function isProjectProp(value: unknown): value is ProjectProp {
   if (typeof value !== 'object' || value === null) return false
-  const prop = value as Partial<ProjectProp>
+  const prop = value as { propId?: unknown, name?: unknown, deleted?: unknown, description?: unknown, imageId?: unknown }
   return typeof prop.propId === 'string' && /^[a-f\d]{24}$/i.test(prop.propId)
-    && typeof prop.name === 'string' && !!prop.name.trim() && typeof prop.deleted === 'boolean'
+    && typeof prop.name === 'string' && !!prop.name.trim()
+    && (prop.deleted === true || (prop.deleted === false && typeof prop.description === 'string'
+      && (prop.imageId === undefined || (typeof prop.imageId === 'string' && /^[a-f\d]{24}$/i.test(prop.imageId)))))
 }
 
 export async function getProjectProps(projectId: string): Promise<ProjectProp[]> {

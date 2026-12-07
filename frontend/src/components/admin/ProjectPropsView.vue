@@ -6,7 +6,7 @@ import { getCurrentAssociationProject, type AssociationProjectDetail } from '../
 import { formatProjectDate } from '../../composables/admin/projectDate'
 import ProjectPropsList from './ProjectPropsList.vue'
 
-const props = defineProps<{ projectId: string, successMessage: string }>()
+const props = defineProps<{ projectId: string, successMessage: string, associationName?: string }>()
 const emit = defineEmits<{
   back: []
   edit: [id: string]
@@ -67,7 +67,7 @@ onMounted(() => {
       <p class="mt-1 whitespace-pre-wrap break-words">{{ project.description.trim() ? project.description : 'Ingen beskrivelse' }}</p>
       <p class="mt-5 text-gray-medium">Status</p>
       <p class="mt-1">{{ project.status }}</p>
-      <ProjectPropsList :project-id="project.id" />
+      <ProjectPropsList :project-id="project.id" :status="project.status" :association-name="associationName" />
     </div>
   </section>
 </template>

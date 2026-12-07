@@ -8,6 +8,7 @@ import { formatProjectDate } from '../../composables/admin/projectDate'
 import { UnauthorizedError } from '../../services/auth.service'
 import { completeCurrentAssociationProject, getCurrentAssociationProjects, ProjectCompletionConflictError, ProjectCompletionUncertainError, type AssociationProject } from '../../services/project.service'
 
+defineProps<{ associationName?: string }>()
 const router = useRouter()
 const projects = ref<AssociationProject[]>([])
 const selectedStatus = ref<AssociationProject['status']>('Aktivt')
@@ -154,7 +155,7 @@ onMounted(loadProjects)
 
 <template>
   <ProjectForm v-if="isCreating || editingId" :project-id="editingId ?? undefined" @cancel="closeForm" @created="projectCreated" @updated="projectUpdated" />
-  <ProjectPropsView v-else-if="selectedProjectId" :key="detailVersion" :project-id="selectedProjectId"
+  <ProjectPropsView v-else-if="selectedProjectId" :key="detailVersion" :project-id="selectedProjectId" :association-name="associationName"
     :success-message="successMessage" @back="closeProjectProps" @edit="editProject" @complete="openCompletion" @loaded="projectLoaded" />
   <section v-else class="py-10" aria-labelledby="projects-heading">
     <div class="flex flex-wrap items-center justify-between gap-5">

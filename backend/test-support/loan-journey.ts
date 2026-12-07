@@ -41,6 +41,8 @@ export async function startLoanJourneyBackend() {
         role: 'associationAdmin', associationId: owner, passwordHash, emailVerifiedAt: now, createdAt: now, updatedAt: now },
       { firstName: 'Låner', lastName: 'Test', userName: 'journey.borrower', email: 'borrower@example.test',
         role: 'associationAdmin', associationId: borrower, passwordHash, emailVerifiedAt: now, createdAt: now, updatedAt: now },
+      { firstName: 'Rekvisit', lastName: 'Test', userName: 'journey.manager', email: 'manager@example.test',
+        role: 'propManager', associationId: owner, passwordHash, emailVerifiedAt: now, createdAt: now, updatedAt: now },
     ])
 
     const reservation = createServer()

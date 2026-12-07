@@ -36,12 +36,19 @@ export async function getProjectProps(associationId: string, projectId: string) 
     }
     const props = await database.collection<PropDocument>('prop')
       .find({ _id: { $in: links.filter((link) => link.deletedPropName === undefined).map((link) => link.propId) }, associationId: parsed.associationId }, { session })
-      .project<{ _id: ObjectId, name: unknown }>({ name: 1 }).toArray()
-    const names = new Map(props.map((prop) => [prop._id.toHexString(), prop.name]))
+      .project<{ _id: ObjectId, name: unknown, description: unknown, imageIds?: unknown }>({ name: 1, description: 1, imageIds: 1 }).toArray()
+    const byId = new Map(props.map((prop) => [prop._id.toHexString(), prop]))
     return links.map((link) => {
-      const name = link.deletedPropName ?? names.get(link.propId.toHexString())
+      const propId = link.propId.toHexString()
+      if (link.deletedPropName !== undefined) return { propId, name: link.deletedPropName, deleted: true as const }
+      const prop = byId.get(propId)
+      const name = prop?.name
       if (typeof name !== 'string' || !name.trim()) throw new AssociationProjectsError('En rekvisit på projektlisten kunne ikke findes eller har et ugyldigt navn.')
-      return { propId: link.propId.toHexString(), name, deleted: link.deletedPropName !== undefined }
+      if (typeof prop?.description !== 'string' || (prop.imageIds !== undefined
+        && (!Array.isArray(prop.imageIds) || !prop.imageIds.every((id) => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id))))) {
+        throw new AssociationProjectsError('En rekvisit på projektlisten har ugyldige oplysninger.')
+      }
+      return { propId, name, deleted: false as const, description: prop.description, ...(prop.imageIds?.[0] ? { imageId: prop.imageIds[0] } : {}) }
     })
   })
 }

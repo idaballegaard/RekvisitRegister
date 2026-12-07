@@ -5,6 +5,7 @@ import { usePropDetail } from '../../composables/admin/usePropDetail'
 import PropForm from '../../components/admin/props/PropForm.vue'
 import PropImages from '../../components/admin/props/PropImages.vue'
 import PropReservations from '../../components/admin/props/PropReservations.vue'
+import PropProjectList from '../../components/admin/props/PropProjectList.vue'
 import DeletePropDialog from '../../components/admin/props/DeletePropDialog.vue'
 import { useRouter } from 'vue-router'
 
@@ -144,6 +145,7 @@ function selectTab(tab: AdminTab): void {
       <PropImages :state="state" :is-creating="isCreating" />
     </article>
     <PropReservations v-if="!isCreating && prop" :state="state" />
+    <PropProjectList v-if="!isCreating && prop && (profile?.role === 'associationAdmin' || profile?.role === 'propManager')" :key="prop.id" :prop-id="prop.id" />
     <p v-if="saveSuccessMessage" class="mt-5 text-base text-green-800" role="status">
       {{ saveSuccessMessage }}
     </p>

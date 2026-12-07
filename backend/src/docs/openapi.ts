@@ -653,13 +653,15 @@ export const openApiDocument = {
       parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
       get: {
         summary: 'Hent projektets rekvisitliste',
-        description: 'For foreningsansvarlige og rekvisitansvarlige. Slettede rekvisitter vises med deres gemte navn og deleted: true.',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Aktuelle rekvisitter indeholder beskrivelse og eventuelt første billed-id. Slettede rekvisitter vises kun med deres gemte navn og deleted: true.',
         security: [{ bearerAuth: [] }],
         responses: {
           '200': { description: 'Projektets rekvisitter.', content: { 'application/json': { schema: {
             type: 'object', required: ['props'], properties: { props: { type: 'array', items: {
               type: 'object', required: ['propId', 'name', 'deleted'], properties: {
                 propId: { type: 'string' }, name: { type: 'string' }, deleted: { type: 'boolean' },
+                description: { type: 'string', description: 'Angives for eksisterende rekvisitter.' },
+                imageId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Første billede, når et sådant findes.' },
               },
             } } },
           } } } },
