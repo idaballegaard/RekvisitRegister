@@ -61,12 +61,20 @@ onMounted(() => {
           <button v-if="project.status === 'Aktivt'" type="button" class="h-10 rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('complete', project, $event)">Afslut projekt</button>
         </div>
       </div>
-      <p class="mt-3 text-gray-medium">Projektperiode</p>
-      <p class="mt-1">{{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }}</p>
-      <p class="mt-5 text-gray-medium">Beskrivelse</p>
-      <p class="mt-1 whitespace-pre-wrap break-words">{{ project.description.trim() ? project.description : 'Ingen beskrivelse' }}</p>
-      <p class="mt-5 text-gray-medium">Status</p>
-      <p class="mt-1">{{ project.status }}</p>
+      <dl class="mt-6 grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-x-6 gap-y-5">
+        <div>
+          <dt class="text-[12px] leading-4 text-gray-medium">Projektperiode</dt>
+          <dd class="mt-1 text-[14px] leading-5">{{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }}</dd>
+        </div>
+        <div>
+          <dt class="text-[12px] leading-4 text-gray-medium">Status</dt>
+          <dd class="mt-1 text-[14px] leading-5">{{ project.status }}</dd>
+        </div>
+        <div class="col-span-2 min-w-0">
+          <dt class="text-[12px] leading-4 text-gray-medium">Beskrivelse</dt>
+          <dd class="mt-1 whitespace-pre-wrap break-words text-[14px] leading-5">{{ project.description.trim() ? project.description : 'Ingen beskrivelse' }}</dd>
+        </div>
+      </dl>
       <ProjectPropsList :project-id="project.id" :status="project.status" :association-name="associationName" :start-date="project.startDate" :end-date="project.endDate" />
     </div>
   </section>

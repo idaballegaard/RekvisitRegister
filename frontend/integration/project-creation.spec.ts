@@ -35,7 +35,7 @@ test.afterAll(async () => {
   }
 })
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 824, 390, 320]) {
   test(`creates and persists a project at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto(`${baseUrl}/login`)
@@ -64,7 +64,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByText('En forestilling', { exact: true })).toBeVisible()
     await expect(page.getByText('1.3.2027 – 15.4.2027')).toBeVisible()
     await expect(page.getByText('Der er endnu ingen rekvisitter på projektlisten.')).toBeVisible()
-    await expect(page.getByText('Rekvisitter på listen er ikke reserveret, før du reserverer dem til projektet.')).toBeVisible()
+    await expect(page.getByText('Rekvisitter på listen er ikke reserveret, før du reserverer dem til projektet.', { exact: false })).toBeVisible()
     await expect(page.getByText('Gå til Egne rekvisitter', { exact: false })).toBeVisible()
     await expect(page.getByRole('button', { name: '+ Tilføj rekvisit' })).toHaveCount(0)
     const section = await page.locator('section[aria-label="Projektoplysninger"]').boundingBox()
@@ -73,12 +73,37 @@ for (const width of [1440, 390]) {
     const projectName = await page.getByRole('heading', { name: `Forestilling ${width}` }).boundingBox()
     expect(section && edit && complete && projectName).toBeTruthy()
     expect(Math.abs((complete!.x + complete!.width) - (section!.x + section!.width))).toBeLessThan(2)
-    if (width === 1440) {
+    if (width >= 768) {
       expect(Math.abs((edit!.y + edit!.height / 2) - (projectName!.y + projectName!.height / 2))).toBeLessThan(2)
       expect(Math.abs((complete!.y + complete!.height / 2) - (projectName!.y + projectName!.height / 2))).toBeLessThan(2)
     } else {
       expect(edit!.y).toBeGreaterThanOrEqual(projectName!.y + projectName!.height)
     }
+    const projectInfo = page.locator('section[aria-label="Projektoplysninger"] dl')
+    const listSection = page.locator('section[aria-labelledby="project-list-heading"]')
+    const infoBox = (await projectInfo.boundingBox())!
+    const listSectionBox = (await listSection.boundingBox())!
+    const listHeadingBox = (await page.getByRole('heading', { name: 'Rekvisitliste' }).boundingBox())!
+    expect(listSectionBox.y - infoBox.y - infoBox.height).toBe(32)
+    expect(listHeadingBox.y - listSectionBox.y).toBe(33)
+    const labels = projectInfo.locator('dt')
+    const values = projectInfo.locator('dd')
+    for (let index = 0; index < 3; index++) {
+      expect(await labels.nth(index).evaluate((element) => getComputedStyle(element).fontSize)).toBe('12px')
+      expect(await values.nth(index).evaluate((element) => getComputedStyle(element).fontSize)).toBe('14px')
+      const label = (await labels.nth(index).boundingBox())!
+      const value = (await values.nth(index).boundingBox())!
+      expect(value.y - label.y - label.height).toBe(4)
+    }
+    const periodLabel = (await labels.nth(0).boundingBox())!
+    const statusLabel = (await labels.nth(1).boundingBox())!
+    const descriptionLabel = (await labels.nth(2).boundingBox())!
+    const description = (await values.nth(2).boundingBox())!
+    expect(await labels.allTextContents()).toEqual(['Projektperiode', 'Status', 'Beskrivelse'])
+    expect(Math.abs(periodLabel.y - statusLabel.y)).toBeLessThan(2)
+    expect(statusLabel.x).toBeGreaterThan(periodLabel.x)
+    expect(descriptionLabel.y).toBeGreaterThan(periodLabel.y + periodLabel.height)
+    expect(Math.abs(description.width - infoBox.width)).toBeLessThan(2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await page.getByRole('button', { name: 'Egne rekvisitter', exact: true }).click()
     await page.getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).click()
@@ -95,14 +120,14 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await page.getByRole('button', { name: 'Projekter', exact: true }).click()
     await page.getByRole('button', { name: `Se projekt Forestilling ${width}` }).click()
-    await expect(page.getByText('Reserveret til projektet: 1.3.2027 – 15.4.2027')).toBeVisible()
+    await expect(page.getByText('Reserveret til projektet', { exact: true })).toBeVisible()
     const card = page.getByRole('list', { name: 'Projektets rekvisitter' }).getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' })
     await expect(card).toContainText('En stol til scenen.')
     await expect(card).toContainText('Ejerforeningen')
     await expect(card.getByRole('img', { name: 'Intet billede af Rejsens træstol' })).toBeVisible()
     const cardWidth = (await card.boundingBox())!.width
     const listWidth = (await page.getByRole('list', { name: 'Projektets rekvisitter' }).boundingBox())!.width
-    if (width === 1440) expect(cardWidth).toBeLessThan(listWidth / 3)
+    if (width >= 768) expect(cardWidth).toBeLessThan(listWidth / 2)
     else expect(Math.abs(cardWidth - listWidth)).toBeLessThan(2)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await page.getByRole('button', { name: 'Fjern Rejsens træstol fra rekvisitlisten' }).click()
@@ -122,6 +147,33 @@ for (const width of [1440, 390]) {
     await page.getByRole('button', { name: 'Projekter', exact: true }).click()
     await page.getByRole('button', { name: `Se projekt Forestilling ${width}` }).click()
     await expect(page.getByRole('button', { name: 'Fjern Rejsens træstol fra rekvisitlisten' })).toBeVisible()
+    const row = page.getByRole('list', { name: 'Projektets rekvisitter' }).getByRole('listitem')
+    await expect(row.getByText('Gemt til planlægning')).toBeVisible()
+    const period = await row.getByText('1. mar. – 15. apr. 2027').boundingBox()
+    const reserveButton = await row.getByRole('button', { name: 'Reservér til projektet' }).boundingBox()
+    const status = await row.getByText('Gemt til planlægning').boundingBox()
+    const removeButton = await row.getByRole('button', { name: 'Fjern Rejsens træstol fra rekvisitlisten' }).boundingBox()
+    expect(period && reserveButton && status && removeButton).toBeTruthy()
+    expect(reserveButton!.x).toBeGreaterThan(period!.x)
+    expect(removeButton!.x).toBeGreaterThan(status!.x)
+    if (width >= 768) {
+      const prop = (await row.getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).boundingBox())!
+      expect(period!.x).toBeGreaterThanOrEqual(prop.x + prop.width)
+      expect(status!.x).toBeGreaterThanOrEqual(period!.x + period!.width)
+      expect(reserveButton!.x).toBeGreaterThanOrEqual(status!.x + status!.width)
+      expect(period!.y).toBeLessThan(prop.y + prop.height)
+      const guide = listSection.getByText('Gå til Egne rekvisitter', { exact: false })
+      const header = listSection.locator('[aria-hidden="true"]').first()
+      const guideBox = (await guide.boundingBox())!
+      const headerBox = (await header.boundingBox())!
+      expect(headerBox.y - guideBox.y - guideBox.height).toBe(32)
+      expect(guideBox.width).toBeLessThanOrEqual(700)
+    } else {
+      await expect(row.getByText('Projektperiode')).toBeVisible()
+      expect(status!.y).toBeGreaterThan(period!.y)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    expect(removeButton!.y).toBeGreaterThan(reserveButton!.y)
     await page.getByRole('button', { name: 'Redigér projekt' }).click()
     await expect(page.getByLabel('Navn', { exact: true })).toHaveValue(`Forestilling ${width}`)
     await expect(page.getByLabel('Beskrivelse')).toHaveValue('En forestilling')
@@ -185,7 +237,7 @@ test('a prop manager adds a prop from its detail page', async ({ page }) => {
   await page.getByRole('button', { name: 'Projekter', exact: true }).click()
   await page.getByRole('button', { name: 'Se projekt Managerprojekt' }).click()
   await page.getByRole('button', { name: 'Reservér til projektet' }).click()
-  await expect(page.getByText('Reserveret til projektet: 1.3.2027 – 15.4.2027')).toBeVisible()
+  await expect(page.getByText('Reserveret til projektet', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Fjern Rejsens træstol fra rekvisitlisten' }).click()
   await page.getByRole('dialog', { name: 'Fjern fra rekvisitlisten?' }).getByRole('button', { name: 'Fjern fra listen' }).click()
   await expect(page.getByText('Der er endnu ingen rekvisitter på projektlisten.')).toBeVisible()

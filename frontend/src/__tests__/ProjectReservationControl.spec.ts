@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ProjectReservationControl from '../components/admin/ProjectReservationControl.vue'
+import { formatProjectDateRange } from '../composables/admin/projectDate'
 import { UnauthorizedError } from '../services/auth.service'
 
 const { reserve, replace } = vi.hoisted(() => ({ reserve: vi.fn(), replace: vi.fn() }))
@@ -10,6 +11,12 @@ const props = { projectId: 'a'.repeat(24), propId: 'b'.repeat(24), startDate: '2
 
 describe('project reservation', () => {
   beforeEach(() => { reserve.mockReset(); replace.mockReset() })
+
+  it('formats date ranges within and across years and a single day', () => {
+    expect(formatProjectDateRange('2027-03-01', '2027-04-15')).toBe('1. mar. – 15. apr. 2027')
+    expect(formatProjectDateRange('2027-12-30', '2028-01-02')).toBe('30. dec. 2027 – 2. jan. 2028')
+    expect(formatProjectDateRange('2027-03-01', '2027-03-01')).toBe('1. mar. 2027')
+  })
 
   it('displays the exact period and requests a refresh after success', async () => {
     reserve.mockResolvedValue(undefined)
@@ -29,6 +36,33 @@ describe('project reservation', () => {
     expect(wrapper.find('button').exists()).toBe(false)
   })
 
+  it('shows the list layout with a period, status and action slot', async () => {
+    reserve.mockResolvedValue(undefined)
+    const wrapper = mount(ProjectReservationControl, {
+      props: { ...props, listLayout: true },
+      slots: { actions: '<button>Fjern fra listen</button>' },
+    })
+    expect(wrapper.text()).toContain('Projektperiode')
+    expect(wrapper.text()).toContain('1. mar.')
+    expect(wrapper.text()).toContain('15. apr. 2027')
+    expect(wrapper.text()).toContain('Gemt til planlægning')
+    expect(wrapper.text()).toContain('Fjern fra listen')
+    await wrapper.findAll('button').find((button) => button.text() === 'Reservér til projektet')!.trigger('click')
+    await flushPromises()
+    expect(reserve).toHaveBeenCalledWith(props.projectId, props.propId)
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
+  })
+
+  it('shows a reserved list item using the reservation dates', () => {
+    const wrapper = mount(ProjectReservationControl, {
+      props: { ...props, listLayout: true, reservation: { id: 'c'.repeat(24), startDate: '2027-05-01', endDate: '2027-05-15' } },
+    })
+    expect(wrapper.get('[role="status"]').text()).toBe('Reserveret til projektet')
+    expect(wrapper.text()).toContain('maj 2027')
+    expect(wrapper.text()).not.toContain('mar.')
+    expect(wrapper.find('button').exists()).toBe(false)
+  })
+
   it('requires refresh after an uncertain or conflicting request', async () => {
     reserve.mockRejectedValue(new Error('Reservationen kunne ikke bekræftes.'))
     const wrapper = mount(ProjectReservationControl, { props })
@@ -39,6 +73,17 @@ describe('project reservation', () => {
     await wrapper.findAll('button')[1]!.trigger('click')
     expect(wrapper.emitted('refresh')).toHaveLength(1)
     expect(reserve).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps errors and refresh available in the list layout', async () => {
+    reserve.mockRejectedValue(new Error('Reservationen kunne ikke bekræftes.'))
+    const wrapper = mount(ProjectReservationControl, { props: { ...props, listLayout: true } })
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('kunne ikke bekræftes')
+    expect(wrapper.findAll('button')[0]!.attributes('disabled')).toBeDefined()
+    await wrapper.findAll('button')[1]!.trigger('click')
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
   })
 
   it('redirects on unauthorized reservation', async () => {

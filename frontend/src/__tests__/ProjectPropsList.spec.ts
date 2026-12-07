@@ -31,6 +31,8 @@ describe('project prop list', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Gå til Egne rekvisitter')
     expect(wrapper.text()).toContain('ikke reserveret')
+    const guidance = wrapper.findAll('p').find((paragraph) => paragraph.text().includes('Gå til Egne rekvisitter'))!
+    expect(guidance.text()).toContain('listen. Rekvisitter på listen er ikke reserveret')
     expect(wrapper.text()).toContain('Der er endnu ingen rekvisitter')
     expect(wrapper.findAll('button')).toHaveLength(0)
   })
@@ -51,15 +53,28 @@ describe('project prop list', () => {
     expect(wrapper.findComponent(PropCard).props('clickable')).toBe(false)
   })
 
-  it('shows clickable cards with current image, description and association', async () => {
+  it('shows compact rows with current image, description and association', async () => {
     load.mockResolvedValue([{ propId, name: 'Stol', deleted: false, description: 'En stol', imageId: 'c'.repeat(24) }])
     const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', associationName: 'Foreningen', ...dates }, global: { stubs: { PropImage: true } } })
     await flushPromises()
     const card = wrapper.getComponent(PropCard)
-    expect(card.props()).toMatchObject({ name: 'Stol', description: 'En stol', imageId: 'c'.repeat(24), associationName: 'Foreningen', clickable: true })
-    expect(wrapper.get('[aria-label="Projektets rekvisitter"]').classes()).toContain('lg:grid-cols-4')
+    expect(card.props()).toMatchObject({ name: 'Stol', description: 'En stol', imageId: 'c'.repeat(24), associationName: 'Foreningen', clickable: true, compact: true })
+    expect(wrapper.get('[aria-label="Projektets rekvisitter"]').classes()).toContain('divide-y')
+    expect(wrapper.text()).toContain('Projektperiode')
+    expect(wrapper.text()).toContain('Gemt til planlægning')
+    expect(wrapper.text()).toContain('Reservér til projektet')
     await wrapper.get('button[aria-label="Åbn rekvisit Stol"]').trigger('click')
     expect(push).toHaveBeenCalledWith({ name: 'admin-prop-detail', params: { propId } })
+  })
+
+  it('shows the status without a reservation button for completed projects', async () => {
+    load.mockResolvedValue([{ propId, name: 'Stol', deleted: false, description: '' }])
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Afsluttet', ...dates } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Gemt til planlægning')
+    expect(wrapper.text()).toContain('Projektperiode')
+    expect(wrapper.findAll('button').some((button) => button.text() === 'Reservér til projektet')).toBe(false)
+    expect(wrapper.find('button[aria-label="Fjern Stol fra rekvisitlisten"]').exists()).toBe(true)
   })
 
   it('shows different guidance for completed projects and redirects unauthorized users', async () => {

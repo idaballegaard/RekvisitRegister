@@ -90,11 +90,9 @@ onMounted(loadList)
 </script>
 
 <template>
-  <section class="mt-8 border-t border-[#e2e0e0] py-6" aria-labelledby="project-list-heading">
+  <section class="mt-8 border-t border-[#e2e0e0] pt-8" aria-labelledby="project-list-heading">
     <h3 id="project-list-heading" ref="heading" tabindex="-1" class="text-xl font-bold">Rekvisitliste</h3>
-    <p v-if="status === 'Aktivt'" class="mt-3 text-gray-medium">Gå til Egne rekvisitter, åbn en rekvisit, og vælg dette projekt for at tilføje den til listen.</p>
-    <p v-else class="mt-3 text-gray-medium">Der kan ikke tilføjes rekvisitter herfra til afsluttede projekter.</p>
-    <p class="mt-3 text-gray-medium">Rekvisitter på listen er ikke reserveret, før du reserverer dem til projektet.</p>
+    <p class="mt-3 max-w-[700px] text-[14px] leading-6 text-gray-medium"><template v-if="status === 'Aktivt'">Gå til Egne rekvisitter, åbn en rekvisit, og vælg dette projekt for at tilføje den til listen.</template><template v-else>Der kan ikke tilføjes rekvisitter herfra til afsluttede projekter.</template> Rekvisitter på listen er ikke reserveret, før du reserverer dem til projektet.</p>
     <p v-if="success" class="mt-4 text-green-800" role="status">{{ success }}</p>
     <p v-if="isLoading" class="mt-4 text-gray-medium" role="status">Henter rekvisitliste…</p>
     <div v-else-if="error" class="mt-4 text-brand" role="alert">
@@ -102,26 +100,41 @@ onMounted(loadList)
       <button type="button" class="mt-2 underline" @click="loadList">Prøv igen</button>
     </div>
     <p v-else-if="!list.length" class="mt-4 text-gray-medium">Der er endnu ingen rekvisitter på projektlisten.</p>
-    <ul v-else class="mt-6 grid auto-rows-fr grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4" aria-label="Projektets rekvisitter">
-      <li v-for="prop in list" :key="prop.propId" class="flex min-w-0 flex-col gap-3">
-        <div class="flex-1"><PropCard
+    <div v-else class="mt-8">
+      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_9rem] gap-4 border-b border-[#e2e0e0] pb-3 text-[12px] leading-4 text-gray-medium md:grid">
+        <span>Rekvisit</span>
+        <span>Projektperiode</span>
+        <span>Status</span>
+        <span class="text-right">Handlinger</span>
+      </div>
+      <ul class="divide-y divide-[#e2e0e0]" aria-label="Projektets rekvisitter">
+      <li v-for="prop in list" :key="prop.propId" class="min-w-0 py-5 first:pt-0 md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_9rem] md:items-center md:gap-x-4 md:gap-y-3 md:first:pt-5">
+        <PropCard
           :prop-id="prop.propId"
           :name="prop.name"
           :description="prop.deleted ? 'Slettet rekvisit' : prop.description"
           :image-id="prop.deleted ? undefined : prop.imageId"
           :association-name="associationName"
           :clickable="!prop.deleted"
+          compact
           @select="router.push({ name: 'admin-prop-detail', params: { propId: prop.propId } })"
-        /></div>
-        <ProjectReservationControl v-if="!prop.deleted && (status === 'Aktivt' || prop.reservation)"
+        />
+        <ProjectReservationControl v-if="!prop.deleted"
           :key="`${prop.propId}-${prop.reservation?.id ?? 'unreserved'}`" :project-id="projectId" :prop-id="prop.propId"
-          :start-date="startDate" :end-date="endDate" :reservation="prop.reservation" @refresh="loadList" />
-        <p v-else-if="!prop.deleted" class="rounded bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">Gemt til planlægning</p>
-        <button type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
-          class="self-start rounded border border-brand px-3 py-2 text-sm font-semibold text-brand hover:bg-[#f5eded] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          :start-date="startDate" :end-date="endDate" :reservation="prop.reservation"
+          :can-reserve="status === 'Aktivt'" list-layout @refresh="loadList">
+          <template #actions>
+            <button type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
+              class="justify-self-end text-right text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
+          </template>
+        </ProjectReservationControl>
+        <button v-else type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
+          class="mt-4 block ml-auto text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:col-start-4 md:mt-0"
           @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
       </li>
-    </ul>
+      </ul>
+    </div>
     <RemoveProjectPropDialog v-if="selected" :name="selected.name" :busy="isRemoving" :error="removalError" :must-refresh="mustRefresh"
       @cancel="closeDialog" @confirm="remove" @refresh="refreshAfterRemoval" />
   </section>
