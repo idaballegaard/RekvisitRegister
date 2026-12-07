@@ -12,12 +12,14 @@ const isLoading = ref(true)
 const errorMessage = ref('')
 const successMessage = ref('')
 const isCreating = ref(false)
+const editingId = ref<string | null>(null)
 const createButton = ref<HTMLButtonElement | null>(null)
 let loadRequest = 0
 const visibleProjects = computed(() => projects.value.filter((project) => project.status === selectedStatus.value))
 
 async function closeForm(refresh = false): Promise<void> {
   isCreating.value = false
+  editingId.value = null
   await nextTick()
   createButton.value?.focus()
   if (refresh) await loadProjects()
@@ -32,6 +34,16 @@ async function projectCreated(): Promise<void> {
 function openForm(): void {
   successMessage.value = ''
   isCreating.value = true
+}
+
+function editProject(id: string): void {
+  successMessage.value = ''
+  editingId.value = id
+}
+
+async function projectUpdated(): Promise<void> {
+  successMessage.value = 'Projektet er opdateret.'
+  await closeForm(true)
 }
 
 async function loadProjects(): Promise<void> {
@@ -63,7 +75,7 @@ onMounted(loadProjects)
 </script>
 
 <template>
-  <ProjectForm v-if="isCreating" @cancel="closeForm" @created="projectCreated" />
+  <ProjectForm v-if="isCreating || editingId" :project-id="editingId ?? undefined" @cancel="closeForm" @created="projectCreated" @updated="projectUpdated" />
   <section v-else class="py-10" aria-labelledby="projects-heading">
     <div class="flex flex-wrap items-center justify-between gap-5">
       <div>
@@ -99,9 +111,12 @@ onMounted(loadProjects)
           <p class="text-sm text-gray-medium">Projektperiode</p>
           <p class="mt-1">{{ formatDate(project.startDate) }} – {{ formatDate(project.endDate) }}</p>
         </div>
-        <button type="button" disabled title="Rekvisitlisten kommer senere" class="justify-self-start text-gray-medium underline disabled:cursor-not-allowed">
-          Se rekvisitliste <span aria-hidden="true">→</span>
-        </button>
+        <div class="flex flex-wrap gap-5">
+          <button type="button" class="text-brand underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" :aria-label="`Redigér projekt ${project.name}`" @click="editProject(project.id)">Redigér</button>
+          <button type="button" disabled title="Rekvisitlisten kommer senere" class="text-gray-medium underline disabled:cursor-not-allowed">
+            Se rekvisitliste <span aria-hidden="true">→</span>
+          </button>
+        </div>
       </li>
     </ul>
   </section>

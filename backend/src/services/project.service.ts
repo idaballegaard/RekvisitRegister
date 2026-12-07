@@ -1,9 +1,10 @@
-import { ObjectId } from 'mongodb'
+import { ObjectId, type WithId } from 'mongodb'
 import { getDatabase } from '../config/database.ts'
 import type { NewProjectDocument, ProjectDocument } from '../models/project.model.ts'
 
 export class AssociationProjectsError extends Error {}
 export class InvalidProjectInputError extends Error {}
+export class ProjectNotFoundError extends Error {}
 
 interface ProjectInput {
   name: string
@@ -56,6 +57,55 @@ export async function createAssociationProject(associationId: string, userId: st
   return { id: result.insertedId.toHexString(), name: document.name, startDate: input.startDate, endDate: input.endDate, status: document.status }
 }
 
+function projectFilter(associationId: string, projectId: string) {
+  if (!/^[a-f\d]{24}$/i.test(associationId)) throw new AssociationProjectsError('Forenings-id’et er ugyldigt.')
+  if (!/^[a-f\d]{24}$/i.test(projectId)) throw new ProjectNotFoundError('Projektet blev ikke fundet.')
+  return { _id: new ObjectId(projectId), associationId: new ObjectId(associationId) }
+}
+
+function mapProject(project: WithId<ProjectDocument>) {
+  if (!(project._id instanceof ObjectId) || typeof project.name !== 'string' || !project.name.trim()
+    || !(project.startDate instanceof Date) || !Number.isFinite(project.startDate.getTime())
+    || !(project.endDate instanceof Date) || !Number.isFinite(project.endDate.getTime())
+    || !/^\d{4}-/.test(project.startDate.toISOString()) || !/^\d{4}-/.test(project.endDate.toISOString())
+    || project.startDate > project.endDate || !['Aktivt', 'Afsluttet'].includes(project.status)) {
+    throw new AssociationProjectsError('Et eller flere projekter indeholder ugyldige oplysninger.')
+  }
+  return {
+    id: project._id.toHexString(), name: project.name,
+    startDate: project.startDate.toISOString().slice(0, 10),
+    endDate: project.endDate.toISOString().slice(0, 10), status: project.status,
+  }
+}
+
+export async function getAssociationProject(associationId: string, projectId: string) {
+  const project = await getDatabase().collection<NewProjectDocument>('projects').findOne(projectFilter(associationId, projectId))
+  if (!project) throw new ProjectNotFoundError('Projektet blev ikke fundet.')
+  if (typeof project.description !== 'string' || project.description.length > 2000) {
+    throw new AssociationProjectsError('Projektets beskrivelse er ugyldig.')
+  }
+  return { ...mapProject(project), description: project.description }
+}
+
+export async function updateAssociationProject(associationId: string, projectId: string, input: ProjectInput) {
+  const filter = projectFilter(associationId, projectId)
+  const collection = getDatabase().collection<NewProjectDocument>('projects')
+  const project = await collection.findOneAndUpdate(
+    { ...filter, status: { $in: ['Aktivt', 'Afsluttet'] } },
+    { $set: { name: input.name, description: input.description,
+      startDate: new Date(`${input.startDate}T00:00:00.000Z`),
+      endDate: new Date(`${input.endDate}T00:00:00.000Z`) } },
+    { returnDocument: 'after' },
+  )
+  if (!project) {
+    if (await collection.findOne(filter, { projection: { _id: 1 } })) {
+      throw new AssociationProjectsError('Projektets status er ugyldig.')
+    }
+    throw new ProjectNotFoundError('Projektet blev ikke fundet.')
+  }
+  return { ...mapProject(project), description: project.description }
+}
+
 export async function getAssociationProjects(associationId: string): Promise<Array<{
   id: string
   name: string
@@ -70,20 +120,5 @@ export async function getAssociationProjects(associationId: string): Promise<Arr
     .find({ associationId: new ObjectId(associationId) })
     .sort({ startDate: 1, _id: 1 })
     .toArray()
-  return projects.map((project) => {
-    if (!(project._id instanceof ObjectId) || typeof project.name !== 'string' || !project.name.trim()
-      || !(project.startDate instanceof Date) || !Number.isFinite(project.startDate.getTime())
-      || !(project.endDate instanceof Date) || !Number.isFinite(project.endDate.getTime())
-      || !/^\d{4}-/.test(project.startDate.toISOString()) || !/^\d{4}-/.test(project.endDate.toISOString())
-      || project.startDate > project.endDate || !['Aktivt', 'Afsluttet'].includes(project.status)) {
-      throw new AssociationProjectsError('Et eller flere projekter indeholder ugyldige oplysninger.')
-    }
-    return {
-      id: project._id.toHexString(),
-      name: project.name,
-      startDate: project.startDate.toISOString().slice(0, 10),
-      endDate: project.endDate.toISOString().slice(0, 10),
-      status: project.status,
-    }
-  })
+  return projects.map(mapProject)
 }

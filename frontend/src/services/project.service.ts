@@ -15,6 +15,16 @@ export interface ProjectInput {
   endDate: string
 }
 
+export interface AssociationProjectDetail extends AssociationProject {
+  description: string
+}
+
+export class ProjectUpdateUncertainError extends Error {
+  constructor() {
+    super('Ændringerne kunne ikke bekræftes. Gå tilbage til oversigten og åbn projektet igen for at kontrollere oplysningerne.')
+  }
+}
+
 export class ProjectCreationUncertainError extends Error {
   constructor() {
     super('Oprettelsen kunne ikke bekræftes. Gå tilbage til oversigten og kontrollér, om projektet er oprettet, før du prøver igen.')
@@ -108,6 +118,81 @@ export async function createCurrentAssociationProject(input: ProjectInput): Prom
     || body.project.name !== input.name.trim() || body.project.startDate !== input.startDate
     || body.project.endDate !== input.endDate) {
     throw new ProjectCreationUncertainError()
+  }
+  return body.project
+}
+
+function isProjectDetail(value: unknown): value is AssociationProjectDetail {
+  return isProject(value) && 'description' in value && typeof value.description === 'string'
+    && value.description.length <= 2000
+}
+
+export async function getCurrentAssociationProject(id: string): Promise<AssociationProjectDetail> {
+  const token = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!token) throw new UnauthorizedError('Du er ikke logget ind.')
+  let response: Response
+  try {
+    response = await fetch(`/api/associations/current/projects/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  } catch {
+    throw new Error('Projektet kunne ikke hentes. Kontrollér forbindelsen, og prøv igen.')
+  }
+  if (response.status === 401) {
+    clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
+  }
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new Error('Serveren returnerede et ugyldigt svar om projektet.')
+  }
+  if (!response.ok) {
+    if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') throw new Error(body.error)
+    throw new Error(`Projektet kunne ikke hentes (HTTP ${response.status}).`)
+  }
+  if (typeof body !== 'object' || body === null || !('project' in body)
+    || !isProjectDetail(body.project) || body.project.id.toLowerCase() !== id.toLowerCase()) {
+    throw new Error('Serveren returnerede ugyldige projektoplysninger.')
+  }
+  return body.project
+}
+
+export async function updateCurrentAssociationProject(id: string, input: ProjectInput): Promise<AssociationProjectDetail> {
+  const token = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!token) throw new UnauthorizedError('Du er ikke logget ind.')
+  let response: Response
+  try {
+    response = await fetch(`/api/associations/current/projects/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+  } catch {
+    throw new ProjectUpdateUncertainError()
+  }
+  if (response.status === 401) {
+    clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
+  }
+  if (response.status >= 500) throw new ProjectUpdateUncertainError()
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    if (response.ok) throw new ProjectUpdateUncertainError()
+    throw new Error(`Projektet kunne ikke opdateres (HTTP ${response.status}).`)
+  }
+  if (!response.ok) {
+    if (typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string') throw new Error(body.error)
+    throw new Error(`Projektet kunne ikke opdateres (HTTP ${response.status}).`)
+  }
+  if (response.status !== 200 || typeof body !== 'object' || body === null || !('project' in body)
+    || !isProjectDetail(body.project) || body.project.id.toLowerCase() !== id.toLowerCase()
+    || body.project.name !== input.name.trim() || body.project.description !== input.description.trim()
+    || body.project.startDate !== input.startDate || body.project.endDate !== input.endDate) {
+    throw new ProjectUpdateUncertainError()
   }
   return body.project
 }

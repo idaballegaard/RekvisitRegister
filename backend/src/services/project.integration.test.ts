@@ -18,6 +18,8 @@ let baseUrl: string
 const own = new ObjectId()
 const other = new ObjectId()
 const ownId = new ObjectId()
+const otherId = new ObjectId()
+const completedId = new ObjectId()
 let adminToken: string
 let managerToken: string
 let searchToken: string
@@ -31,9 +33,9 @@ before(async () => {
   process.env.AUTH_TOKEN_SECRET = 'project-overview-test-secret-at-least-32-bytes'
   await connectToDatabase()
   await getDatabase().collection('projects').insertMany([
-    { _id: ownId, associationId: own, name: 'Forårsforestilling', status: 'Aktivt', startDate: new Date('2027-03-01T00:00:00Z'), endDate: new Date('2027-04-15T00:00:00Z') },
-    { associationId: own, name: 'Tidligere forestilling', status: 'Afsluttet', startDate: new Date('2026-03-01T00:00:00Z'), endDate: new Date('2026-04-01T00:00:00Z') },
-    { associationId: other, name: 'Anden forenings projekt', status: 'Aktivt', startDate: new Date('2027-03-01T00:00:00Z'), endDate: new Date('2027-04-01T00:00:00Z') },
+    { _id: ownId, associationId: own, name: 'Forårsforestilling', description: 'En beskrivelse', status: 'Aktivt', startDate: new Date('2027-03-01T00:00:00Z'), endDate: new Date('2027-04-15T00:00:00Z'), createdBy: adminId, createdAt: new Date('2026-01-01T00:00:00Z') },
+    { _id: completedId, associationId: own, name: 'Tidligere forestilling', description: '', status: 'Afsluttet', startDate: new Date('2026-03-01T00:00:00Z'), endDate: new Date('2026-04-01T00:00:00Z') },
+    { _id: otherId, associationId: other, name: 'Anden forenings projekt', description: 'Privat', status: 'Aktivt', startDate: new Date('2027-03-01T00:00:00Z'), endDate: new Date('2027-04-01T00:00:00Z') },
   ])
   const token = (role: 'associationAdmin' | 'propManager' | 'searchUser') => createAccessToken({
     userId: (role === 'associationAdmin' ? adminId : role === 'propManager' ? managerId : new ObjectId()).toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
@@ -132,8 +134,65 @@ test('rejects unauthorized and invalid creation without writing', async () => {
   assert.equal(await getDatabase().collection('projects').countDocuments(), count)
 })
 
+test('reads and edits active and completed projects for both roles while preserving metadata', async () => {
+  for (const [token, id, status] of [[adminToken, ownId, 'Aktivt'], [managerToken, completedId, 'Afsluttet']] as const) {
+    const url = `${baseUrl}/associations/current/projects/${id}`
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+    const before = await getDatabase().collection('projects').findOne({ _id: id })
+    const read = await fetch(url, { headers })
+    assert.equal(read.status, 200)
+    assert.equal(read.headers.get('cache-control'), 'private, no-store')
+    assert.equal(typeof ((await read.json()) as { project: { description: unknown } }).project.description, 'string')
+    const response = await fetch(url, { method: 'PATCH', headers, body: JSON.stringify({
+      name: '  Rettet forestilling ', description: '  Ny beskrivelse ', startDate: '2027-05-01', endDate: '2027-05-02',
+      status: 'Aktivt', associationId: other.toHexString(), createdBy: managerId.toHexString(),
+    }) })
+    assert.equal(response.status, 200)
+    const result = await response.json() as { project: { id: string; name: string; description: string; status: string } }
+    assert.equal(result.project.id, id.toHexString())
+    assert.equal(result.project.name, 'Rettet forestilling')
+    assert.equal(result.project.description, 'Ny beskrivelse')
+    assert.equal(result.project.status, status)
+    const saved = await getDatabase().collection('projects').findOne({ _id: id })
+    assert.ok(saved && before)
+    assert.ok(saved.associationId.equals(own))
+    assert.deepEqual(saved.createdBy, before.createdBy)
+    assert.deepEqual(saved.createdAt, before.createdAt)
+    assert.equal(saved.startDate.toISOString(), '2027-05-01T00:00:00.000Z')
+    assert.equal(saved.endDate.toISOString(), '2027-05-02T00:00:00.000Z')
+  }
+})
+
+test('blocks invalid, unauthorized and cross-association edits and reads', async () => {
+  const valid = { name: 'Projekt', description: '', startDate: '2027-01-01', endDate: '2027-01-02' }
+  const send = (id: string, method: 'GET' | 'PATCH', token?: string, body: unknown = valid) => fetch(`${baseUrl}/associations/current/projects/${id}`, {
+    method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    ...(method === 'PATCH' ? { body: JSON.stringify(body) } : {}),
+  })
+  const original = await getDatabase().collection('projects').findOne({ _id: otherId })
+  for (const method of ['GET', 'PATCH'] as const) {
+    assert.equal((await send(ownId.toHexString(), method)).status, 401)
+    assert.equal((await send(ownId.toHexString(), method, searchToken)).status, 403)
+    assert.equal((await send(otherId.toHexString(), method, adminToken)).status, 404)
+    assert.equal((await send('invalid', method, adminToken)).status, 404)
+    assert.equal((await send(new ObjectId().toHexString(), method, adminToken)).status, 404)
+  }
+  for (const invalid of [{ ...valid, name: ' ' }, { ...valid, startDate: '2027-02-29' }, { ...valid, endDate: '2026-01-01' }, { ...valid, description: 'x'.repeat(2001) }]) {
+    assert.equal((await send(ownId.toHexString(), 'PATCH', adminToken, invalid)).status, 400)
+  }
+  assert.deepEqual(await getDatabase().collection('projects').findOne({ _id: otherId }), original)
+})
+
 test('reports invalid project data explicitly', async () => {
   await getDatabase().collection('projects').updateOne({ _id: ownId }, { $set: { status: 'Ugyldig' } })
+  const before = await getDatabase().collection('projects').findOne({ _id: ownId })
+  const update = await fetch(`${baseUrl}/associations/current/projects/${ownId}`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Navn', description: '', startDate: '2027-01-01', endDate: '2027-01-02' }),
+  })
+  assert.equal(update.status, 500)
+  assert.deepEqual(await getDatabase().collection('projects').findOne({ _id: ownId }), before)
   const response = await fetch(`${baseUrl}/associations/current/projects`, { headers: { Authorization: `Bearer ${adminToken}` } })
   assert.equal(response.status, 500)
   assert.match((await response.json() as { error: string }).error, /ugyldige oplysninger/)

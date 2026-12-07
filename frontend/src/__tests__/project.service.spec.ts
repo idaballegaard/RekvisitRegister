@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createCurrentAssociationProject, getCurrentAssociationProjects, ProjectCreationUncertainError } from '../services/project.service'
+import { createCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, updateCurrentAssociationProject, ProjectCreationUncertainError, ProjectUpdateUncertainError } from '../services/project.service'
 import { UnauthorizedError } from '../services/auth.service'
 
 const project = {
@@ -78,5 +78,31 @@ describe('project service', () => {
     await expect(createCurrentAssociationProject(input)).rejects.toThrow('Ugyldigt navn')
     await expect(createCurrentAssociationProject(input)).rejects.toBeInstanceOf(UnauthorizedError)
     expect(sessionStorage.getItem('rekvisit-register.access-token')).toBeNull()
+  })
+
+  it('loads project details and updates a validated representation', async () => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    const detail = { ...project, description: 'Beskrivelse' }
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ project: detail })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ project: detail })))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(getCurrentAssociationProject(project.id)).resolves.toEqual(detail)
+    const input = { name: project.name, description: detail.description, startDate: project.startDate, endDate: project.endDate }
+    await expect(updateCurrentAssociationProject(project.id, input)).resolves.toEqual(detail)
+    expect(fetchMock).toHaveBeenLastCalledWith(`/api/associations/current/projects/${project.id}`, {
+      method: 'PATCH', headers: { Authorization: 'Bearer test-token', 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    })
+  })
+
+  it('rejects invalid details and reports ambiguous updates', async () => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ project })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ project: { ...project, description: 'wrong' } })))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(getCurrentAssociationProject(project.id)).rejects.toThrow('ugyldige projektoplysninger')
+    await expect(updateCurrentAssociationProject(project.id, { name: project.name, description: '', startDate: project.startDate, endDate: project.endDate })).rejects.toBeInstanceOf(ProjectUpdateUncertainError)
   })
 })

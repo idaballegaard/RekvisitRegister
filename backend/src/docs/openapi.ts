@@ -606,6 +606,49 @@ export const openApiDocument = {
         },
       },
     },
+    '/associations/current/projects/{projectId}': {
+      parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+      get: {
+        summary: 'Hent et projekt i brugerens forening til redigering',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Projekt med navn, beskrivelse, periode og status.',
+            content: { 'application/json': { schema: { type: 'object', required: ['project'], properties: {
+              project: { type: 'object', required: ['id', 'name', 'description', 'startDate', 'endDate', 'status'], properties: {
+                id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' },
+                startDate: { type: 'string', format: 'date' }, endDate: { type: 'string', format: 'date' },
+                status: { type: 'string', enum: ['Aktivt', 'Afsluttet'] },
+              } },
+            } } } },
+          },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '500': { description: 'Projektet kunne ikke læses eller indeholder ugyldige oplysninger.' },
+        },
+      },
+      patch: {
+        summary: 'Redigér et projekt i brugerens forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status og oprettelsesoplysninger ændres ikke.',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['name', 'description', 'startDate', 'endDate'], properties: {
+            name: { type: 'string', minLength: 1, maxLength: 120 },
+            description: { type: 'string', maxLength: 2000 },
+            startDate: { type: 'string', format: 'date' }, endDate: { type: 'string', format: 'date' },
+          },
+        } } } },
+        responses: {
+          '200': { description: 'Projektet er opdateret; svaret indeholder projektet med beskrivelse og status.' },
+          '400': { description: 'Projektoplysningerne er ugyldige.' },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '500': { description: 'Projektet kunne ikke opdateres.' },
+        },
+      },
+    },
     '/associations/current/loans': {
       get: {
         summary: 'Hent lån og udlån for den indloggede brugers forening',

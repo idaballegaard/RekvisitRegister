@@ -2,18 +2,20 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ProjectsView from '../views/admin/ProjectsView.vue'
 import { UnauthorizedError } from '../services/auth.service'
-import { ProjectCreationUncertainError } from '../services/project.service'
+import { ProjectCreationUncertainError, ProjectUpdateUncertainError } from '../services/project.service'
 
-const { load, create, replace } = vi.hoisted(() => ({ load: vi.fn(), create: vi.fn(), replace: vi.fn() }))
+const { load, create, detail, update, replace } = vi.hoisted(() => ({ load: vi.fn(), create: vi.fn(), detail: vi.fn(), update: vi.fn(), replace: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace }) }))
 vi.mock('../services/project.service', async (importOriginal) => ({
   ...await importOriginal<typeof import('../services/project.service')>(),
   getCurrentAssociationProjects: load,
   createCurrentAssociationProject: create,
+  getCurrentAssociationProject: detail,
+  updateCurrentAssociationProject: update,
 }))
 
 describe('project overview', () => {
-  afterEach(() => { load.mockReset(); create.mockReset(); replace.mockReset() })
+  afterEach(() => { load.mockReset(); create.mockReset(); detail.mockReset(); update.mockReset(); replace.mockReset() })
 
   it('filters by stored status and displays project periods', async () => {
     load.mockResolvedValue([
@@ -32,6 +34,73 @@ describe('project overview', () => {
     await finished!.trigger('click')
     expect(wrapper.text()).toContain('Tidligere')
     expect(wrapper.text()).not.toContain('Forår')
+  })
+
+  it('loads and updates a completed project without switching status tabs', async () => {
+    const project = { id: 'a'.repeat(24), name: 'Tidligere', description: 'Eksisterende', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Afsluttet' }
+    load.mockResolvedValueOnce([project]).mockResolvedValueOnce([{ ...project, name: 'Rettet' }])
+    detail.mockResolvedValue(project)
+    update.mockResolvedValue({ ...project, name: 'Rettet' })
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')!.trigger('click')
+    await wrapper.get('button[aria-label="Redigér projekt Tidligere"]').trigger('click')
+    await flushPromises()
+    expect(detail).toHaveBeenCalledWith(project.id)
+    expect(wrapper.get('#create-project-heading').text()).toBe('Redigér projekt')
+    expect((wrapper.get('#project-description').element as HTMLTextAreaElement).value).toBe('Eksisterende')
+    await wrapper.get('#project-name').setValue('Rettet')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(update).toHaveBeenCalledWith(project.id, { name: 'Rettet', description: 'Eksisterende', startDate: '2027-03-01', endDate: '2027-04-15' })
+    expect(wrapper.text()).toContain('Projektet er opdateret.')
+    expect(wrapper.text()).toContain('Rettet')
+    expect(wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')!.attributes('aria-pressed')).toBe('true')
+  })
+
+  it('offers retry when project details cannot be loaded', async () => {
+    const project = { id: 'a'.repeat(24), name: 'Projekt', description: 'Beskrivelse', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt' }
+    load.mockResolvedValue([project])
+    detail.mockRejectedValueOnce(new Error('Netværksfejl')).mockResolvedValueOnce(project)
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.get('button[aria-label="Redigér projekt Projekt"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Netværksfejl')
+    expect(wrapper.find('form').exists()).toBe(false)
+    await wrapper.findAll('button').find((button) => button.text() === 'Prøv igen')!.trigger('click')
+    await flushPromises()
+    expect((wrapper.get('#project-name').element as HTMLInputElement).value).toBe('Projekt')
+  })
+
+  it('prevents retry after an uncertain edit and reloads the overview on return', async () => {
+    const project = { id: 'a'.repeat(24), name: 'Projekt', description: 'Beskrivelse', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt' }
+    load.mockResolvedValue([project])
+    detail.mockResolvedValue(project)
+    update.mockRejectedValue(new ProjectUpdateUncertainError())
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.get('button[aria-label="Redigér projekt Projekt"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('kunne ikke bekræftes')
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('form').trigger('submit')
+    expect(update).toHaveBeenCalledTimes(1)
+    await wrapper.findAll('button').find((button) => button.text() === 'Annuller')!.trigger('click')
+    await flushPromises()
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('redirects to login when project details cannot be authorized', async () => {
+    load.mockResolvedValue([{ id: 'a'.repeat(24), name: 'Projekt', startDate: '2027-03-01', endDate: '2027-04-15', status: 'Aktivt' }])
+    detail.mockRejectedValue(new UnauthorizedError())
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.get('button[aria-label="Redigér projekt Projekt"]').trigger('click')
+    await flushPromises()
+    expect(replace).toHaveBeenCalledWith({ name: 'login' })
   })
 
   it('opens the creation form and returns to the selected overview without saving', async () => {
