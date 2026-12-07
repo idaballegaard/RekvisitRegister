@@ -1708,6 +1708,9 @@ describe('AdminView', () => {
     expect(fetchMock).toHaveBeenLastCalledWith('/api/associations/current/projects', {
       headers: { Authorization: 'Bearer current-test-token' },
     })
+    await wrapper.findAll('button').find((button) => button.text().includes('+ Opret projekt'))!.trigger('click')
+    expect(wrapper.get('#create-project-heading').text()).toBe('Opret projekt')
+    expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined()
   })
 
   it('opens the projects tab from a direct admin link', async () => {

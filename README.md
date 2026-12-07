@@ -21,7 +21,7 @@ Rekvisitter med lån, der afventer svar eller er godkendt, kan ikke slettes. Ved
 
 Foreningsansvarlige og rekvisitansvarlige kan se deres egen forenings projekter i adminpanelet. Backend læser `projects` via `GET /associations/current/projects` og filtrerer efter foreningen i brugerens login. Fanerne bruger de gemte statusser `Aktivt` og `Afsluttet`; slutdatoen ændrer ikke status automatisk. Ugyldige projektoplysninger vises som en fejl.
 
-Oprettelse, redigering og tilknytning af rekvisitter er endnu ikke implementeret; knapperne til oprettelse og rekvisitliste er derfor deaktiverede.
+Oprettelsesformularen kan åbnes, men lagring af projekter er endnu ikke implementeret, og indtastede oplysninger gemmes ikke. Redigering og tilknytning af rekvisitter er heller ikke implementeret; knapperne til at gemme og åbne rekvisitlisten er derfor deaktiverede.
 
 ## Første bruger og forening
 

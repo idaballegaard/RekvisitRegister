@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import ProjectForm from '../../components/admin/ProjectForm.vue'
 import { UnauthorizedError } from '../../services/auth.service'
 import { getCurrentAssociationProjects, type AssociationProject } from '../../services/project.service'
 
@@ -9,7 +10,15 @@ const projects = ref<AssociationProject[]>([])
 const selectedStatus = ref<AssociationProject['status']>('Aktivt')
 const isLoading = ref(true)
 const errorMessage = ref('')
+const isCreating = ref(false)
+const createButton = ref<HTMLButtonElement | null>(null)
 const visibleProjects = computed(() => projects.value.filter((project) => project.status === selectedStatus.value))
+
+async function closeForm(): Promise<void> {
+  isCreating.value = false
+  await nextTick()
+  createButton.value?.focus()
+}
 
 async function loadProjects(): Promise<void> {
   isLoading.value = true
@@ -37,13 +46,14 @@ onMounted(loadProjects)
 </script>
 
 <template>
-  <section class="py-10" aria-labelledby="projects-heading">
+  <ProjectForm v-if="isCreating" @cancel="closeForm" />
+  <section v-else class="py-10" aria-labelledby="projects-heading">
     <div class="flex flex-wrap items-center justify-between gap-5">
       <div>
         <h2 id="projects-heading" class="text-xl font-bold text-brand">Projekter</h2>
         <p class="mt-3 text-base text-gray-medium">Saml rekvisitter til foreningens forestillinger og andre projekter.</p>
       </div>
-      <button type="button" disabled title="Oprettelse af projekter kommer senere" class="rounded bg-gray-200 px-5 py-3 font-semibold text-gray-medium disabled:cursor-not-allowed">
+      <button ref="createButton" type="button" class="rounded bg-brand px-5 py-3 font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="isCreating = true">
         + Opret projekt
       </button>
     </div>
