@@ -1,0 +1,277 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import StyledDropdown from '../components/StyledDropdown.vue'
+import StyledDatePicker from '../components/StyledDatePicker.vue'
+import PropCard from '../components/PropCard.vue'
+import {
+  getAssociationDirectory,
+  searchPublicProps,
+  type AssociationDirectoryEntry,
+  type PublicPropSearchResult,
+} from '../services/association.service'
+import { UnauthorizedError } from '../services/auth.service'
+
+const router = useRouter()
+const searchQuery = ref('')
+const associationId = ref('')
+const fromDate = ref('')
+const toDate = ref('')
+const datePickerResetKey = ref(0)
+const hasSearched = ref(false)
+const associations = ref<AssociationDirectoryEntry[]>([])
+const associationOptions = computed(() => [
+  { value: '', label: 'Alle foreninger' },
+  ...associations.value.map(({ id, name }) => ({ value: id, label: name })),
+])
+const isLoadingAssociations = ref(true)
+const associationsError = ref('')
+const results = ref<PublicPropSearchResult[]>([])
+const isSearching = ref(false)
+const searchError = ref('')
+const searchValidationError = ref('')
+let searchRequestId = 0
+
+async function loadAssociations(): Promise<void> {
+  isLoadingAssociations.value = true
+  associationsError.value = ''
+  try {
+    associations.value = await getAssociationDirectory()
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login', query: { redirect: '/' } })
+      return
+    }
+    associationsError.value = error instanceof Error
+      ? error.message
+      : 'Foreningerne kunne ikke hentes.'
+  } finally {
+    isLoadingAssociations.value = false
+  }
+}
+
+onMounted(loadAssociations)
+
+async function submitSearch(): Promise<void> {
+  searchValidationError.value = ''
+  searchError.value = ''
+  if (!searchQuery.value && !associationId.value) {
+    searchValidationError.value = 'Skriv et søgeord, eller vælg en forening.'
+    return
+  }
+  if (Boolean(fromDate.value) !== Boolean(toDate.value)) {
+    searchValidationError.value = 'Vælg både fra- og til-dato for at søge på ledighed.'
+    return
+  }
+  if (fromDate.value && toDate.value && fromDate.value > toDate.value) {
+    searchValidationError.value = 'Til-datoen skal være samme dag som eller efter fra-datoen.'
+    return
+  }
+
+  const requestId = ++searchRequestId
+  hasSearched.value = true
+  isSearching.value = true
+  results.value = []
+  try {
+    const searchResults = await searchPublicProps({
+      ...(searchQuery.value ? { q: searchQuery.value } : {}),
+      ...(associationId.value ? { associationId: associationId.value } : {}),
+      ...(fromDate.value ? { fromDate: fromDate.value, toDate: toDate.value } : {}),
+    })
+    if (requestId === searchRequestId) {
+      results.value = searchResults
+    }
+  } catch (error) {
+    if (requestId !== searchRequestId) return
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login', query: { redirect: '/' } })
+      return
+    }
+    searchError.value = error instanceof Error
+      ? error.message
+      : 'Søgningen kunne ikke gennemføres.'
+  } finally {
+    if (requestId === searchRequestId) {
+      isSearching.value = false
+    }
+  }
+}
+
+function openProp(propId: string): void {
+  void router.push({ name: 'search-prop-detail', params: { propId } })
+}
+
+function resetSearch(): void {
+  searchRequestId++
+  searchQuery.value = ''
+  associationId.value = ''
+  fromDate.value = ''
+  toDate.value = ''
+  datePickerResetKey.value++
+  hasSearched.value = false
+  isSearching.value = false
+  results.value = []
+  searchError.value = ''
+  searchValidationError.value = ''
+}
+</script>
+
+<template>
+  <div class="flex-1 bg-white font-sans text-gray-dark">
+    <main class="mx-auto w-full max-w-[1440px] px-5 pt-14 pb-10 sm:px-8 max-[700px]:pt-9">
+      <header class="mb-7">
+        <p class="mb-3 text-sm font-bold tracking-[0.16em] text-brand uppercase">
+          Foreningernes fælles register
+        </p>
+        <h1 class="text-3xl leading-tight font-bold max-[540px]:text-2xl">
+          Find rekvisitter til din næste forestilling
+        </h1>
+        <p class="mt-2 text-lg text-gray-medium max-[540px]:text-base">
+          Søg på tværs af foreningerne, og find det, du mangler.
+        </p>
+      </header>
+
+      <form class="max-w-[900px]" @submit.prevent="submitSearch">
+        <div class="mb-4">
+          <label for="prop-search" class="mb-2 block text-base font-bold">
+            Hvad leder du efter?
+          </label>
+          <div class="flex items-end gap-3 max-[540px]:flex-col max-[540px]:items-stretch">
+            <div class="relative flex-1">
+              <svg
+                class="absolute top-1/2 left-5 size-5 -translate-y-1/2 text-gray-medium"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                aria-hidden="true"
+              >
+                <circle cx="10.8" cy="10.8" r="6.8" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
+              <input
+                id="prop-search"
+                v-model.trim="searchQuery"
+                class="h-14 w-full rounded-md border border-gray-light bg-white pr-4 pl-14 text-lg focus-visible:outline-2 focus-visible:outline-brand"
+                type="search"
+                autocomplete="off"
+                placeholder="Søg fx efter en stol, kuffert eller lampe"
+              />
+            </div>
+            <button
+              class="h-14 shrink-0 rounded-md bg-brand px-8 text-lg font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-70 max-[540px]:w-full"
+              type="submit"
+              :disabled="isSearching"
+              :aria-busy="isSearching"
+            >
+              {{ isSearching ? 'Søger…' : 'Søg' }}
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 max-[700px]:grid-cols-1">
+          <div class="grid min-w-0 content-start gap-2 text-base font-bold">
+            <label for="association-filter">Forening</label>
+            <StyledDropdown
+              id="association-filter"
+              label="Forening"
+              v-model="associationId"
+              :options="associationOptions"
+              :disabled="isLoadingAssociations || !!associationsError"
+              :busy="isLoadingAssociations"
+              size="medium"
+            />
+          </div>
+          <div class="grid min-w-0 content-start gap-2 text-base font-bold">
+            <label for="from-date">Fra dato <span class="font-normal text-gray-medium">(valgfrit)</span></label>
+            <StyledDatePicker
+              :key="`from-${datePickerResetKey}`"
+              id="from-date"
+              v-model="fromDate"
+              label="Fra dato"
+              size="medium"
+            />
+          </div>
+          <div class="grid min-w-0 content-start gap-2 text-base font-bold">
+            <label for="to-date">Til dato <span class="font-normal text-gray-medium">(valgfrit)</span></label>
+            <StyledDatePicker
+              :key="`to-${datePickerResetKey}`"
+              id="to-date"
+              v-model="toDate"
+              label="Til dato"
+              size="medium"
+            />
+          </div>
+        </div>
+        <p v-if="searchValidationError" class="mt-3 text-sm text-brand" role="alert">
+          {{ searchValidationError }}
+        </p>
+        <p v-if="associationsError" class="mt-3 flex items-center gap-3 text-sm text-brand" role="alert">
+          <span>{{ associationsError }}</span>
+          <button
+            class="cursor-pointer border-0 bg-transparent p-0 text-brand underline underline-offset-2"
+            type="button"
+            @click="loadAssociations"
+          >
+            Prøv igen
+          </button>
+        </p>
+
+        <div class="mt-4 flex items-center justify-between gap-4 text-sm text-gray-medium max-[540px]:items-start">
+          <p>Vælg begge datoer for kun at se rekvisitter, der er ledige i perioden.</p>
+          <button
+            class="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            type="button"
+            @click="resetSearch"
+          >
+            Nulstil
+          </button>
+        </div>
+      </form>
+
+      <section class="mt-10 border-t border-[#e2e0e0] pt-8" aria-labelledby="results-heading">
+        <h2 id="results-heading" class="sr-only">Søgeresultater</h2>
+        <p v-if="isSearching" class="py-8 text-center text-base text-gray-medium" role="status">
+          Søger efter rekvisitter…
+        </p>
+        <p v-else-if="searchError" class="py-8 text-center text-base text-brand" role="alert">
+          {{ searchError }}
+        </p>
+        <p v-else-if="hasSearched && results.length === 0" class="py-8 text-center text-base text-gray-medium" role="status">
+          Ingen rekvisitter matcher søgningen.
+        </p>
+        <div v-else-if="hasSearched" aria-live="polite">
+          <p v-if="results.length === 50" class="mb-5 text-base text-gray-medium">
+            Viser de første 50 resultater.
+          </p>
+          <p v-else class="mb-5 text-base text-gray-medium">
+            {{ results.length }} {{ results.length === 1 ? 'rekvisit fundet' : 'rekvisitter fundet' }}
+          </p>
+          <ul
+            class="grid auto-rows-fr grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+            aria-label="Søgeresultater"
+          >
+            <li
+              v-for="prop in results"
+              :key="prop.id"
+            >
+              <PropCard
+                clickable
+                :prop-id="prop.id"
+                :name="prop.name"
+                :description="prop.description"
+                :image-id="prop.imageIds[0]"
+                image-source="search"
+                :association-name="prop.association.name"
+                @select="openProp(prop.id)"
+              />
+            </li>
+          </ul>
+        </div>
+        <p v-else class="py-8 text-center text-base text-gray-medium">
+          Rekvisitter på tværs af foreningerne vises her.
+        </p>
+      </section>
+    </main>
+  </div>
+</template>

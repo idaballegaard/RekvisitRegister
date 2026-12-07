@@ -1,0 +1,207 @@
+import { rateLimit } from 'express-rate-limit'
+import { Router, raw } from 'express'
+import {
+  getCurrentAssociation,
+  getCurrentAssociationProps,
+  getAssociations,
+  getAssociationsOverview,
+  postCurrentAssociationProp,
+  patchCurrentAssociationProp,
+  deleteCurrentAssociationProp,
+  patchCurrentAssociation,
+  patchCurrentAssociationStorageLocation,
+  deleteCurrentAssociationStorageLocation,
+  postCurrentAssociationStorageLocation,
+} from '../controllers/association.controller.ts'
+import { requireAuthentication, requirePermission } from '../middleware/auth.middleware.ts'
+import { PERMISSIONS } from '../models/user.model.ts'
+import { deleteImage, getImage, getSearchImage, imageErrorHandler, uploadImage } from '../controllers/prop-image.controller.ts'
+import {
+  deleteCurrentPropReservation,
+  getCurrentPropReservations,
+  postCurrentPropReservation,
+} from '../controllers/reservation.controller.ts'
+import {
+  getCurrentAssociationUsers,
+  postCurrentAssociationUser,
+  postCurrentAssociationUserInvitation,
+} from '../controllers/association-user.controller.ts'
+import { getCurrentAssociationLoan, getCurrentAssociationLoans, patchCurrentAssociationLoan, postPublicPropLoanRequest } from '../controllers/loan.controller.ts'
+import { getPublicPropSearchResults } from '../controllers/public-prop-search.controller.ts'
+import { getPublicPropDetailById } from '../controllers/public-prop-detail.controller.ts'
+
+const associationRouter = Router()
+const publicPropSearchRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_request, response) => {
+    response.status(429).json({ error: 'For mange søgninger. Prøv igen senere.' })
+  },
+})
+const publicPropLoanRequestRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (_request, response) => {
+    response.status(429).json({ error: 'For mange låneanmodninger. Prøv igen senere.' })
+  },
+})
+
+associationRouter.get(
+  '/props/search',
+  requireAuthentication,
+  publicPropSearchRateLimit,
+  getPublicPropSearchResults,
+)
+associationRouter.get('/associations', requireAuthentication, getAssociations)
+associationRouter.get('/associations/overview', requireAuthentication, getAssociationsOverview)
+associationRouter.get(
+  '/props/:propId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  getPublicPropDetailById,
+)
+associationRouter.post(
+  '/props/:propId/loans',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.REQUEST_LOANS),
+  publicPropLoanRequestRateLimit,
+  postPublicPropLoanRequest,
+)
+associationRouter.get(
+  '/props/:propId/images/:imageId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  getSearchImage,
+  imageErrorHandler,
+)
+associationRouter.get('/associations/current', requireAuthentication, getCurrentAssociation)
+associationRouter.get(
+  '/associations/current/loans',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.VIEW_LOANS),
+  getCurrentAssociationLoans,
+)
+associationRouter.get(
+  '/associations/current/loans/:loanId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.VIEW_LOANS),
+  getCurrentAssociationLoan,
+)
+associationRouter.patch(
+  '/associations/current/loans/:loanId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.VIEW_LOANS),
+  patchCurrentAssociationLoan,
+)
+associationRouter.get(
+  '/associations/current/users',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.CREATE_ASSOCIATION_USERS),
+  getCurrentAssociationUsers,
+)
+associationRouter.post(
+  '/associations/current/users',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.CREATE_ASSOCIATION_USERS),
+  postCurrentAssociationUser,
+)
+associationRouter.post(
+  '/associations/current/users/:userId/invitation',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.CREATE_ASSOCIATION_USERS),
+  postCurrentAssociationUserInvitation,
+)
+associationRouter.get(
+  '/associations/current/props',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  getCurrentAssociationProps,
+)
+associationRouter.post(
+  '/associations/current/props',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
+  postCurrentAssociationProp,
+)
+associationRouter.post(
+  '/associations/current/props/:propId/images',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
+  raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: 5 * 1024 * 1024 }),
+  uploadImage,
+  imageErrorHandler,
+)
+associationRouter.get(
+  '/associations/current/props/:propId/images/:imageId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  getImage,
+  imageErrorHandler,
+)
+associationRouter.delete(
+  '/associations/current/props/:propId/images/:imageId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
+  deleteImage,
+  imageErrorHandler,
+)
+associationRouter.patch(
+  '/associations/current/props/:propId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
+  patchCurrentAssociationProp,
+)
+associationRouter.delete(
+  '/associations/current/props/:propId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
+  deleteCurrentAssociationProp,
+)
+associationRouter.get(
+  '/associations/current/props/:propId/reservations',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
+  getCurrentPropReservations,
+)
+associationRouter.post(
+  '/associations/current/props/:propId/reservations',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
+  postCurrentPropReservation,
+)
+associationRouter.delete(
+  '/associations/current/props/:propId/reservations/:reservationId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
+  deleteCurrentPropReservation,
+)
+associationRouter.patch(
+  '/associations/current',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_ASSOCIATION),
+  patchCurrentAssociation,
+)
+associationRouter.post(
+  '/associations/current/storage-locations',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_ASSOCIATION),
+  postCurrentAssociationStorageLocation,
+)
+associationRouter.patch(
+  '/associations/current/storage-locations/:locationId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_ASSOCIATION),
+  patchCurrentAssociationStorageLocation,
+)
+associationRouter.delete(
+  '/associations/current/storage-locations/:locationId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_ASSOCIATION),
+  deleteCurrentAssociationStorageLocation,
+)
+
+export default associationRouter

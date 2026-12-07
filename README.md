@@ -11,6 +11,11 @@ Backend forbinder til MongoDB via værdier i `backend/.env`.
 5. Start backend med `npm --prefix backend run start-dev`. Når terminalen melder, at den er forbundet, kan du kontrollere forbindelsen på `http://localhost:3000/health`.
 
 Et vellykket health-check svarer med `{"status":"ok","database":"connected"}`.
+Reservationer, sletning af rekvisitter, afgørelser og aflevering af lån, brugeroprettelse og oprettelse af den første administrator bruger MongoDB-transaktioner, så databasen skal understøtte transaktioner (for eksempel MongoDB Atlas eller en lokal replica set). Godkendte lån og reservationer for samme rekvisit kan ikke overlappe, heller ikke på start- eller slutdagen. Når lånerforeningens foreningsansvarlige markerer et godkendt lån som afleveret, frigives rekvisitten straks uden bekræftelse fra ejerforeningen.
+
+Lånerforeningens foreningsansvarlige og rekvisitansvarlige kan annullere lån, som afventer svar eller er godkendt. Ved annullering af et godkendt lån frigives rekvisitten straks.
+
+Rekvisitter med lån, der afventer svar eller er godkendt, kan ikke slettes. Ved sletning af en rekvisit med afsluttede lån gemmes dens aktuelle navn på lånene, så historikken fortsat kan vises. Sletning og lagring af navnene sker i en MongoDB-transaktion.
 
 ## Første bruger og forening
 
@@ -21,16 +26,39 @@ INITIAL_ASSOCIATION_NAME=Esbjerg Amatørteater Råd
 INITIAL_ADMIN_FIRST_NAME=Fornavn
 INITIAL_ADMIN_LAST_NAME=Efternavn
 INITIAL_ADMIN_USERNAME=admin
+INITIAL_ADMIN_EMAIL=admin@example.dk
 INITIAL_ADMIN_PASSWORD=brug-en-unik-adgangssætning-på-mindst-12-tegn
 ```
 
-Kør derefter `npm --prefix backend run bootstrap:admin` én gang. Scriptet opretter foreningen og den første bruger i en transaktion. Det stopper, hvis databasen allerede indeholder en forening eller en bruger. Adgangskoden gemmes som bcrypt-hash; brugernavne normaliseres til små bogstaver og skal være globalt unikke. Fjern `INITIAL_ADMIN_PASSWORD` og de øvrige `INITIAL_ADMIN_*`-værdier fra `.env`, når oprettelsen er gennemført.
+Kør derefter `npm --prefix backend run bootstrap:admin` én gang. Scriptet opretter foreningen og den første bruger i en transaktion. Det stopper, hvis databasen allerede indeholder en forening eller en bruger. E-mail er påkrævet, trimmes og gemmes med små bogstaver; e-mailadresser skal være unikke (uden forskel på store og små bogstaver). Backend opretter et unikt indeks ved opstart og stopper med en fejl, hvis eksisterende brugere har dublerede e-mailadresser. Adgangskoden gemmes som bcrypt-hash; brugernavne normaliseres til små bogstaver og skal være globalt unikke. Fjern `INITIAL_ADMIN_PASSWORD` og de øvrige `INITIAL_ADMIN_*`-værdier fra `.env`, når oprettelsen er gennemført.
 
-Brugerens dokument indeholder `firstName`, `lastName`, `userName`, `passwordHash`, `role` og `associationId`. Adgangskoden skal være gemt som bcrypt-hash; en adgangskode indsat som almindelig tekst kan ikke bruges til login. De interne roller er `associationAdmin`, `propManager` og `searchUser`. Rolle-rettighederne er defineret i `backend/src/models/user.model.ts`.
+Brugerens dokument indeholder `firstName`, `lastName`, `userName`, `email`, `passwordHash`, `role` og `associationId`. E-mail kan ses og opdateres på profilsiden. Adgangskoden skal være gemt som bcrypt-hash; en adgangskode indsat som almindelig tekst kan ikke bruges til login. De interne roller er `associationAdmin`, `propManager` og `searchUser`. Rolle-rettighederne er defineret i `backend/src/models/user.model.ts`.
+
+### Foreningsansvarlig til en eksisterende forening
+
+Kontrollér først, at `MONGODB_URI` og `MONGODB_DB_NAME` i `backend/.env` peger på den ønskede Atlas-database. Kør i en interaktiv terminal:
+
+```sh
+npm --prefix backend run create:association-admin
+```
+
+Scriptet viser server og databasenavn og beder om bekræftelse før forbindelsen. Forbindelsen kan oprette manglende databaseindekser. Vælg derefter foreningen ved hjælp af dens id, indtast brugerens oplysninger og bekræft oprettelsen. Adgangskoden indtastes to gange uden at blive vist og gemmes kun som bcrypt-hash; den skal være 12–72 UTF-8 bytes. Brugernavn og e-mail skal være unikke. Gentag kommandoen for hver bruger. E-mailen er ikke bekræftet automatisk; brugeren kan bekræfte den på profilsiden. Del ikke adgangskoder eller databaseforbindelsen.
+
+## Foreningsoversigt
+
+Indloggede brugere kan åbne **Teaterforeninger** i navigationen eller **Find din forening** i footeren. Oversigten henter foreningernes kontaktoplysninger og tilknyttede lageradresser fra den konfigurerede database. Manglende kontaktoplysninger og foreninger uden lageradresser vises særskilt. Lageradresser kan foldes ud for hver forening. Foreningslisten til søgefilteret returnerer fortsat kun id og navn.
+
+Hvis en lagerreference er ugyldig eller peger på en manglende eller ugyldig adresse, vises de øvrige oplysninger fortsat, og oversigten advarer ved den berørte forening. Backend logger forenings-id og lageradresse-id, når det findes, så dataene kan rettes.
+
+Ugyldige kontaktoplysninger skjules, mens eventuelle gyldige kontaktfelter og den øvrige oversigt fortsat vises. Den berørte forening markeres med en advarsel, og backend logger foreningens id. En forening uden kontaktperson vises fortsat med “Ikke oplyst”.
+
+Hvis et foreningsnavn mangler eller er ugyldigt, vises foreningen stadig med teksten “Foreningens navn er ikke tilgængeligt”. Backend logger foreningens id, så navnet kan rettes i databasen.
 
 ## Login
 
 Sæt `AUTH_TOKEN_SECRET` i `backend/.env` til en tilfældig hemmelighed på mindst 32 bytes. Du kan generere en med `openssl rand -base64 32`. Hold værdien hemmelig, og skift den ikke, mens aktive tokens stadig skal virke. Login-endpointet accepterer JSON med `userName` og `password`:
+
+Glemt adgangskode bruger SMTP. Sæt `FRONTEND_BASE_URL` til webappens offentlige URL, og udfyld `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` og `SMTP_FROM` i `backend/.env`. Brug SMTP-udbyderens app-adgangskode/API-adgangskode, ikke en personlig konto-adgangskode. Værdierne fra `.env.example` er kun eksempler; funktionen kan ikke sende mails, før SMTP er konfigureret. Lokalt skal `FRONTEND_BASE_URL` pege på Vite-adressen (typisk `http://localhost:5173`, eller `http://localhost:5174` hvis Vite vælger den port).
 
 Start backend lokalt med `npm --prefix backend run start-dev`, og åbn `http://localhost:3000/api-docs` for Swagger UI. Brug `POST /auth/login` med brugerens almindelige adgangskode (ikke bcrypt-hashen) for at prøve login mod den konfigurerede database. Klik **Authorize** og indsæt `accessToken`-værdien fra svaret for derefter at prøve `GET /auth/me`. Swagger UI er kun aktiveret uden for `NODE_ENV=production`. Brug kun testkonti til manuel afprøvning, og del ikke tokens.
 
@@ -56,6 +84,38 @@ router.post(
 
 Middleware svarer med `401` uden gyldigt login og `403`, hvis brugerens rolle mangler rettigheden. Projektet har endnu ingen rekvisit- eller andre forretningsruter; de skal tilføjes og beskyttes, når funktionerne implementeres.
 
+En indlogget bruger kan skifte adgangskode med `PATCH /auth/password`. Kaldet kræver den nuværende adgangskode og en ny adgangskode på 12-72 UTF-8 bytes. JWT-tokenet bliver ikke tilbagekaldt ved skiftet; aktive tokens udløber fortsat efter deres normale 15 minutter.
+
+På profilsiden kan brugeren sende et e-mailbekræftelseslink til sin adresse. Først når linket er bekræftet, kan adressen bruges til nulstilling af adgangskode. Eksisterende adresser regnes som ubekræftede, indtil brugeren følger bekræftelseslinket. Bekræftelseslinks udløber efter 24 timer og kan kun bruges én gang. På login-siden kan brugeren derefter anmode om nulstillingslink via sin bekræftede e-mailadresse. Nulstillingslinket udløber efter 30 minutter og kan kun bruges én gang. Der sættes en ny adgangskode på 12-72 UTF-8 bytes; allerede udstedte JWT-token udløber fortsat efter deres normale 15 minutter.
+
 ## Backend med TypeScript
 
-Backendens TypeScript-kildekode ligger i `backend/src/` og er opdelt i `config`, `controllers`, `models`, `repositories`, `routes`, `services` og `scripts`. Start udviklingsserveren med `npm --prefix backend run start-dev`, byg med `npm --prefix backend run build`, og kør tests med `npm --prefix backend test`. Auth-integrationstestene bruger en isoleret MongoDB Memory Server og forbinder ikke til din konfigurerede database; første testkørsel kan hente en MongoDB-binary.
+Backendens TypeScript-kildekode ligger i `backend/src/` og er opdelt i `config`, `controllers`, `models`, `repositories`, `routes`, `services` og `scripts`. Start udviklingsserveren med `npm --prefix backend run start-dev`, byg med `npm --prefix backend run build`, og kør tests med `npm --prefix backend test`. Auth-integrationstestene bruger en isoleret MongoDB Memory replica set og forbinder ikke til din konfigurerede database; første testkørsel kan hente en MongoDB-binary.
+
+## Rekvisitbilleder lokalt
+
+Billeder gemmes som filer i `~/.rekvisit-register/images`. Stien kan ændres med
+`PROP_IMAGE_DIR` i `backend/.env`; den skal være absolut og pege på en privat mappe
+uden for projektet. Backend opretter mappen ved første upload. Sørg for, at den kun
+er tilgængelig for backendens bruger og ikke udstilles som en offentlig webmappe.
+MongoDB gemmer billed-id'er og rækkefølge på rekvisitten. Sikkerhedskopiér både
+databasen og billedmappen; en databasebackup indeholder ikke billedfilerne.
+
+Foreningsansvarlige og rekvisitansvarlige kan oprette en rekvisit via **Egne
+rekvisitter → Tilføj rekvisit**. Foreningen skal først have mindst én lageradresse. Billeder kan vælges
+under oprettelsen og uploades, når rekvisitten er oprettet. Hvis en upload fejler,
+er rekvisitten stadig gemt; kontrollér billederne på detaljesiden og tilføj eventuelt
+manglende billeder via **Redigér**. Billeder kan også tilføjes senere.
+
+Under **Brugere** kan foreningsansvarlige invitere rekvisitansvarlige og søgebrugere.
+Den inviterede får et engangslink, der udløber efter 24 timer, og vælger selv sin
+adgangskode. Uafsluttede invitationer kan sendes igen fra brugerlisten.
+
+Foreningsansvarlige og rekvisitansvarlige kan tilføje op til 10 billeder pr. rekvisit
+og fjerne dem igen.
+JPEG, PNG og WebP på op til 5 MiB pr. fil accepteres. Serveren kontrollerer filens
+indhold, afviser animerede billeder og billeder over 40 millioner pixels og gemmer en
+genkodet WebP uden billedmetadata. Upload og sletning kræver en foreningsansvarlig
+eller rekvisitansvarlig;
+hentning kræver login og adgang til rekvisitter i samme forening. Det første billede
+vises på rekvisitkortet.

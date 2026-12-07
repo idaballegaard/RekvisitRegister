@@ -1,0 +1,199 @@
+import { expect, test, type Page } from '@playwright/test'
+import { createServer, type ViteDevServer } from 'vite'
+import { startLoanJourneyBackend, testPassword } from '../../backend/test-support/loan-journey.ts'
+import { danishDate } from '../../backend/src/services/danish-date.ts'
+
+let backend: Awaited<ReturnType<typeof startLoanJourneyBackend>>
+let vite: ViteDevServer
+let baseUrl: string
+const startDate = new Date(`${danishDate()}T00:00:00.000Z`)
+startDate.setUTCDate(startDate.getUTCDate() + 60)
+const endDate = new Date(startDate)
+endDate.setUTCDate(endDate.getUTCDate() + 2)
+const inputFormat = new Intl.DateTimeFormat('da-DK', {
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
+})
+const displayFormat = new Intl.DateTimeFormat('da-DK', {
+  day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+})
+
+test.beforeAll(async () => {
+  backend = await startLoanJourneyBackend()
+  try {
+    vite = await createServer({
+      server: {
+        host: '127.0.0.1', port: 0,
+        proxy: { '/api': { target: backend.url, changeOrigin: true, rewrite: (path) => path.replace(/^\/api/, '') } },
+      },
+    })
+    await vite.listen()
+    const address = vite.httpServer?.address()
+    if (!address || typeof address === 'string') throw new Error('Frontendens testserver startede ikke.')
+    baseUrl = `http://127.0.0.1:${address.port}`
+  } catch (error) {
+    await vite?.close()
+    await backend.stop()
+    throw error
+  }
+})
+
+test.afterAll(async () => {
+  try {
+    await vite?.close()
+  } finally {
+    await backend?.stop()
+  }
+})
+
+test.beforeEach(async () => {
+  await backend.clearLoans()
+})
+
+async function submitLogin(page: Page, userName: string) {
+  await page.getByLabel('Brugernavn').fill(userName)
+  await page.getByLabel('Adgangskode', { exact: true }).fill(testPassword)
+  await page.getByRole('button', { name: 'Log ind', exact: true }).click()
+  await expect(page).toHaveURL(`${baseUrl}/`)
+  await expect(page.getByRole('heading', { name: 'Find rekvisitter til din næste forestilling' })).toBeVisible()
+}
+
+async function login(page: Page, userName: string) {
+  await page.goto(`${baseUrl}/login`)
+  await submitLogin(page, userName)
+}
+
+test('association overview loads real association and storage data', async ({ page }) => {
+  await login(page, 'journey.borrower')
+  await page.getByRole('link', { name: 'Teaterforeninger' }).click()
+  await expect(page).toHaveURL(`${baseUrl}/associations`)
+  await expect(page.getByText('2 foreninger')).toBeVisible()
+  const owner = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Ejerforeningen' }) })
+  await owner.getByText('Lageradresser (1)').click()
+  await expect(owner.getByText('Teatergade 2')).toBeVisible()
+  const borrower = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Lånerforeningen' }) })
+  await expect(borrower.getByText('Din forening')).toBeVisible()
+})
+
+test('association overview remains available when own association has no valid name', async ({ page }) => {
+  await login(page, 'journey.borrower')
+  await backend.setBorrowerName(null)
+  try {
+    await page.getByRole('link', { name: 'Teaterforeninger' }).click()
+    await expect(page.getByText('2 foreninger')).toBeVisible()
+    const ownAssociation = page.locator('article').filter({
+      has: page.getByRole('heading', { name: 'Foreningens navn er ikke tilgængeligt' }),
+    })
+    await expect(ownAssociation.getByText('Din forening')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Ejerforeningen' })).toBeVisible()
+  } finally {
+    await backend.setBorrowerName('Lånerforeningen')
+  }
+})
+
+for (const width of [1440, 390]) {
+  test(`real backend: search, request and approval at ${width}px`, async ({ browser }) => {
+    const borrowerContext = await browser.newContext({ viewport: { width, height: 900 } })
+    const ownerContext = await browser.newContext({ viewport: { width, height: 900 } })
+    try {
+      const borrower = await borrowerContext.newPage()
+      const owner = await ownerContext.newPage()
+      await login(borrower, 'journey.borrower')
+      await borrower.getByLabel('Hvad leder du efter?').fill('træstol')
+      await borrower.getByRole('button', { name: 'Søg', exact: true }).click()
+      await borrower.getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).click()
+      await expect(borrower).toHaveURL(`${baseUrl}/props/${backend.propId}`)
+      await expect(borrower.getByRole('heading', { name: 'Rejsens træstol' })).toBeVisible()
+      expect(await borrower.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+
+      const from = borrower.getByLabel('Fra dato', { exact: true })
+      const to = borrower.getByLabel('Til dato', { exact: true })
+      await from.fill(inputFormat.format(startDate))
+      await from.press('Tab')
+      await to.fill(inputFormat.format(endDate))
+      await to.press('Tab')
+      await borrower.getByLabel('Besked til ejerforeningen').fill('Til vores forestilling')
+      await borrower.getByRole('button', { name: 'Anmod om lån' }).click()
+      await expect(borrower.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
+      await expect(borrower.getByText('Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.')).toBeHidden()
+      await expect(borrower.getByRole('button', { name: 'Anmodning sendt' })).toBeDisabled()
+      await borrower.reload()
+      await expect(borrower.getByText('Din forenings ventende låneanmodninger')).toBeVisible()
+      await from.fill(inputFormat.format(startDate))
+      await from.press('Tab')
+      await to.fill(inputFormat.format(endDate))
+      await to.press('Tab')
+      await expect(borrower.getByText('Din forening har allerede en ventende låneanmodning, der overlapper den valgte periode.')).toBeVisible()
+      await expect(borrower.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+
+      await login(owner, 'journey.owner')
+      await owner.goto(`${baseUrl}/admin?tab=loans`)
+      await owner.getByRole('button', { name: 'Udlån', exact: true }).click()
+      await expect(owner.getByRole('row', { name: /Rejsens træstol/ })).toContainText('Afventer svar')
+      await owner.getByRole('button', { name: 'Se lån for Rejsens træstol' }).click()
+      await expect(owner.getByText('Til vores forestilling')).toBeVisible()
+      await owner.getByRole('button', { name: 'Godkend', exact: true }).click()
+      await expect(owner.getByText('Lånet er godkendt.')).toBeVisible()
+
+      await borrower.goto(`${baseUrl}/admin?tab=loans`)
+      await expect(borrower.getByRole('row', { name: /Rejsens træstol/ })).toContainText('Godkendt')
+      await borrower.getByRole('button', { name: 'Se lån for Rejsens træstol' }).click()
+      await expect(borrower.getByText('Til vores forestilling')).toBeVisible()
+      await borrower.goto(`${baseUrl}/props/${backend.propId}`)
+      await expect(borrower.getByText(`${displayFormat.format(startDate)} – ${displayFormat.format(endDate)}`)).toBeVisible()
+      await expect(borrower.getByText('Udlånt', { exact: true })).toBeVisible()
+      await from.fill(inputFormat.format(startDate))
+      await from.press('Tab')
+      await to.fill(inputFormat.format(endDate))
+      await to.press('Tab')
+      await expect(borrower.getByText('Rekvisitten er optaget i en del af den valgte periode.')).toBeVisible()
+      await expect(borrower.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+    } finally {
+      await ownerContext.close()
+      await borrowerContext.close()
+    }
+
+  })
+}
+
+test('real backend: stale page refreshes after a conflicting request', async ({ browser }) => {
+  const firstContext = await browser.newContext({ viewport: { width: 390, height: 900 } })
+  const secondContext = await browser.newContext({ viewport: { width: 390, height: 900 } })
+  try {
+    const first = await firstContext.newPage()
+    const second = await secondContext.newPage()
+    for (const page of [first, second]) {
+      await login(page, 'journey.borrower')
+      await page.goto(`${baseUrl}/props/${backend.propId}`)
+      await expect(page.getByRole('heading', { name: 'Rejsens træstol' })).toBeVisible()
+      await page.getByLabel('Fra dato', { exact: true }).fill(inputFormat.format(startDate))
+      await page.getByLabel('Fra dato', { exact: true }).press('Tab')
+      await page.getByLabel('Til dato', { exact: true }).fill(inputFormat.format(endDate))
+      await page.getByLabel('Til dato', { exact: true }).press('Tab')
+      await page.getByLabel('Besked til ejerforeningen').fill('Min besked')
+      await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
+    }
+
+    await first.getByRole('button', { name: 'Anmod om lån' }).click()
+    await expect(first.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
+    await second.getByRole('button', { name: 'Anmod om lån' }).click()
+    await expect(second.getByRole('alert')).toContainText('Perioderne er opdateret')
+    await expect(second.getByText('Din forenings ventende låneanmodninger')).toBeVisible()
+    await expect(second.getByLabel('Besked til ejerforeningen')).toHaveValue('Min besked')
+    await expect(second.getByRole('button', { name: 'Anmod om lån' })).toBeDisabled()
+  } finally {
+    await secondContext.close()
+    await firstContext.close()
+  }
+})
+
+test('login after an expired session returns to the home page', async ({ page }) => {
+  await login(page, 'journey.borrower')
+  await page.goto(`${baseUrl}/props/${backend.propId}`)
+  await expect(page.getByRole('heading', { name: 'Rejsens træstol' })).toBeVisible()
+  await page.evaluate(() => sessionStorage.setItem('rekvisit-register.access-token', 'expired-token'))
+  await page.reload()
+  await expect(page).toHaveURL(new RegExp('/login\\?redirect='))
+  await submitLogin(page, 'journey.borrower')
+  await page.goBack()
+  await expect(page).not.toHaveURL(/\/login/)
+})
