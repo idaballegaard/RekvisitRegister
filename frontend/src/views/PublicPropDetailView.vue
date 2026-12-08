@@ -11,6 +11,8 @@ import {
   type PublicPropDetail,
 } from '../services/association.service'
 import { getCurrentUser, UnauthorizedError, type CurrentUserProfile } from '../services/auth.service'
+import { getCurrentAssociationProjects, type AssociationProject } from '../services/project.service'
+import { formatProjectDate } from '../composables/admin/projectDate'
 
 const route = useRoute()
 const router = useRouter()
@@ -21,6 +23,10 @@ const loadError = ref('')
 const fromDate = ref('')
 const toDate = ref('')
 const borrowerMessage = ref('')
+const projects = ref<AssociationProject[]>([])
+const selectedProjectId = ref('')
+const projectsLoading = ref(false)
+const projectsError = ref('')
 const requestError = ref('')
 const requestSuccess = ref('')
 const isRequesting = ref(false)
@@ -38,6 +44,10 @@ const isOwnAssociation = computed(() => (
   !!prop.value && !!profile.value
   && prop.value.association.id.toLowerCase() === profile.value.associationId.toLowerCase()
 ))
+const canLinkProject = computed(() => profile.value?.role === 'associationAdmin' || profile.value?.role === 'propManager')
+const activeProjects = computed(() => projects.value.filter((project) => project.status === 'Aktivt'))
+const selectedProjectAvailable = computed(() => !selectedProjectId.value
+  || (!projectsLoading.value && !projectsError.value && activeProjects.value.some((project) => project.id === selectedProjectId.value)))
 const overlappingPeriods = computed(() => {
   if (!fromDate.value || !toDate.value || fromDate.value > toDate.value) return []
   return (prop.value?.occupiedPeriods ?? []).filter((period) => (
@@ -62,6 +72,7 @@ const canRequestLoan = computed(() => (
   && !periodsNeedRefresh.value
   && !requestSuccess.value
   && !isOwnAssociation.value
+  && selectedProjectAvailable.value
 ))
 const displayedImageId = computed(() => prop.value?.imageIds[imageIndex.value] ?? '')
 const backPath = router.options.history.state.back
@@ -96,6 +107,7 @@ async function loadDetails(): Promise<void> {
     ])
     prop.value = details
     profile.value = currentProfile
+    if (!isOwnAssociation.value && canLinkProject.value) void loadProjects()
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       await router.replace({ name: 'login', query: { redirect: route.fullPath } })
@@ -104,6 +116,23 @@ async function loadDetails(): Promise<void> {
     loadError.value = error instanceof Error ? error.message : 'Rekvisitten kunne ikke hentes.'
   } finally {
     isLoading.value = false
+  }
+}
+
+async function loadProjects(): Promise<void> {
+  if (projectsLoading.value) return
+  projectsLoading.value = true
+  projectsError.value = ''
+  try {
+    projects.value = await getCurrentAssociationProjects()
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login', query: { redirect: route.fullPath } })
+      return
+    }
+    projectsError.value = error instanceof Error ? error.message : 'Projekterne kunne ikke hentes.'
+  } finally {
+    projectsLoading.value = false
   }
 }
 
@@ -139,6 +168,10 @@ async function submitLoanRequest(): Promise<void> {
     requestError.value = 'Du kan ikke anmode om lån af en rekvisit fra din egen forening.'
     return
   }
+  if (!selectedProjectAvailable.value) {
+    requestError.value = 'Vælg et aktivt projekt, eller send anmodningen uden projekt.'
+    return
+  }
 
   isRequesting.value = true
   try {
@@ -146,6 +179,7 @@ async function submitLoanRequest(): Promise<void> {
       startDate: fromDate.value,
       endDate: toDate.value,
       borrowerMessage: borrowerMessage.value,
+      ...(selectedProjectId.value ? { projectId: selectedProjectId.value } : {}),
     })
     prop.value?.pendingLoanPeriods.push({ startDate: fromDate.value, endDate: toDate.value })
     requestSuccess.value = 'Din låneanmodning er sendt til foreningen.'
@@ -157,12 +191,13 @@ async function submitLoanRequest(): Promise<void> {
     if (error instanceof PublicPropLoanConflictError) {
       conflictMessage.value = error.message
       periodsNeedRefresh.value = true
-      await refreshPeriods()
+      await Promise.all([refreshPeriods(), ...(selectedProjectId.value ? [loadProjects()] : [])])
       return
     }
     requestError.value = error instanceof Error
       ? error.message
       : 'Låneanmodningen kunne ikke sendes.'
+    if (selectedProjectId.value) await loadProjects()
   } finally {
     isRequesting.value = false
   }
@@ -179,7 +214,7 @@ async function refreshPeriods(): Promise<void> {
       prop.value.pendingLoanPeriods = updated.pendingLoanPeriods
     }
     periodsNeedRefresh.value = false
-    requestError.value = `${conflictMessage.value} Perioderne er opdateret. Vælg eventuelt andre datoer.`
+    requestError.value = `${conflictMessage.value} Perioderne er opdateret. Kontrollér perioden og det valgte projekt.`
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       await router.replace({ name: 'login', query: { redirect: route.fullPath } })
@@ -193,7 +228,7 @@ async function refreshPeriods(): Promise<void> {
   }
 }
 
-watch([fromDate, toDate], () => {
+watch([fromDate, toDate, selectedProjectId], () => {
   if (conflictMessage.value && !periodsNeedRefresh.value && !isRefreshingPeriods.value) {
     requestError.value = ''
     conflictMessage.value = ''
@@ -204,6 +239,7 @@ function requestAnotherPeriod(): void {
   fromDate.value = ''
   toDate.value = ''
   borrowerMessage.value = ''
+  selectedProjectId.value = ''
   requestSuccess.value = ''
   requestError.value = ''
 }
@@ -443,6 +479,23 @@ onMounted(loadDetails)
             </div>
           </div>
           <p class="text-sm text-gray-medium">Vælg begge datoer for at se, om perioden er ledig.</p>
+          <div v-if="canLinkProject && !isOwnAssociation" class="grid gap-2 text-sm">
+            <label for="loan-project" class="font-semibold">Tilknyt projekt <span class="font-normal text-gray-medium">(valgfrit)</span></label>
+            <select id="loan-project" v-model="selectedProjectId" :disabled="projectsLoading || isRequesting || !!requestSuccess"
+              class="h-11 w-full rounded border border-gray-light bg-white px-3 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-70">
+              <option value="">Intet projekt</option>
+              <option v-if="selectedProjectId && !activeProjects.some((project) => project.id === selectedProjectId)" :value="selectedProjectId" disabled>Det valgte projekt er ikke længere aktivt</option>
+              <option v-for="project in activeProjects" :key="project.id" :value="project.id">{{ project.name }} ({{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }})</option>
+            </select>
+            <p class="text-gray-medium">Låneperioden vælges frit og behøver ikke følge projektperioden.</p>
+            <p v-if="projectsLoading" class="text-gray-medium" role="status">Henter projekter…</p>
+            <div v-else-if="projectsError" class="text-brand">
+              <p role="alert">{{ projectsError }} Du kan stadig anmode uden projekt.</p>
+              <button type="button" class="mt-1 underline" @click="loadProjects">Prøv at hente projekter igen</button>
+            </div>
+            <p v-else-if="!activeProjects.length" class="text-gray-medium">Der er ingen aktive projekter.</p>
+            <p v-if="selectedProjectId && !projectsLoading && !projectsError && !selectedProjectAvailable" class="text-brand" role="alert">Det valgte projekt er ikke længere aktivt. Vælg et andet projekt eller intet projekt.</p>
+          </div>
           <label class="grid gap-2 text-sm font-semibold" for="loan-message">
             <span>Besked til ejerforeningen <span class="font-normal text-gray-medium">(valgfrit)</span></span>
             <textarea

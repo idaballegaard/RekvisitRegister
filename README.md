@@ -27,7 +27,7 @@ Fra en rekvisits detaljeside under Egne rekvisitter kan de to roller tilføje de
 
 Projektlisten viser rekvisitterne som kort med deres aktuelle beskrivelse og første billede, når et billede findes. Kort for eksisterende rekvisitter åbner deres detaljeside; slettede rekvisitter vises med deres gemte navn og en slettemarkering.
 
-Backend understøtter valgfrit `projectId` ved `POST /props/:propId/loans` for roller med tilladelse til at ændre projekter. Projektet skal være aktivt og tilhøre lånerforeningen. Lånet og projektlisten opdateres i samme transaktion, og låneperioden er uafhængig af projektperioden. Flere lån til samme rekvisit kan knyttes til samme projekt uden dubletter på listen. Fjernelse fra projektlisten fjerner projektkoblingen fra disse lån, men ændrer ikke lånene eller deres status. Den valgfrie projektvælger og visning af lånestatus på projektlisten er endnu ikke implementeret.
+Foreningsansvarlige og rekvisitansvarlige kan valgfrit vælge et aktivt projekt i låneformularen; låneanmodningen kan også sendes uden projekt. Backend understøtter `projectId` ved `POST /props/:propId/loans` for roller med tilladelse til at ændre projekter. Projektet skal være aktivt og tilhøre lånerforeningen. Lånet og projektlisten opdateres i samme transaktion, og låneperioden er uafhængig af projektperioden. Flere lån til samme rekvisit kan knyttes til samme projekt uden dubletter på listen. Fjernelse fra projektlisten fjerner projektkoblingen fra disse lån, men ændrer ikke lånene eller deres status. Visning af lånestatus på projektlisten er endnu ikke implementeret.
 
 ## Første bruger og forening
 

@@ -67,6 +67,7 @@ export interface PublicPropLoanRequestInput {
   startDate: string
   endDate: string
   borrowerMessage?: string
+  projectId?: string
 }
 
 export interface StorageLocation {
