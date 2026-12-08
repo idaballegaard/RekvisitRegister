@@ -1,6 +1,8 @@
 import { ObjectId, type WithId } from 'mongodb'
 import { withTransaction } from '../config/database.ts'
 import { LOAN_STATUSES, type AssociationLoan, type AssociationLoanDetail, type LoanDocument } from '../models/loan.model.ts'
+import type { ProjectDocument } from '../models/project.model.ts'
+import type { ProjectPropDocument } from '../models/project-prop.model.ts'
 import { findLoanForAssociation, findLoanReferences, findLoansForAssociation, findOverlappingApprovedLoan, findOverlappingPendingLoan } from '../repositories/loan.repository.ts'
 import { findOverlappingReservation, lockAvailablePropForLoan, lockPropForLoan } from '../repositories/reservation.repository.ts'
 import { danishDate } from './danish-date.ts'
@@ -12,6 +14,7 @@ export class LoanDecisionConflictError extends Error {}
 export class InvalidLoanRequestError extends Error {}
 export class LoanRequestNotFoundError extends Error {}
 export class LoanRequestConflictError extends Error {}
+export class LoanRequestProjectNotFoundError extends Error {}
 
 export type LoanDecision = 'Godkendt' | 'Afvist' | 'Afleveret' | 'Annulleret'
 
@@ -19,6 +22,7 @@ export interface LoanRequestInput {
   startDate: string
   endDate: string
   borrowerMessage?: string
+  projectId?: string
 }
 
 function isDateOnly(value: unknown): value is string {
@@ -45,11 +49,15 @@ export function validateLoanRequestInput(input: unknown): LoanRequestInput {
     && (typeof value.borrowerMessage !== 'string' || value.borrowerMessage.length > 2000)) {
     throw new InvalidLoanRequestError('Beskeden skal være tekst på højst 2000 tegn.')
   }
+  if (value.projectId !== undefined && (typeof value.projectId !== 'string' || !/^[a-f\d]{24}$/i.test(value.projectId))) {
+    throw new InvalidLoanRequestError('Vælg et gyldigt projekt.')
+  }
   const borrowerMessage = typeof value.borrowerMessage === 'string' ? value.borrowerMessage.trim() : ''
   return {
     startDate: value.startDate,
     endDate: value.endDate,
     ...(borrowerMessage ? { borrowerMessage } : {}),
+    ...(typeof value.projectId === 'string' ? { projectId: value.projectId } : {}),
   }
 }
 
@@ -65,7 +73,16 @@ export async function requestPropLoan(
 ): Promise<{ id: string; startDate: string; endDate: string; status: 'Afventer svar' }> {
   const borrowerId = parseLoanRequestId(borrowerAssociationId)
   const propObjectId = parseLoanRequestId(propId)
+  const projectId = input.projectId ? new ObjectId(input.projectId) : undefined
   return withTransaction(async (database, session) => {
+    if (projectId) {
+      const project = await database.collection<ProjectDocument>('projects').findOneAndUpdate(
+        { _id: projectId, associationId: borrowerId },
+        { $inc: { projectReservationRevision: 1 } }, { session, returnDocument: 'after' },
+      )
+      if (!project) throw new LoanRequestProjectNotFoundError('Projektet blev ikke fundet.')
+      if (project.status !== 'Aktivt') throw new LoanRequestConflictError('Kun aktive projekter kan tilknyttes låneanmodninger.')
+    }
     const prop = await database.collection('prop').findOne(
       { _id: propObjectId, availability: true },
       { session, projection: { associationId: 1 } },
@@ -97,9 +114,17 @@ export async function requestPropLoan(
       startDate,
       endDate,
       status: 'Afventer svar',
+      ...(projectId ? { projectId } : {}),
       ...(input.borrowerMessage ? { borrowerMessage: input.borrowerMessage } : {}),
     }
     const result = await database.collection<LoanDocument>('loan').insertOne(loan, { session })
+    if (projectId) {
+      await database.collection<ProjectPropDocument>('projectProps').updateOne(
+        { associationId: borrowerId, projectId, propId: propObjectId },
+        { $setOnInsert: { associationId: borrowerId, projectId, propId: propObjectId, ownerAssociationId: prop.associationId, addedAt: new Date() } },
+        { upsert: true, session },
+      )
+    }
     return {
       id: result.insertedId.toHexString(),
       startDate: input.startDate,
@@ -123,6 +148,7 @@ function isValidLoan(loan: WithId<LoanDocument>): boolean {
     && loan.propId instanceof ObjectId
     && loan.ownerAssociationId instanceof ObjectId
     && loan.borrowerAssociationId instanceof ObjectId
+    && (loan.projectId === undefined || loan.projectId instanceof ObjectId)
     && !loan.ownerAssociationId.equals(loan.borrowerAssociationId)
     && loan.startDate instanceof Date && Number.isFinite(loan.startDate.getTime())
     && loan.endDate instanceof Date && Number.isFinite(loan.endDate.getTime())

@@ -252,3 +252,44 @@ test('a prop manager adds a prop from its detail page', async ({ page }) => {
   await page.getByRole('list', { name: 'Projektets rekvisitter' }).getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).click()
   await expect(page.getByRole('heading', { name: 'Rejsens træstol' })).toBeVisible()
 })
+
+test('a project-linked loan is shown as an external prop and survives removal', async ({ page }) => {
+  await page.goto(`${baseUrl}/login`)
+  await page.getByLabel('Brugernavn').fill('journey.borrower')
+  await page.getByLabel('Adgangskode', { exact: true }).fill(testPassword)
+  await page.getByRole('button', { name: 'Log ind', exact: true }).click()
+  await expect(page).toHaveURL(`${baseUrl}/`)
+  const result = await page.evaluate(async (propId) => {
+    const token = sessionStorage.getItem('rekvisit-register.access-token')
+    if (!token) throw new Error('Testbrugeren mangler login.')
+    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+    const projectResponse = await fetch('/api/associations/current/projects', {
+      method: 'POST', headers, body: JSON.stringify({ name: 'Låneprojekt', description: '', startDate: '2098-01-01', endDate: '2098-01-02' }),
+    })
+    if (!projectResponse.ok) throw new Error(`Projektet kunne ikke oprettes: ${projectResponse.status}`)
+    const { project } = await projectResponse.json() as { project: { id: string } }
+    const loanResponse = await fetch(`/api/props/${propId}/loans`, {
+      method: 'POST', headers, body: JSON.stringify({ projectId: project.id, startDate: '2099-01-01', endDate: '2099-01-02' }),
+    })
+    if (!loanResponse.ok) throw new Error(`Lånet kunne ikke oprettes: ${loanResponse.status}`)
+    return await loanResponse.json() as { loan: { id: string } }
+  }, backend.propId)
+  await page.goto(`${baseUrl}/admin?tab=projects`)
+  await page.getByRole('button', { name: 'Se projekt Låneprojekt' }).click()
+  const row = page.getByRole('list', { name: 'Projektets rekvisitter' }).getByRole('listitem')
+  await expect(row).toContainText('Ejerforeningen')
+  await expect(row).toContainText('Se lånet under Lån.')
+  await expect(row.getByRole('button', { name: 'Reservér til projektet' })).toHaveCount(0)
+  await row.getByRole('button', { name: 'Fjern Rejsens træstol fra rekvisitlisten' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Fjern fra rekvisitlisten?' })
+  await expect(dialog).toContainText('låneanmodningen eller lånet fortsætter')
+  await dialog.getByRole('button', { name: 'Fjern fra listen' }).click()
+  await expect(page.getByText('Der er endnu ingen rekvisitter på projektlisten.')).toBeVisible()
+  const loan = await page.evaluate(async (loanId) => {
+    const token = sessionStorage.getItem('rekvisit-register.access-token')
+    const response = await fetch(`/api/associations/current/loans/${loanId}`, { headers: { Authorization: `Bearer ${token}` } })
+    if (!response.ok) throw new Error(`Lånet kunne ikke hentes: ${response.status}`)
+    return await response.json() as { loan: { status: string } }
+  }, result.loan.id)
+  expect(loan.loan.status).toBe('Afventer svar')
+})

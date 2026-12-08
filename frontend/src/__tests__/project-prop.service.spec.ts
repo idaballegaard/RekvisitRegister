@@ -36,6 +36,19 @@ describe('project prop API', () => {
     for (let i = 0; i < 3; i++) await expect(addProjectProp(projectId, propId)).rejects.toBeInstanceOf(ProjectPropUncertainError)
   })
 
+  it('validates external props and unavailable or deleted entries', async () => {
+    const external = { propId, name: 'Stol', deleted: false, description: '', external: true, associationName: 'Ejer', available: true }
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [external] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [{ ...external, available: false, imageId: 'c'.repeat(24) }] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [{ ...external, associationName: '' }] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [{ propId, name: 'Stol', deleted: true, external: true, associationName: 'Ejer' }] }))))
+    expect(await getProjectProps(projectId)).toEqual([external])
+    await expect(getProjectProps(projectId)).rejects.toThrow('ugyldig rekvisitliste')
+    await expect(getProjectProps(projectId)).rejects.toThrow('ugyldig rekvisitliste')
+    expect((await getProjectProps(projectId))[0]).toMatchObject({ external: true, deleted: true })
+  })
+
   it('clears session on unauthorized responses and returns server conflicts', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Allerede tilføjet' }), { status: 409 }))

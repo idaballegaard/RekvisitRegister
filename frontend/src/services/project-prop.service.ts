@@ -9,7 +9,9 @@ export interface ProjectReservation {
   startDate: string
   endDate: string
 }
-export type ProjectProp = ProjectPropBase & (
+type ProjectPropOwner = { external?: false, associationName?: never, available?: never }
+  | { external: true, associationName: string, available?: boolean }
+export type ProjectProp = ProjectPropBase & ProjectPropOwner & (
   | { deleted: true }
   | { deleted: false, description: string, imageId?: string, reservation?: ProjectReservation }
 )
@@ -62,11 +64,15 @@ async function request(projectId: string, propId?: string): Promise<unknown> {
 
 function isProjectProp(value: unknown): value is ProjectProp {
   if (typeof value !== 'object' || value === null) return false
-  const prop = value as { propId?: unknown, name?: unknown, deleted?: unknown, description?: unknown, imageId?: unknown, reservation?: unknown }
+  const prop = value as { propId?: unknown, name?: unknown, deleted?: unknown, description?: unknown, imageId?: unknown, reservation?: unknown, external?: unknown, associationName?: unknown, available?: unknown }
   return typeof prop.propId === 'string' && /^[a-f\d]{24}$/i.test(prop.propId)
     && typeof prop.name === 'string' && !!prop.name.trim()
+    && ((prop.external === undefined && prop.associationName === undefined && prop.available === undefined)
+      || (prop.external === true && typeof prop.associationName === 'string' && !!prop.associationName.trim()
+        && (prop.deleted === true ? prop.available === undefined : typeof prop.available === 'boolean')))
     && (prop.deleted === true || (prop.deleted === false && typeof prop.description === 'string'
       && (prop.imageId === undefined || (typeof prop.imageId === 'string' && /^[a-f\d]{24}$/i.test(prop.imageId)))
+      && (prop.external !== true || (prop.reservation === undefined && (prop.available === true || prop.imageId === undefined)))
       && (prop.reservation === undefined || isProjectReservation(prop.reservation))))
 }
 

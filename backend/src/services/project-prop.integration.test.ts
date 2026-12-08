@@ -9,6 +9,9 @@ import { closeDatabase, connectToDatabase, getDatabase } from '../config/databas
 import associationRouter from '../routes/association.routes.ts'
 import { createAccessToken } from './access-token.service.ts'
 import { deleteAssociationProp } from './prop.service.ts'
+import { requestPropLoan, LoanRequestConflictError } from './loan.service.ts'
+import { completeAssociationProject } from './project.service.ts'
+import { removeProjectProp } from './project-prop.service.ts'
 
 const originalEnv = {
   MONGODB_URI: process.env.MONGODB_URI,
@@ -37,6 +40,7 @@ before(async () => {
   process.env.AUTH_TOKEN_SECRET = 'project-prop-test-secret-at-least-32-bytes'
   await connectToDatabase()
   const db = getDatabase()
+  await db.collection('associations').insertOne({ _id: other, name: 'Ejerforeningen' })
   await db.collection('projects').insertMany([
     { _id: active, associationId: own, status: 'Aktivt' },
     { _id: completed, associationId: own, status: 'Afsluttet' },
@@ -304,4 +308,133 @@ test('project reservations respect association, project status, availability and
   assert.equal(await db.collection('reservation').countDocuments({ projectId }), 0)
   await db.collection('projects').updateOne({ _id: projectId }, { $set: { status: 'Afsluttet' } })
   assert.equal((await reserve(projectId)).status, 409)
+})
+
+test('loan requests link only active borrower projects and removal preserves every loan', async () => {
+  const db = getDatabase()
+  const projectId = new ObjectId()
+  const otherProject = new ObjectId()
+  const secondProject = new ObjectId()
+  const id = new ObjectId()
+  const image = new ObjectId().toHexString()
+  await db.collection('projects').insertMany([
+    { _id: projectId, associationId: own, name: 'Testprojekt', description: '', status: 'Aktivt', startDate: new Date('2027-01-01'), endDate: new Date('2027-01-02') },
+    { _id: otherProject, associationId: other, status: 'Aktivt' },
+    { _id: secondProject, associationId: own, status: 'Aktivt' },
+  ])
+  await db.collection('prop').insertOne({ _id: id, associationId: other, name: 'Lånt stol', description: 'En stol', availability: true, imageIds: [image] })
+  const request = (project: unknown, token = admin, startDate = '2099-01-10', endDate = '2099-01-12') => fetch(`${baseUrl}/props/${id}/loans`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectId: project, startDate, endDate }),
+  })
+  assert.equal((await request('bad')).status, 400)
+  assert.equal((await request(null)).status, 400)
+  assert.equal((await request(projectId.toHexString(), search)).status, 403)
+  assert.equal((await request(otherProject.toHexString())).status, 404)
+  assert.equal((await request(new ObjectId().toHexString())).status, 404)
+  assert.equal((await request(completed.toHexString())).status, 409)
+  assert.equal(await db.collection('loan').countDocuments({ propId: id }), 0)
+  assert.equal(await db.collection('projectProps').countDocuments({ propId: id }), 0)
+
+  const first = await request(projectId.toHexString())
+  assert.equal(first.status, 201)
+  const firstBody = await first.json() as { loan: { id: string } }
+  const second = await request(projectId.toHexString(), manager, '2099-02-01', '2099-02-03')
+  assert.equal(second.status, 201)
+  const secondBody = await second.json() as { loan: { id: string } }
+  const third = await request(secondProject.toHexString(), admin, '2099-03-01', '2099-03-03')
+  assert.equal(third.status, 201)
+  const thirdBody = await third.json() as { loan: { id: string } }
+  const loans = db.collection('loan')
+  assert.equal(await loans.countDocuments({ propId: id, projectId, status: 'Afventer svar' }), 2)
+  assert.equal(await db.collection('projectProps').countDocuments({ projectId, propId: id }), 1)
+  const patch = await fetch(`${baseUrl}/associations/current/projects/${projectId}`, {
+    method: 'PATCH', headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Testprojekt', description: '', startDate: '2027-04-01', endDate: '2027-04-03' }),
+  })
+  assert.equal(patch.status, 200)
+  assert.equal((await loans.findOne({ _id: new ObjectId(firstBody.loan.id) }))?.startDate.toISOString(), '2099-01-10T00:00:00.000Z')
+  assert.deepEqual(await (await get(projectId, admin)).json(), { props: [{
+    propId: id.toHexString(), name: 'Lånt stol', deleted: false, description: 'En stol',
+    external: true, associationName: 'Ejerforeningen', available: true, imageId: image,
+  }] })
+  const reservation = await fetch(`${url(projectId)}/${id}/reservation`, { method: 'POST', headers: { Authorization: `Bearer ${admin}` } })
+  assert.equal(reservation.status, 404)
+  await db.collection('prop').updateOne({ _id: id }, { $set: { availability: false } })
+  const unavailable = await (await get(projectId, admin)).json() as { props: Array<{ available: boolean, imageId?: string }> }
+  assert.equal(unavailable.props[0]?.available, false)
+  assert.equal(unavailable.props[0]?.imageId, undefined)
+  await loans.updateOne({ _id: new ObjectId(secondBody.loan.id) }, { $set: { status: 'Godkendt' } })
+  assert.equal((await remove(projectId, id, manager)).status, 204)
+  for (const [loanId, status] of [[firstBody.loan.id, 'Afventer svar'], [secondBody.loan.id, 'Godkendt']] as const) {
+    const loan = await loans.findOne({ _id: new ObjectId(loanId) })
+    assert.equal(loan?.projectId, undefined)
+    assert.equal(loan?.status, status)
+  }
+  assert.equal(await db.collection('projectProps').countDocuments({ projectId, propId: id }), 0)
+  assert.ok((await loans.findOne({ _id: new ObjectId(thirdBody.loan.id) }))?.projectId.equals(secondProject))
+  assert.equal(await db.collection('projectProps').countDocuments({ projectId: secondProject, propId: id }), 1)
+  assert.ok(await db.collection('prop').findOne({ _id: id }))
+})
+
+test('deleted external props remain identifiable on borrower project lists', async () => {
+  const db = getDatabase()
+  const projectId = new ObjectId()
+  const id = new ObjectId()
+  await db.collection('projects').insertOne({ _id: projectId, associationId: own, status: 'Aktivt' })
+  await db.collection('prop').insertOne({ _id: id, associationId: other, name: 'Historisk rekvisit', description: '', availability: true, imageIds: [] })
+  const response = await fetch(`${baseUrl}/props/${id}/loans`, {
+    method: 'POST', headers: { Authorization: `Bearer ${admin}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectId, startDate: '2099-05-01', endDate: '2099-05-02' }),
+  })
+  assert.equal(response.status, 201)
+  const body = await response.json() as { loan: { id: string } }
+  await db.collection('loan').updateOne({ _id: new ObjectId(body.loan.id) }, { $set: { status: 'Afvist' } })
+  await deleteAssociationProp(other.toHexString(), id.toHexString())
+  assert.deepEqual(await (await get(projectId, admin)).json(), { props: [{
+    propId: id.toHexString(), name: 'Historisk rekvisit', deleted: true, external: true, associationName: 'Ejerforeningen',
+  }] })
+  assert.equal((await remove(projectId, id, manager)).status, 204)
+  const loan = await db.collection('loan').findOne({ _id: new ObjectId(body.loan.id) })
+  assert.equal(loan?.deletedPropName, 'Historisk rekvisit')
+  assert.equal(loan?.projectId, undefined)
+  assert.equal(loan?.status, 'Afvist')
+})
+
+test('project loan requests and removal serialize without orphaned links', async () => {
+  const db = getDatabase()
+  for (let i = 0; i < 5; i++) {
+    const projectId = new ObjectId()
+    const id = new ObjectId()
+    await db.collection('projects').insertOne({ _id: projectId, associationId: own, status: 'Aktivt' })
+    await db.collection('prop').insertOne({ _id: id, associationId: other, name: 'Stol', description: '', availability: true, imageIds: [] })
+    const request = (startDate: string) => requestPropLoan(own.toHexString(), id.toHexString(), {
+      projectId: projectId.toHexString(), startDate, endDate: startDate,
+    })
+    await request('2099-03-01')
+    await Promise.all([request('2099-04-01'), removeProjectProp(own.toHexString(), projectId.toHexString(), id.toHexString())])
+    const linkCount = await db.collection('projectProps').countDocuments({ projectId, propId: id })
+    const loanCount = await db.collection('loan').countDocuments({ projectId, propId: id })
+    assert.equal(linkCount > 0, loanCount > 0)
+    assert.equal(await db.collection('loan').countDocuments({ propId: id }), 2)
+  }
+})
+
+test('completing a project concurrently with a loan request preserves a valid ordering', async () => {
+  const db = getDatabase()
+  for (let i = 0; i < 5; i++) {
+    const projectId = new ObjectId()
+    const id = new ObjectId()
+    await db.collection('projects').insertOne({ _id: projectId, associationId: own, status: 'Aktivt' })
+    await db.collection('prop').insertOne({ _id: id, associationId: other, name: 'Stol', description: '', availability: true, imageIds: [] })
+    const [request, completion] = await Promise.allSettled([
+      requestPropLoan(own.toHexString(), id.toHexString(), { projectId: projectId.toHexString(), startDate: '2099-06-01', endDate: '2099-06-02' }),
+      completeAssociationProject(own.toHexString(), projectId.toHexString()),
+    ])
+    assert.equal(completion.status, 'fulfilled')
+    if (request.status === 'rejected') assert.ok(request.reason instanceof LoanRequestConflictError)
+    const expected = request.status === 'fulfilled' ? 1 : 0
+    assert.equal(await db.collection('loan').countDocuments({ projectId, propId: id }), expected)
+    assert.equal(await db.collection('projectProps').countDocuments({ projectId, propId: id }), expected)
+  }
 })

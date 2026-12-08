@@ -114,12 +114,13 @@ onMounted(loadList)
           :name="prop.name"
           :description="prop.deleted ? 'Slettet rekvisit' : prop.description"
           :image-id="prop.deleted ? undefined : prop.imageId"
-          :association-name="associationName"
-          :clickable="!prop.deleted"
+          :image-source="prop.external ? 'search' : 'association'"
+          :association-name="prop.external ? prop.associationName : associationName"
+          :clickable="!prop.deleted && (!prop.external || prop.available)"
           compact
-          @select="router.push({ name: 'admin-prop-detail', params: { propId: prop.propId } })"
+          @select="router.push({ name: prop.external ? 'search-prop-detail' : 'admin-prop-detail', params: { propId: prop.propId } })"
         />
-        <ProjectReservationControl v-if="!prop.deleted"
+        <ProjectReservationControl v-if="!prop.deleted && !prop.external"
           :key="`${prop.propId}-${prop.reservation?.id ?? 'unreserved'}`" :project-id="projectId" :prop-id="prop.propId"
           :start-date="startDate" :end-date="endDate" :reservation="prop.reservation"
           :can-reserve="status === 'Aktivt'" list-layout @refresh="loadList">
@@ -129,13 +130,19 @@ onMounted(loadList)
               @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
           </template>
         </ProjectReservationControl>
+        <div v-else-if="prop.external" class="mt-4 flex flex-wrap items-center justify-between gap-3 md:col-span-3 md:mt-0">
+          <p class="text-[12px] leading-4 text-gray-medium">Se lånet under Lån.</p>
+          <button type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
+            class="ml-auto text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
+        </div>
         <button v-else type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
           class="mt-4 block ml-auto text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:col-start-4 md:mt-0"
           @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
       </li>
       </ul>
     </div>
-    <RemoveProjectPropDialog v-if="selected" :name="selected.name" :busy="isRemoving" :error="removalError" :must-refresh="mustRefresh"
+    <RemoveProjectPropDialog v-if="selected" :name="selected.name" :external="selected.external" :busy="isRemoving" :error="removalError" :must-refresh="mustRefresh"
       @cancel="closeDialog" @confirm="remove" @refresh="refreshAfterRemoval" />
   </section>
 </template>

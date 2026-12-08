@@ -14,6 +14,7 @@ export interface LoanDocument {
   propId: ObjectId
   ownerAssociationId: ObjectId
   borrowerAssociationId: ObjectId
+  projectId?: ObjectId
   startDate: Date
   endDate: Date
   status: LoanStatus

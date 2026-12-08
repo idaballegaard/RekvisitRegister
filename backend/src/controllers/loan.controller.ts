@@ -10,6 +10,7 @@ import {
   LoanDecisionConflictError,
   LoanRequestConflictError,
   LoanRequestNotFoundError,
+  LoanRequestProjectNotFoundError,
   decideAssociationLoan,
   getAssociationLoan,
   getAssociationLoans,
@@ -86,6 +87,10 @@ export const postPublicPropLoanRequest: RequestHandler = async (request, respons
   try {
     const user = getAuthenticatedUser(request)
     const input = validateLoanRequestInput(request.body)
+    if (input.projectId && !hasPermission(user.role, PERMISSIONS.UPDATE_PROJECTS)) {
+      response.status(403).json({ error: 'Du har ikke adgang til at ændre projekter.' })
+      return
+    }
     const propId = typeof request.params.propId === 'string' ? request.params.propId : ''
     const loan = await requestPropLoan(user.associationId, propId, input)
     response.status(201).json({ message: 'Låneanmodningen er sendt.', loan })
@@ -96,6 +101,10 @@ export const postPublicPropLoanRequest: RequestHandler = async (request, respons
     }
     if (error instanceof LoanRequestNotFoundError) {
       response.status(404).json({ error: 'Rekvisitten blev ikke fundet.' })
+      return
+    }
+    if (error instanceof LoanRequestProjectNotFoundError) {
+      response.status(404).json({ error: error.message })
       return
     }
     if (error instanceof LoanRequestConflictError) {

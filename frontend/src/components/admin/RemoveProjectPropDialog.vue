@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
-const props = defineProps<{ name: string, busy: boolean, error: string, mustRefresh: boolean }>()
+const props = defineProps<{ name: string, busy: boolean, error: string, mustRefresh: boolean, external?: boolean }>()
 const emit = defineEmits<{ cancel: [], confirm: [], refresh: [] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
 const cancelButton = ref<HTMLButtonElement | null>(null)
@@ -23,7 +23,9 @@ onMounted(() => {
     aria-labelledby="remove-project-prop-title" aria-describedby="remove-project-prop-description" @cancel.prevent="dismiss">
     <h2 id="remove-project-prop-title" class="text-xl font-bold text-brand">Fjern fra rekvisitlisten?</h2>
     <p id="remove-project-prop-description" class="mt-3 leading-6">
-      Vil du fjerne <span class="font-semibold">"{{ name }}"</span> fra projektets rekvisitliste? En reservation knyttet til dette projekt fjernes også. Rekvisitten, andre reservationer og lån ændres ikke.
+      Vil du fjerne <span class="font-semibold">"{{ name }}"</span> fra projektets rekvisitliste?
+      <template v-if="external">Koblingen til projektet fjernes, men låneanmodningen eller lånet fortsætter og kan stadig ses under Lån.</template>
+      <template v-else>En reservation knyttet til dette projekt fjernes også. Rekvisitten, andre reservationer og lån ændres ikke.</template>
     </p>
     <p v-if="error" class="mt-4 text-brand" role="alert">{{ error }}</p>
     <div class="mt-6 flex flex-wrap justify-end gap-3">

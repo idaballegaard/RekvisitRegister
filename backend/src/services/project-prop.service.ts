@@ -4,6 +4,8 @@ import type { ProjectPropDocument } from '../models/project-prop.model.ts'
 import type { PropDocument } from '../models/prop.model.ts'
 import type { ProjectDocument } from '../models/project.model.ts'
 import type { ReservationDocument } from '../models/reservation.model.ts'
+import type { LoanDocument } from '../models/loan.model.ts'
+import type { AssociationDocument } from '../models/association.model.ts'
 import { createReservation, findOverlappingReservation, lockPropForReservation } from '../repositories/reservation.repository.ts'
 import { findOverlappingApprovedLoan } from '../repositories/loan.repository.ts'
 import { PropUnavailableError, ReservationConflictError } from './reservation.service.ts'
@@ -36,22 +38,38 @@ export async function getProjectProps(associationId: string, projectId: string) 
     const links = await database.collection<ProjectPropDocument>('projectProps')
       .find({ projectId: parsed.projectId, associationId: parsed.associationId }, { session }).sort({ addedAt: 1, _id: 1 }).toArray()
     if (links.some((link) => !(link.propId instanceof ObjectId)
+      || (link.ownerAssociationId !== undefined && (!(link.ownerAssociationId instanceof ObjectId) || link.ownerAssociationId.equals(parsed.associationId)))
       || (link.deletedPropName !== undefined && (typeof link.deletedPropName !== 'string' || !link.deletedPropName.trim())))) {
       throw new AssociationProjectsError('Projektets rekvisitliste indeholder ugyldige oplysninger.')
     }
     const props = await database.collection<PropDocument>('prop')
-      .find({ _id: { $in: links.filter((link) => link.deletedPropName === undefined).map((link) => link.propId) }, associationId: parsed.associationId }, { session })
-      .project<{ _id: ObjectId, name: unknown, description: unknown, imageIds?: unknown }>({ name: 1, description: 1, imageIds: 1 }).toArray()
+      .find({ _id: { $in: links.filter((link) => link.deletedPropName === undefined).map((link) => link.propId) } }, { session })
+      .project<{ _id: ObjectId, associationId: ObjectId, name: unknown, description: unknown, imageIds?: unknown, availability: unknown }>({ associationId: 1, name: 1, description: 1, imageIds: 1, availability: 1 }).toArray()
     const byId = new Map(props.map((prop) => [prop._id.toHexString(), prop]))
+    const owners = await database.collection<AssociationDocument>('associations')
+      .find({ _id: { $in: links.flatMap((link) => link.ownerAssociationId ? [link.ownerAssociationId] : []) } }, { session })
+      .project<{ _id: ObjectId, name: unknown }>({ name: 1 }).toArray()
+    const ownersById = new Map(owners.map((owner) => [owner._id.toHexString(), owner.name]))
     const reservations = await database.collection<ReservationDocument>('reservation')
       .find({ associationId: parsed.associationId, projectId: parsed.projectId }, { session }).toArray()
     const byProp = new Map(reservations.map((reservation) => [reservation.propId.toHexString(), reservation]))
     return links.map((link) => {
       const propId = link.propId.toHexString()
-      if (link.deletedPropName !== undefined) return { propId, name: link.deletedPropName, deleted: true as const }
+      const ownerName = link.ownerAssociationId ? ownersById.get(link.ownerAssociationId.toHexString()) : undefined
+      if (link.ownerAssociationId && (typeof ownerName !== 'string' || !ownerName.trim())) {
+        throw new AssociationProjectsError('Ejerforeningen til en rekvisit kunne ikke findes.')
+      }
+      const external = typeof ownerName === 'string' ? { external: true as const, associationName: ownerName } : {}
+      if (link.deletedPropName !== undefined) return { propId, name: link.deletedPropName, deleted: true as const, ...external }
       const prop = byId.get(propId)
       const name = prop?.name
       if (typeof name !== 'string' || !name.trim()) throw new AssociationProjectsError('En rekvisit på projektlisten kunne ikke findes eller har et ugyldigt navn.')
+      if (!(prop?.associationId instanceof ObjectId) || !prop.associationId.equals(link.ownerAssociationId ?? parsed.associationId)) {
+        throw new AssociationProjectsError('En rekvisit på projektlisten tilhører en forkert forening.')
+      }
+      if (link.ownerAssociationId && typeof prop.availability !== 'boolean') {
+        throw new AssociationProjectsError('En rekvisit på projektlisten har ugyldig tilgængelighed.')
+      }
       if (typeof prop?.description !== 'string' || (prop.imageIds !== undefined
         && (!Array.isArray(prop.imageIds) || !prop.imageIds.every((id) => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id))))) {
         throw new AssociationProjectsError('En rekvisit på projektlisten har ugyldige oplysninger.')
@@ -62,7 +80,9 @@ export async function getProjectProps(associationId: string, projectId: string) 
         throw new AssociationProjectsError('Projektets reservation indeholder ugyldige datoer.')
       }
       return { propId, name, deleted: false as const, description: prop.description,
-        ...(prop.imageIds?.[0] ? { imageId: prop.imageIds[0] } : {}),
+        ...external,
+        ...(link.ownerAssociationId && typeof prop.availability === 'boolean' ? { available: prop.availability } : {}),
+        ...(prop.imageIds?.[0] && (!link.ownerAssociationId || prop.availability) ? { imageId: prop.imageIds[0] } : {}),
         ...(reservation ? { reservation: { id: reservation._id.toHexString(), startDate: reservation.startDate.toISOString().slice(0, 10), endDate: reservation.endDate.toISOString().slice(0, 10) } } : {}) }
     })
   })
@@ -108,6 +128,10 @@ export async function removeProjectProp(associationId: string, projectId: string
     if (result.deletedCount !== 1) throw new ProjectPropNotFoundError('Rekvisitten blev ikke fundet på projektlisten.')
     await database.collection<ReservationDocument>('reservation')
       .deleteMany({ ...parsed, propId: id }, { session })
+    await database.collection<LoanDocument>('loan').updateMany(
+      { borrowerAssociationId: parsed.associationId, projectId: parsed.projectId, propId: id },
+      { $unset: { projectId: '' } }, { session },
+    )
   })
 }
 
@@ -152,7 +176,7 @@ export async function reserveProjectProp(associationId: string, projectId: strin
 
 export async function preserveProjectPropName(associationId: ObjectId, propId: ObjectId, name: string, session: ClientSession): Promise<void> {
   await getDatabase().collection<ProjectPropDocument>('projectProps').updateMany(
-    { associationId, propId, deletedPropName: { $exists: false } },
+    { propId, $or: [{ associationId }, { ownerAssociationId: associationId }], deletedPropName: { $exists: false } },
     { $set: { deletedPropName: name } }, { session },
   )
 }

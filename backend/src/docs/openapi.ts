@@ -234,7 +234,7 @@ export const openApiDocument = {
     '/props/{propId}/loans': {
       post: {
         summary: 'Anmod om at låne en rekvisit',
-        description: 'Opretter en låneanmodning med status Afventer svar. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
+        description: 'Opretter en låneanmodning med status Afventer svar. Et valgfrit aktivt projekt i lånerforeningen tilføjer rekvisitten til projektlisten. Låneperioden vælges uafhængigt af projektperioden. Projektkobling kræver tilladelse til at ændre projekter. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
         security: [{ bearerAuth: [] }],
         parameters: [{
           name: 'propId',
@@ -252,6 +252,7 @@ export const openApiDocument = {
                 properties: {
                   startDate: { type: 'string', format: 'date' },
                   endDate: { type: 'string', format: 'date' },
+                  projectId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Valgfrit id for et aktivt projekt i lånerforeningen.' },
                   borrowerMessage: {
                     type: 'string',
                     maxLength: 2000,
@@ -264,11 +265,11 @@ export const openApiDocument = {
         },
         responses: {
           '201': { description: 'Låneanmodningen blev sendt til ejerforeningen.' },
-          '400': { description: 'Datoerne eller beskeden er ugyldige.' },
+          '400': { description: 'Datoerne, beskeden eller projekt-id er ugyldige.' },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
-          '403': { description: 'Brugeren har ikke tilladelse til at anmode om lån.' },
-          '404': { description: 'Rekvisitten blev ikke fundet eller er ikke tilgængelig.' },
-          '409': { description: 'Rekvisitten er optaget i perioden, eller tilhører brugerens egen forening.' },
+          '403': { description: 'Brugeren mangler tilladelse til låneanmodning eller projektændring.' },
+          '404': { description: 'Rekvisitten eller projektet blev ikke fundet.' },
+          '409': { description: 'Rekvisitten er optaget, tilhører brugerens egen forening, eller projektet er afsluttet.' },
           '429': { description: 'For mange låneanmodninger.' },
         },
       },
@@ -654,13 +655,16 @@ export const openApiDocument = {
       parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
       get: {
         summary: 'Hent projektets rekvisitliste',
-        description: 'For foreningsansvarlige og rekvisitansvarlige. Aktuelle rekvisitter indeholder beskrivelse og eventuelt første billed-id. Slettede rekvisitter vises kun med deres gemte navn og deleted: true.',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Rekvisitter fra andre foreninger, tilknyttet via lån, markeres med external og ejerforeningens navn. Billeder og detaljeside er kun tilgængelige, når rekvisitten fortsat kan søges. Slettede rekvisitter vises med deres gemte navn og deleted: true.',
         security: [{ bearerAuth: [] }],
         responses: {
           '200': { description: 'Projektets rekvisitter.', content: { 'application/json': { schema: {
             type: 'object', required: ['props'], properties: { props: { type: 'array', items: {
               type: 'object', required: ['propId', 'name', 'deleted'], properties: {
                 propId: { type: 'string' }, name: { type: 'string' }, deleted: { type: 'boolean' },
+                external: { type: 'boolean', description: 'Angives som true for en anden forenings rekvisit.' },
+                associationName: { type: 'string', description: 'Ejerforeningen for en ekstern rekvisit.' },
+                available: { type: 'boolean', description: 'Om en eksisterende ekstern rekvisit er tilgængelig i søgning.' },
                 description: { type: 'string', description: 'Angives for eksisterende rekvisitter.' },
                 imageId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Første billede, når et sådant findes.' },
                 reservation: { type: 'object', description: 'Reservation knyttet til projektet, hvis den findes.', required: ['id', 'startDate', 'endDate'], properties: {
@@ -721,7 +725,7 @@ export const openApiDocument = {
       ],
       delete: {
         summary: 'Fjern en rekvisit fra projektlisten',
-        description: 'For foreningsansvarlige og rekvisitansvarlige. Fjerner koblingen og en eventuel projektreservation atomisk. Rekvisit, andre reservationer og lån ændres ikke.',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Fjerner koblingen, en eventuel projektreservation og projekt-id fra tilknyttede lån atomisk. Lånene og deres status, rekvisitten og andre reservationer bevares.',
         security: [{ bearerAuth: [] }],
         responses: {
           '204': { description: 'Rekvisitten er fjernet fra projektlisten.' },

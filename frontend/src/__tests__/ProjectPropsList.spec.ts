@@ -77,6 +77,29 @@ describe('project prop list', () => {
     expect(wrapper.find('button[aria-label="Fjern Stol fra rekvisitlisten"]').exists()).toBe(true)
   })
 
+  it('treats an external prop as a loan, not an own reservation', async () => {
+    load.mockResolvedValue([{ propId, name: 'Lånt stol', deleted: false, description: 'En stol', external: true, associationName: 'Ejer', available: true, imageId: 'c'.repeat(24) }])
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', associationName: 'Låner', ...dates }, global: { stubs: { PropImage: true } } })
+    await flushPromises()
+    expect(wrapper.getComponent(PropCard).props()).toMatchObject({ imageSource: 'search', associationName: 'Ejer', clickable: true })
+    expect(wrapper.text()).toContain('Se lånet under Lån.')
+    expect(wrapper.text()).not.toContain('Gemt til planlægning')
+    expect(wrapper.text()).not.toContain('Reservér til projektet')
+    await wrapper.get('button[aria-label="Åbn rekvisit Lånt stol"]').trigger('click')
+    expect(push).toHaveBeenCalledWith({ name: 'search-prop-detail', params: { propId } })
+    await wrapper.get('button[aria-label="Fjern Lånt stol fra rekvisitlisten"]').trigger('click')
+    expect(wrapper.get('dialog').text()).toContain('låneanmodningen eller lånet fortsætter')
+    expect(wrapper.get('dialog').text()).not.toContain('reservation knyttet')
+  })
+
+  it('does not link to an unavailable external prop', async () => {
+    load.mockResolvedValue([{ propId, name: 'Lånt stol', deleted: false, description: '', external: true, associationName: 'Ejer', available: false }])
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
+    await flushPromises()
+    expect(wrapper.getComponent(PropCard).props('clickable')).toBe(false)
+    expect(wrapper.find('button[aria-label="Fjern Lånt stol fra rekvisitlisten"]').exists()).toBe(true)
+  })
+
   it('shows different guidance for completed projects and redirects unauthorized users', async () => {
     load.mockRejectedValue(new UnauthorizedError())
     const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Afsluttet', ...dates } })
