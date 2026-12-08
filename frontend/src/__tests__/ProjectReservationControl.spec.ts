@@ -22,6 +22,7 @@ describe('project reservation', () => {
     reserve.mockResolvedValue(undefined)
     const wrapper = mount(ProjectReservationControl, { props })
     expect(wrapper.text()).toContain('Gemt til planlægning')
+    expect(wrapper.findAll('p').find((p) => p.text() === 'Gemt til planlægning')!.classes()).toEqual(expect.arrayContaining(['bg-blue-50', 'text-blue-800']))
     expect(wrapper.text()).toContain('1.3.2027 – 15.4.2027')
     await wrapper.get('button').trigger('click')
     await flushPromises()
@@ -33,6 +34,7 @@ describe('project reservation', () => {
   it('shows a reservation and its period without offering another reservation', () => {
     const wrapper = mount(ProjectReservationControl, { props: { ...props, reservation: { id: 'c'.repeat(24), startDate: props.startDate, endDate: props.endDate } } })
     expect(wrapper.text()).toContain('Reserveret til projektet: 1.3.2027 – 15.4.2027')
+    expect(wrapper.get('[role="status"]').classes()).toEqual(expect.arrayContaining(['bg-green-50', 'text-green-800']))
     expect(wrapper.find('button').exists()).toBe(false)
   })
 
@@ -46,6 +48,7 @@ describe('project reservation', () => {
     expect(wrapper.text()).toContain('1. mar.')
     expect(wrapper.text()).toContain('15. apr. 2027')
     expect(wrapper.text()).toContain('Gemt til planlægning')
+    expect(wrapper.findAll('p').find((p) => p.text() === 'Gemt til planlægning')!.classes()).toEqual(expect.arrayContaining(['bg-blue-50', 'text-blue-800']))
     expect(wrapper.text()).toContain('Fjern fra listen')
     await wrapper.findAll('button').find((button) => button.text() === 'Reservér til projektet')!.trigger('click')
     await flushPromises()
@@ -58,6 +61,7 @@ describe('project reservation', () => {
       props: { ...props, listLayout: true, reservation: { id: 'c'.repeat(24), startDate: '2027-05-01', endDate: '2027-05-15' } },
     })
     expect(wrapper.get('[role="status"]').text()).toBe('Reserveret til projektet')
+    expect(wrapper.get('[role="status"]').classes()).toEqual(expect.arrayContaining(['bg-green-50', 'text-green-800']))
     expect(wrapper.text()).toContain('maj 2027')
     expect(wrapper.text()).not.toContain('mar.')
     expect(wrapper.find('button').exists()).toBe(false)

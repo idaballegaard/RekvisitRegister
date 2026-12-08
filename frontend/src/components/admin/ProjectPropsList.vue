@@ -28,6 +28,13 @@ const loanLabels: Record<ProjectLoan['status'], string> = {
   'Annulleret': 'Annulleret',
   'Afleveret': 'Afleveret',
 }
+const loanStatusClasses: Record<ProjectLoan['status'], string> = {
+  'Afventer svar': 'bg-amber-50 text-amber-900',
+  'Godkendt': 'bg-green-50 text-green-800',
+  'Afvist': 'bg-red-50 text-red-800',
+  'Annulleret': 'bg-red-50 text-red-800',
+  'Afleveret': 'bg-gray-100 text-gray-700',
+}
 
 async function handleError(value: unknown, fallback: string): Promise<string> {
   if (value instanceof UnauthorizedError) {
@@ -147,7 +154,7 @@ onMounted(loadList)
           </div>
           <div class="col-start-1 row-start-2 md:col-auto md:row-auto">
             <p v-if="prop.loan" role="status" class="inline-block rounded px-3 py-2 text-[12px] leading-4 font-semibold"
-              :class="prop.loan.status === 'Godkendt' ? 'bg-green-50 text-green-800' : prop.loan.status === 'Afventer svar' ? 'bg-amber-50 text-amber-900' : 'bg-gray-100 text-gray-700'">
+              :class="loanStatusClasses[prop.loan.status]">
               {{ loanLabels[prop.loan.status] }}
             </p>
             <p v-else class="text-[12px] leading-4 text-gray-medium">Lånets status er ikke tilgængelig.</p>

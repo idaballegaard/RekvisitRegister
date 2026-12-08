@@ -43,7 +43,7 @@ async function reserve(): Promise<void> {
       <p>{{ formatProjectDateRange(reservation?.startDate ?? startDate, reservation?.endDate ?? endDate) }}</p>
     </div>
     <p v-if="reservation" class="col-start-1 row-start-2 justify-self-start rounded bg-green-50 px-3 py-2 text-[12px] leading-4 font-semibold text-green-800 md:col-auto md:row-auto" role="status">Reserveret til projektet</p>
-    <p v-else class="col-start-1 row-start-2 justify-self-start rounded bg-amber-50 px-3 py-2 text-[12px] leading-4 font-semibold text-amber-900 md:col-auto md:row-auto">Gemt til planlægning</p>
+    <p v-else class="col-start-1 row-start-2 justify-self-start rounded bg-blue-50 px-3 py-2 text-[12px] leading-4 font-semibold text-blue-800 md:col-auto md:row-auto">Gemt til planlægning</p>
     <div class="col-start-2 row-span-2 row-start-1 flex flex-col items-end gap-3 md:col-auto md:row-auto">
       <button v-if="!reservation && canReserve" type="button" :disabled="saving || mustRefresh"
         class="rounded bg-brand px-3 py-2 text-[12px] leading-4 font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50" @click="reserve">
@@ -57,7 +57,7 @@ async function reserve(): Promise<void> {
   <div v-else class="grid gap-2 text-sm">
     <p v-if="reservation" class="rounded bg-green-50 px-3 py-2 font-semibold text-green-800" role="status">Reserveret til projektet: {{ formatProjectDate(reservation.startDate) }} – {{ formatProjectDate(reservation.endDate) }}</p>
     <template v-else>
-      <p class="rounded bg-amber-50 px-3 py-2 font-semibold text-amber-900">Gemt til planlægning</p>
+      <p class="rounded bg-blue-50 px-3 py-2 font-semibold text-blue-800">Gemt til planlægning</p>
       <p class="text-gray-medium">Projektperiode: {{ formatProjectDate(startDate) }} – {{ formatProjectDate(endDate) }}</p>
       <button type="button" :disabled="saving || mustRefresh" class="justify-self-start rounded bg-brand px-3 py-2 font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50" @click="reserve">
         {{ saving ? 'Reserverer…' : 'Reservér til projektet' }}

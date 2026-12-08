@@ -94,13 +94,19 @@ describe('project prop list', () => {
   })
 
   it.each([
-    ['Godkendt', 'Lånt'], ['Afvist', 'Afvist'], ['Annulleret', 'Annulleret'], ['Afleveret', 'Afleveret'],
-  ])('shows loan status %s as %s even for deleted props', async (status, label) => {
+    ['Afventer svar', 'Lån anmodet', 'bg-amber-50', 'text-amber-900'],
+    ['Godkendt', 'Lånt', 'bg-green-50', 'text-green-800'],
+    ['Afvist', 'Afvist', 'bg-red-50', 'text-red-800'],
+    ['Annulleret', 'Annulleret', 'bg-red-50', 'text-red-800'],
+    ['Afleveret', 'Afleveret', 'bg-gray-100', 'text-gray-700'],
+  ])('shows loan status %s as %s even for deleted props', async (status, label, background, textColor) => {
     load.mockResolvedValue([{ propId, name: 'Stol', deleted: true, external: true, associationName: 'Ejer',
       loan: { id: 'd'.repeat(24), status, startDate: '2027-05-01', endDate: '2027-05-15' } }])
     const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
     await flushPromises()
-    expect(wrapper.text()).toContain(label)
+    const badge = wrapper.get('[role="status"]')
+    expect(badge.text()).toBe(label)
+    expect(badge.classes()).toEqual(expect.arrayContaining([background, textColor]))
     expect(wrapper.text()).toContain('Slettet rekvisit')
     wrapper.unmount()
   })
