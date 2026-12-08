@@ -29,6 +29,8 @@ import {
 import { getCurrentAssociationLoan, getCurrentAssociationLoans, patchCurrentAssociationLoan, postPublicPropLoanRequest } from '../controllers/loan.controller.ts'
 import { getPublicPropSearchResults } from '../controllers/public-prop-search.controller.ts'
 import { getPublicPropDetailById } from '../controllers/public-prop-detail.controller.ts'
+import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, patchCurrentAssociationProject, postCurrentAssociationProject } from '../controllers/project.controller.ts'
+import { deleteCurrentProjectProp, getCurrentProjectProps, postCurrentProjectProp, postProjectPropReservation } from '../controllers/project-prop.controller.ts'
 
 const associationRouter = Router()
 const publicPropSearchRateLimit = rateLimit({
@@ -79,6 +81,66 @@ associationRouter.get(
   imageErrorHandler,
 )
 associationRouter.get('/associations/current', requireAuthentication, getCurrentAssociation)
+associationRouter.get(
+  '/associations/current/projects',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.VIEW_PROJECTS),
+  getCurrentAssociationProjects,
+)
+associationRouter.post(
+  '/associations/current/projects',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.CREATE_PROJECTS),
+  postCurrentAssociationProject,
+)
+associationRouter.get(
+  '/associations/current/projects/:projectId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.VIEW_PROJECTS),
+  getCurrentAssociationProject,
+)
+associationRouter.patch(
+  '/associations/current/projects/:projectId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_PROJECTS),
+  patchCurrentAssociationProject,
+)
+associationRouter.post(
+  '/associations/current/projects/:projectId/complete',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_PROJECTS),
+  completeCurrentAssociationProject,
+)
+associationRouter.post(
+  '/associations/current/projects/:projectId/reactivate',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_PROJECTS),
+  reactivateCurrentAssociationProject,
+)
+associationRouter.get(
+  '/associations/current/projects/:projectId/props',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.VIEW_PROJECTS),
+  getCurrentProjectProps,
+)
+associationRouter.post(
+  '/associations/current/projects/:projectId/props',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_PROJECTS),
+  postCurrentProjectProp,
+)
+associationRouter.delete(
+  '/associations/current/projects/:projectId/props/:propId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_PROJECTS),
+  deleteCurrentProjectProp,
+)
+associationRouter.post(
+  '/associations/current/projects/:projectId/props/:propId/reservation',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_PROJECTS),
+  postProjectPropReservation,
+)
 associationRouter.get(
   '/associations/current/loans',
   requireAuthentication,

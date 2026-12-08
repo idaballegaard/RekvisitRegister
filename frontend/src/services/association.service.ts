@@ -74,6 +74,7 @@ export interface PublicPropLoanRequestInput {
   startDate: string
   endDate: string
   borrowerMessage?: string
+  projectId?: string
 }
 
 export interface StorageLocation {
@@ -110,6 +111,7 @@ export interface AssociationReservation {
   startDate: string
   endDate: string
   createdAt: string
+  projectId?: string
 }
 
 export interface AssociationLoan {
@@ -117,6 +119,8 @@ export interface AssociationLoan {
   type: 'loan' | 'lending'
   propName: string
   associationName: string
+  projectId?: string
+  projectName?: string
   startDate: string
   endDate: string
   status: 'Afventer svar' | 'Godkendt' | 'Afvist' | 'Afleveret' | 'Annulleret'
@@ -327,6 +331,7 @@ function isAssociationReservation(value: unknown): value is AssociationReservati
     && typeof reservation.endDate === 'string'
     && /^\d{4}-\d{2}-\d{2}$/.test(reservation.endDate)
     && typeof reservation.createdAt === 'string'
+    && (reservation.projectId === undefined || (typeof reservation.projectId === 'string' && /^[a-f\d]{24}$/i.test(reservation.projectId)))
 }
 
 function isDateOnly(value: unknown): value is string {
@@ -342,6 +347,9 @@ function isAssociationLoan(value: unknown): value is AssociationLoan {
     && (loan.type === 'loan' || loan.type === 'lending')
     && typeof loan.propName === 'string' && loan.propName.trim().length > 0
     && typeof loan.associationName === 'string' && loan.associationName.trim().length > 0
+    && ((loan.projectId === undefined && loan.projectName === undefined)
+      || (loan.type === 'loan' && typeof loan.projectId === 'string' && /^[a-f\d]{24}$/i.test(loan.projectId)
+        && typeof loan.projectName === 'string' && loan.projectName.trim().length > 0))
     && isDateOnly(loan.startDate) && isDateOnly(loan.endDate)
     && loan.startDate <= loan.endDate
     && ['Afventer svar', 'Godkendt', 'Afvist', 'Afleveret', 'Annulleret'].includes(loan.status ?? '')

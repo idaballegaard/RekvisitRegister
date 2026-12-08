@@ -14,6 +14,7 @@ export interface LoanDocument {
   propId: ObjectId
   ownerAssociationId: ObjectId
   borrowerAssociationId: ObjectId
+  projectId?: ObjectId
   startDate: Date
   endDate: Date
   status: LoanStatus
@@ -26,6 +27,8 @@ export interface AssociationLoan {
   type: 'loan' | 'lending'
   propName: string
   associationName: string
+  projectId?: string
+  projectName?: string
   startDate: string
   endDate: string
   status: LoanStatus

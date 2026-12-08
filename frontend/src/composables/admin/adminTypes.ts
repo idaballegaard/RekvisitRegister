@@ -1,1 +1,1 @@
-export type AdminTab = 'general' | 'props' | 'users' | 'loans'
+export type AdminTab = 'general' | 'props' | 'users' | 'loans' | 'projects'

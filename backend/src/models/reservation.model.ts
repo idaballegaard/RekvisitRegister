@@ -7,6 +7,7 @@ export interface ReservationDocument {
   endDate: Date
   createdByUserId: string
   createdAt: Date
+  projectId?: ObjectId
 }
 
 export interface AssociationReservation {
@@ -15,4 +16,5 @@ export interface AssociationReservation {
   startDate: string
   endDate: string
   createdAt: string
+  projectId?: string
 }

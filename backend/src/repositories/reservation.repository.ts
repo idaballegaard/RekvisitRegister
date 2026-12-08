@@ -67,6 +67,7 @@ export async function findOverlappingReservation(
   startDate: Date,
   endDate: Date,
   session: ClientSession,
+  excludeReservationId?: ObjectId,
 ): Promise<boolean> {
   const endExclusive = new Date(endDate)
   endExclusive.setUTCDate(endExclusive.getUTCDate() + 1)
@@ -75,6 +76,7 @@ export async function findOverlappingReservation(
     propId,
     startDate: { $lt: endExclusive },
     endDate: { $gte: startDate },
+    ...(excludeReservationId ? { _id: { $ne: excludeReservationId } } : {}),
   }, { session, projection: { _id: 1 } }))
 }
 

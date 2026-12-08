@@ -276,7 +276,7 @@ export const openApiDocument = {
     '/props/{propId}/loans': {
       post: {
         summary: 'Anmod om at låne en rekvisit',
-        description: 'Opretter en låneanmodning med status Afventer svar. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
+        description: 'Opretter en låneanmodning med status Afventer svar. Et valgfrit aktivt projekt i lånerforeningen tilføjer rekvisitten til projektlisten. Højst ét ventende eller godkendt lån pr. projekt og rekvisit er tilladt; afsluttede lån kan efterfølges af en ny anmodning. Låneperioden vælges uafhængigt af projektperioden. Projektkobling kræver tilladelse til at ændre projekter. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
         security: [{ bearerAuth: [] }],
         parameters: [{
           name: 'propId',
@@ -294,6 +294,7 @@ export const openApiDocument = {
                 properties: {
                   startDate: { type: 'string', format: 'date' },
                   endDate: { type: 'string', format: 'date' },
+                  projectId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Valgfrit id for et aktivt projekt i lånerforeningen.' },
                   borrowerMessage: {
                     type: 'string',
                     maxLength: 2000,
@@ -306,11 +307,11 @@ export const openApiDocument = {
         },
         responses: {
           '201': { description: 'Låneanmodningen blev sendt til ejerforeningen.' },
-          '400': { description: 'Datoerne eller beskeden er ugyldige.' },
+          '400': { description: 'Datoerne, beskeden eller projekt-id er ugyldige.' },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
-          '403': { description: 'Brugeren har ikke tilladelse til at anmode om lån.' },
-          '404': { description: 'Rekvisitten blev ikke fundet eller er ikke tilgængelig.' },
-          '409': { description: 'Rekvisitten er optaget i perioden, eller tilhører brugerens egen forening.' },
+          '403': { description: 'Brugeren mangler tilladelse til låneanmodning eller projektændring.' },
+          '404': { description: 'Rekvisitten eller projektet blev ikke fundet.' },
+          '409': { description: 'Rekvisitten er optaget, tilhører brugerens egen forening, projektet er afsluttet, eller projektet har allerede et aktivt lån eller en ventende anmodning.' },
           '429': { description: 'For mange låneanmodninger.' },
         },
       },
@@ -557,6 +558,270 @@ export const openApiDocument = {
         },
       },
     },
+    '/associations/current/projects': {
+      post: {
+        summary: 'Opret et projekt for den indloggede brugers forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Forening og bruger bestemmes af login; projektet oprettes med status Aktivt.',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'description', 'startDate', 'endDate'],
+                properties: {
+                  name: { type: 'string', minLength: 1, maxLength: 120 },
+                  description: { type: 'string', maxLength: 2000, description: 'Kan være en tom streng.' },
+                  startDate: { type: 'string', format: 'date' },
+                  endDate: { type: 'string', format: 'date', description: 'Samme dag som eller efter startdatoen.' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Projektet er oprettet.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['project'],
+                  properties: {
+                    project: {
+                      type: 'object',
+                      required: ['id', 'name', 'startDate', 'endDate', 'status'],
+                      properties: {
+                        id: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+                        name: { type: 'string' },
+                        startDate: { type: 'string', format: 'date' },
+                        endDate: { type: 'string', format: 'date' },
+                        status: { type: 'string', enum: ['Aktivt'] },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '400': { description: 'Projektoplysningerne er ugyldige.' },
+          '401': { description: 'Login mangler, er ugyldigt eller udløbet.' },
+          '403': { description: 'Brugeren har ikke adgang til at oprette projekter.' },
+          '500': { description: 'Projektet kunne ikke oprettes.' },
+        },
+      },
+      get: {
+        summary: 'Hent projekter for den indloggede brugers forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status hentes fra databasen og ændres ikke automatisk efter slutdatoen.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Foreningens projekter sorteret efter startdato.',
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['projects'],
+                  properties: {
+                    projects: {
+                      type: 'array',
+                      items: {
+                        type: 'object',
+                        required: ['id', 'name', 'startDate', 'endDate', 'status'],
+                        properties: {
+                          id: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+                          name: { type: 'string' },
+                          startDate: { type: 'string', format: 'date' },
+                          endDate: { type: 'string', format: 'date' },
+                          status: { type: 'string', enum: ['Aktivt', 'Afsluttet'] },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          '401': { description: 'Login mangler, er ugyldigt eller udløbet.' },
+          '403': { description: 'Brugeren har ikke adgang til projektoversigten.' },
+          '500': { description: 'Projekterne kunne ikke læses eller indeholder ugyldige oplysninger.' },
+        },
+      },
+    },
+    '/associations/current/projects/{projectId}': {
+      parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+      get: {
+        summary: 'Hent et projekt i brugerens forening til redigering',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Projekt med navn, beskrivelse, periode og status.',
+            content: { 'application/json': { schema: { type: 'object', required: ['project'], properties: {
+              project: { type: 'object', required: ['id', 'name', 'description', 'startDate', 'endDate', 'status'], properties: {
+                id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' },
+                startDate: { type: 'string', format: 'date' }, endDate: { type: 'string', format: 'date' },
+                status: { type: 'string', enum: ['Aktivt', 'Afsluttet'] },
+              } },
+            } } } },
+          },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '500': { description: 'Projektet kunne ikke læses eller indeholder ugyldige oplysninger.' },
+        },
+      },
+      patch: {
+        summary: 'Redigér et projekt i brugerens forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status og oprettelsesoplysninger ændres ikke. Projektreservationer flyttes til den nye periode, hvis alle rekvisitter er ledige.',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['name', 'description', 'startDate', 'endDate'], properties: {
+            name: { type: 'string', minLength: 1, maxLength: 120 },
+            description: { type: 'string', maxLength: 2000 },
+            startDate: { type: 'string', format: 'date' }, endDate: { type: 'string', format: 'date' },
+          },
+        } } } },
+        responses: {
+          '200': { description: 'Projektet er opdateret; svaret indeholder projektet med beskrivelse og status.' },
+          '400': { description: 'Projektoplysningerne er ugyldige.' },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '409': { description: 'En projektreservation kan ikke flyttes til den nye periode.' },
+          '500': { description: 'Projektet kunne ikke opdateres.' },
+        },
+      },
+    },
+    '/associations/current/projects/{projectId}/props': {
+      parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+      get: {
+        summary: 'Hent projektets rekvisitliste',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Rekvisitter fra andre foreninger, tilknyttet via lån, markeres med external og ejerforeningens navn. Billeder og detaljeside er kun tilgængelige, når rekvisitten fortsat kan søges. Slettede rekvisitter vises med deres gemte navn og deleted: true.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Projektets rekvisitter.', content: { 'application/json': { schema: {
+            type: 'object', required: ['props'], properties: { props: { type: 'array', items: {
+              type: 'object', required: ['propId', 'name', 'deleted'], properties: {
+                propId: { type: 'string' }, name: { type: 'string' }, deleted: { type: 'boolean' },
+                external: { type: 'boolean', description: 'Angives som true for en anden forenings rekvisit.' },
+                associationName: { type: 'string', description: 'Ejerforeningen for en ekstern rekvisit.' },
+                available: { type: 'boolean', description: 'Om en eksisterende ekstern rekvisit er tilgængelig i søgning.' },
+                loan: { type: 'object', description: 'Aktivt eller seneste tilknyttede lån for en ekstern rekvisit. Ældre dubletter markeres med multipleActive.',
+                  required: ['id', 'status', 'startDate', 'endDate'], properties: {
+                    id: { type: 'string' }, status: { type: 'string', enum: ['Afventer svar', 'Godkendt', 'Afvist', 'Annulleret', 'Afleveret'] },
+                    startDate: { type: 'string', format: 'date' }, endDate: { type: 'string', format: 'date' }, multipleActive: { type: 'boolean' },
+                  } },
+                description: { type: 'string', description: 'Angives for eksisterende rekvisitter.' },
+                imageId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Første billede, når et sådant findes.' },
+                reservation: { type: 'object', description: 'Reservation knyttet til projektet, hvis den findes.', required: ['id', 'startDate', 'endDate'], properties: {
+                  id: { type: 'string' }, startDate: { type: 'string', format: 'date' }, endDate: { type: 'string', format: 'date' },
+                } },
+              },
+            } } },
+          } } } },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '500': { description: 'Listen kunne ikke læses eller indeholder ugyldige oplysninger.' },
+        },
+      },
+      post: {
+        summary: 'Tilføj en af foreningens rekvisitter til projektlisten',
+        description: 'For foreningsansvarlige og rekvisitansvarlige, kun for aktive projekter. Tilføjelsen er kun planlægning og opretter ikke en reservation.',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['propId'], properties: { propId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+        } } } },
+        responses: {
+          '201': { description: 'Rekvisitten er tilføjet.', content: { 'application/json': { schema: {
+            type: 'object', required: ['propId'], properties: { propId: { type: 'string' } },
+          } } } },
+          '400': { description: 'Rekvisit-id er ugyldigt.' },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet eller rekvisitten findes ikke i brugerens forening.' },
+          '409': { description: 'Projektet er afsluttet, eller rekvisitten er allerede på projektlisten.' },
+          '500': { description: 'Rekvisitten kunne ikke tilføjes.' },
+        },
+      },
+    },
+    '/associations/current/projects/{projectId}/props/{propId}/reservation': {
+      parameters: [
+        { name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+        { name: 'propId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+      ],
+      post: {
+        summary: 'Reservér en rekvisit til et projekt',
+        description: 'Reserverer en rekvisit på listen til et aktivt projekt i hele projektperioden. Eksisterende reservationer og godkendte lån må ikke overlappe.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '201': { description: 'Reservationen er oprettet.' },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet eller rekvisitten på projektlisten blev ikke fundet.' },
+          '409': { description: 'Projektet er afsluttet, eller rekvisitten er utilgængelig eller optaget.' },
+          '500': { description: 'Reservationen kunne ikke oprettes.' },
+        },
+      },
+    },
+    '/associations/current/projects/{projectId}/props/{propId}': {
+      parameters: [
+        { name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+        { name: 'propId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
+      ],
+      delete: {
+        summary: 'Fjern en rekvisit fra projektlisten',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Fjerner koblingen, en eventuel projektreservation og projekt-id fra tilknyttede lån atomisk. Lånene og deres status, rekvisitten og andre reservationer bevares.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '204': { description: 'Rekvisitten er fjernet fra projektlisten.' },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet eller rekvisitten på projektlisten blev ikke fundet.' },
+          '500': { description: 'Rekvisitten kunne ikke fjernes.' },
+        },
+      },
+    },
+    '/associations/current/projects/{projectId}/complete': {
+      post: {
+        summary: 'Afslut et aktivt projekt i brugerens forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status ændres atomisk til Afsluttet; projektlisten, reservationer og lån bevares uændret. Nye rekvisitter og reservationer kan ikke tilføjes, før projektet genaktiveres.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        responses: {
+          '200': {
+            description: 'Projektet er afsluttet.',
+            content: { 'application/json': { schema: { type: 'object', required: ['id', 'status'], properties: {
+              id: { type: 'string' }, status: { type: 'string', enum: ['Afsluttet'] },
+            } } } },
+          },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '409': { description: 'Projektet er allerede afsluttet.' },
+          '500': { description: 'Projektet kunne ikke afsluttes eller har ugyldig status.' },
+        },
+      },
+    },
+    '/associations/current/projects/{projectId}/reactivate': {
+      post: {
+        summary: 'Genaktivér et afsluttet projekt i brugerens forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status ændres atomisk til Aktivt; projektperioden, rekvisitlisten, reservationer og lån bevares uændret.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        responses: {
+          '200': { description: 'Projektet er genaktiveret.', content: { 'application/json': { schema: {
+            type: 'object', required: ['id', 'status'], properties: { id: { type: 'string' }, status: { type: 'string', enum: ['Aktivt'] } },
+          } } } },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '409': { description: 'Projektet er allerede aktivt.' },
+          '500': { description: 'Projektet kunne ikke genaktiveres eller har ugyldig status.' },
+        },
+      },
+    },
     '/associations/current/loans': {
       get: {
         summary: 'Hent lån og udlån for den indloggede brugers forening',
@@ -581,6 +846,8 @@ export const openApiDocument = {
                           type: { type: 'string', enum: ['loan', 'lending'], description: 'loan er lån, lending er udlån.' },
                           propName: { type: 'string' },
                           associationName: { type: 'string', description: 'Modpartens foreningsnavn.' },
+                          projectId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Projekt-id, kun for lånerforeningens projektkoblede lån.' },
+                          projectName: { type: 'string', description: 'Aktuelt projektnavn, kun for lånerforeningens projektkoblede lån.' },
                           startDate: { type: 'string', format: 'date' },
                           endDate: { type: 'string', format: 'date' },
                           status: { type: 'string', enum: ['Afventer svar', 'Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] },
@@ -621,6 +888,8 @@ export const openApiDocument = {
                         type: { type: 'string', enum: ['loan', 'lending'] },
                         propName: { type: 'string' },
                         associationName: { type: 'string', description: 'Modpartens foreningsnavn.' },
+                        projectId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Projekt-id, kun for lånerforeningens projektkoblede lån.' },
+                        projectName: { type: 'string', description: 'Aktuelt projektnavn, kun for lånerforeningens projektkoblede lån.' },
                         startDate: { type: 'string', format: 'date' },
                         endDate: { type: 'string', format: 'date' },
                         status: { type: 'string', enum: ['Afventer svar', 'Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] },
@@ -1019,7 +1288,7 @@ export const openApiDocument = {
       },
       delete: {
         summary: 'Slet en rekvisit i den indloggede brugers forening',
-        description: 'Kræver tilladelsen manageProps. Rekvisitter med lån, der afventer svar eller er godkendt, kan ikke slettes. Navnet bevares for afsluttede lån; billeder og reservationer fjernes.',
+        description: 'Kræver tilladelsen manageProps. Rekvisitter med lån, der afventer svar eller er godkendt, kan ikke slettes. Navnet bevares for afsluttede lån og projektlister; billeder og reservationer fjernes.',
         security: [{ bearerAuth: [] }],
         parameters: [
           {

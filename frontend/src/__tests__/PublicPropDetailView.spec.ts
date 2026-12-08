@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import PublicPropDetailView from '../views/PublicPropDetailView.vue'
 
-const { getDetail, getProfile, historyState, routerBack, routerReplace } = vi.hoisted(() => ({
+const { getDetail, getProfile, getProjects, historyState, routerBack, routerReplace } = vi.hoisted(() => ({
   getDetail: vi.fn(),
   getProfile: vi.fn(),
+  getProjects: vi.fn(),
   historyState: { back: null as string | null },
   routerBack: vi.fn(),
   routerReplace: vi.fn(),
@@ -23,6 +24,11 @@ vi.mock('../services/association.service', async (importOriginal) => ({
 vi.mock('../services/auth.service', async (importOriginal) => ({
   ...await importOriginal<typeof import('../services/auth.service')>(),
   getCurrentUser: getProfile,
+}))
+
+vi.mock('../services/project.service', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/project.service')>(),
+  getCurrentAssociationProjects: getProjects,
 }))
 
 describe('loan request message', () => {
@@ -45,7 +51,8 @@ describe('loan request message', () => {
       occupiedPeriods: [],
       pendingLoanPeriods: [],
     })
-    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98' })
+    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98', role: 'searchUser' })
+    getProjects.mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -53,11 +60,140 @@ describe('loan request message', () => {
     sessionStorage.clear()
     getDetail.mockReset()
     getProfile.mockReset()
+    getProjects.mockReset()
     historyState.back = null
     routerBack.mockReset()
     routerReplace.mockReset()
   })
 
+  it('lets authorized users select an active project without changing loan dates', async () => {
+    const projectId = 'a'.repeat(24)
+    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98', role: 'associationAdmin' })
+    getProjects.mockResolvedValue([
+      { id: projectId, name: 'Forestilling', startDate: '2098-01-01', endDate: '2098-02-01', status: 'Aktivt' },
+      { id: 'b'.repeat(24), name: 'Afsluttet projekt', startDate: '2098-01-01', endDate: '2098-02-01', status: 'Afsluttet' },
+    ])
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      message: 'Låneanmodningen er sendt.',
+      loan: { id: 'c'.repeat(24), startDate: '2099-01-01', endDate: '2099-01-02', status: 'Afventer svar' },
+    }), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    await wrapper.get('#loan-project').trigger('click')
+    const options = wrapper.findAll('[role="option"]')
+    expect(options).toHaveLength(2)
+    expect(options[0]!.text()).toBe('Intet projekt')
+    expect(options[1]!.text()).toContain('Forestilling')
+    await options[1]!.trigger('click')
+    await wrapper.get('#loan-from-date').setValue('01.01.2099')
+    await wrapper.get('#loan-from-date').trigger('blur')
+    await wrapper.get('#loan-to-date').setValue('02.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+      startDate: '2099-01-01', endDate: '2099-01-02', borrowerMessage: '', projectId,
+    })
+    expect(wrapper.get('#loan-project').element).toHaveProperty('disabled', true)
+    await wrapper.findAll('button').find((button) => button.text() === 'Anmod om en anden periode')!.trigger('click')
+    expect(wrapper.get('#loan-project').text()).toContain('Intet projekt')
+    wrapper.unmount()
+  })
+
+  it('omits projectId when an authorized user sends a loan without a project', async () => {
+    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98', role: 'associationAdmin' })
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      message: 'Låneanmodningen er sendt.',
+      loan: { id: 'c'.repeat(24), startDate: '2099-01-01', endDate: '2099-01-02', status: 'Afventer svar' },
+    }), { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    await wrapper.get('#loan-from-date').setValue('01.01.2099')
+    await wrapper.get('#loan-from-date').trigger('blur')
+    await wrapper.get('#loan-to-date').setValue('02.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+      startDate: '2099-01-01', endDate: '2099-01-02', borrowerMessage: '',
+    })
+    wrapper.unmount()
+  })
+
+  it('supports choosing and clearing a project with the keyboard', async () => {
+    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98', role: 'propManager' })
+    getProjects.mockResolvedValue([{ id: 'a'.repeat(24), name: 'Forestilling', startDate: '2098-01-01', endDate: '2098-02-01', status: 'Aktivt' }])
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    const dropdown = wrapper.get('#loan-project')
+    await dropdown.trigger('keydown', { key: 'ArrowDown' })
+    await dropdown.trigger('keydown', { key: 'ArrowDown' })
+    await dropdown.trigger('keydown', { key: 'Enter' })
+    expect(dropdown.text()).toContain('Forestilling')
+    await dropdown.trigger('keydown', { key: 'ArrowDown' })
+    await dropdown.trigger('keydown', { key: 'Home' })
+    await dropdown.trigger('keydown', { key: 'Enter' })
+    expect(dropdown.text()).toContain('Intet projekt')
+    wrapper.unmount()
+  })
+
+  it('does not request projects for search users or their own association', async () => {
+    const search = mount(PublicPropDetailView)
+    await flushPromises()
+    expect(search.find('#loan-project').exists()).toBe(false)
+    expect(getProjects).not.toHaveBeenCalled()
+    search.unmount()
+    getProfile.mockResolvedValue({ associationId: 'abcdef0123456789abcdef01', role: 'associationAdmin' })
+    const own = mount(PublicPropDetailView)
+    await flushPromises()
+    expect(own.find('#loan-project').exists()).toBe(false)
+    expect(getProjects).not.toHaveBeenCalled()
+    own.unmount()
+  })
+
+  it('allows an unlinked loan if projects fail to load and supports retry', async () => {
+    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98', role: 'propManager' })
+    getProjects.mockRejectedValueOnce(new Error('Ingen forbindelse')).mockResolvedValueOnce([])
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Ingen forbindelse')
+    expect(wrapper.text()).toContain('Du kan stadig anmode uden projekt')
+    await wrapper.get('#loan-from-date').setValue('01.01.2099')
+    await wrapper.get('#loan-from-date').trigger('blur')
+    await wrapper.get('#loan-to-date').setValue('02.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', false)
+    await wrapper.findAll('button').find((button) => button.text() === 'Prøv at hente projekter igen')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Der er ingen aktive projekter.')
+    wrapper.unmount()
+  })
+
+  it('refreshes projects on conflict and requires a new selection if the project was completed', async () => {
+    const projectId = 'a'.repeat(24)
+    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98', role: 'propManager' })
+    getProjects.mockResolvedValueOnce([{ id: projectId, name: 'Forestilling', startDate: '2098-01-01', endDate: '2098-02-01', status: 'Aktivt' }])
+      .mockResolvedValueOnce([{ id: projectId, name: 'Forestilling', startDate: '2098-01-01', endDate: '2098-02-01', status: 'Afsluttet' }])
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'Kun aktive projekter kan tilknyttes låneanmodninger.' }), { status: 409 })))
+    const wrapper = mount(PublicPropDetailView)
+    await flushPromises()
+    await wrapper.get('#loan-project').trigger('click')
+    await wrapper.findAll('[role="option"]').find((option) => option.text().startsWith('Forestilling'))!.trigger('click')
+    await wrapper.get('#loan-from-date').setValue('01.01.2099')
+    await wrapper.get('#loan-from-date').trigger('blur')
+    await wrapper.get('#loan-to-date').setValue('02.01.2099')
+    await wrapper.get('#loan-to-date').trigger('blur')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Det valgte projekt er ikke længere aktivt.')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', true)
+    await wrapper.get('#loan-project').trigger('click')
+    await wrapper.findAll('[role="option"]').find((option) => option.text() === 'Intet projekt')!.trigger('click')
+    expect(wrapper.get('button[type="submit"]').element).toHaveProperty('disabled', false)
+    wrapper.unmount()
+  })
   it.each([
     { back: null, label: 'Tilbage til forsiden', usesHistory: false },
     { back: '/', label: 'Tilbage til forsiden', usesHistory: true },

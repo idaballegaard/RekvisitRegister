@@ -3,6 +3,7 @@ import { getDatabase } from '../config/database.ts'
 import type { AssociationDocument } from '../models/association.model.ts'
 import type { LoanDocument } from '../models/loan.model.ts'
 import type { PropDocument } from '../models/prop.model.ts'
+import type { ProjectDocument } from '../models/project.model.ts'
 import { LOAN_STATUSES } from '../models/loan.model.ts'
 
 export class PropHasActiveLoansError extends Error {}
@@ -92,4 +93,10 @@ export async function findLoanReferences(propIds: ObjectId[], associationIds: Ob
       .project<WithId<Pick<AssociationDocument, 'name'>>>({ name: 1 }).toArray(),
   ])
   return { props, associations }
+}
+
+export async function findBorrowerLoanProjects(associationId: ObjectId, projectIds: ObjectId[]): Promise<WithId<Pick<ProjectDocument, 'name'>>[]> {
+  return getDatabase().collection<ProjectDocument>('projects')
+    .find({ _id: { $in: projectIds }, associationId })
+    .project<WithId<Pick<ProjectDocument, 'name'>>>({ name: 1 }).toArray()
 }

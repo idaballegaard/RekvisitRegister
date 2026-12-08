@@ -59,6 +59,7 @@ function toAssociationReservation(
     startDate: reservation.startDate.toISOString().slice(0, 10),
     endDate: reservation.endDate.toISOString().slice(0, 10),
     createdAt: reservation.createdAt.toISOString(),
+    ...(reservation.projectId ? { projectId: reservation.projectId.toHexString() } : {}),
   }
 }
 

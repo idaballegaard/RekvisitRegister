@@ -22,6 +22,7 @@ export interface PropDocument {
   historicalPeriod: string
   imageIds?: string[]
   reservationRevision?: number
+  projectListRevision?: number
 }
 
 export interface AssociationProp {
