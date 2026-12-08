@@ -31,7 +31,7 @@ Projektlisten viser rekvisitterne som kort med deres aktuelle beskrivelse og fø
 
 Foreningsansvarlige og rekvisitansvarlige kan valgfrit vælge et aktivt projekt i låneformularen; låneanmodningen kan også sendes uden projekt. Backend understøtter `projectId` ved `POST /props/:propId/loans` for roller med tilladelse til at ændre projekter. Projektet skal være aktivt og tilhøre lånerforeningen. Lånet og projektlisten opdateres i samme transaktion, og låneperioden er uafhængig af projektperioden. Et projekt kan højst have ét ventende eller godkendt lån pr. rekvisit; efter afvisning, annullering eller aflevering kan en ny anmodning oprettes. Projektlisten viser låneperioden og status for det aktive eller seneste tilknyttede lån. Ældre data med flere aktive lån markeres særskilt og kan ses under Lån. Fjernelse fra projektlisten fjerner projektkoblingen fra lånene, men ændrer ikke lånene eller deres status.
 
-Under Lån ser lånerforeningen projektnavnet på projektkoblede lån i både oversigten og lånedetaljerne. Navnet følger projektets aktuelle navn og vises ikke for ejerforeningen. Fjernes projektkoblingen, vises navnet ikke længere på lånet.
+Under Lån ser lånerforeningen projektnavnet på projektkoblede lån i både oversigten og lånedetaljerne. Oversigten kan filtreres efter aktive og afsluttede projekter eller lån uden projekt; som standard vises alle lån. Filteret ændrer ikke lånene og gælder ikke udlån. Navnet følger projektets aktuelle navn og vises ikke for ejerforeningen. Fjernes projektkoblingen, vises navnet ikke længere på lånet.
 
 ## Første bruger og forening
 

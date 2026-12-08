@@ -27,6 +27,7 @@ export interface AssociationLoan {
   type: 'loan' | 'lending'
   propName: string
   associationName: string
+  projectId?: string
   projectName?: string
   startDate: string
   endDate: string

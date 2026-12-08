@@ -112,6 +112,7 @@ export interface AssociationLoan {
   type: 'loan' | 'lending'
   propName: string
   associationName: string
+  projectId?: string
   projectName?: string
   startDate: string
   endDate: string
@@ -339,7 +340,9 @@ function isAssociationLoan(value: unknown): value is AssociationLoan {
     && (loan.type === 'loan' || loan.type === 'lending')
     && typeof loan.propName === 'string' && loan.propName.trim().length > 0
     && typeof loan.associationName === 'string' && loan.associationName.trim().length > 0
-    && (loan.projectName === undefined || (loan.type === 'loan' && typeof loan.projectName === 'string' && loan.projectName.trim().length > 0))
+    && ((loan.projectId === undefined && loan.projectName === undefined)
+      || (loan.type === 'loan' && typeof loan.projectId === 'string' && /^[a-f\d]{24}$/i.test(loan.projectId)
+        && typeof loan.projectName === 'string' && loan.projectName.trim().length > 0))
     && isDateOnly(loan.startDate) && isDateOnly(loan.endDate)
     && loan.startDate <= loan.endDate
     && ['Afventer svar', 'Godkendt', 'Afvist', 'Afleveret', 'Annulleret'].includes(loan.status ?? '')

@@ -219,7 +219,7 @@ async function mapAssociationLoans(
       type: isOwner ? 'lending' : 'loan',
       propName,
       associationName: otherAssociation.name,
-      ...(project ? { projectName: project.name } : {}),
+      ...(project ? { projectId: project._id.toHexString(), projectName: project.name } : {}),
       startDate: loan.startDate.toISOString().slice(0, 10),
       endDate: loan.endDate.toISOString().slice(0, 10),
       status: loan.status,
