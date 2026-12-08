@@ -30,7 +30,11 @@ const mustRefresh = ref(false)
 const completionTrigger = ref<HTMLButtonElement | null>(null)
 const createButton = ref<HTMLButtonElement | null>(null)
 let loadRequest = 0
-const visibleProjects = computed(() => projects.value.filter((project) => project.status === selectedStatus.value))
+const visibleProjects = computed(() => {
+  const visible = projects.value.filter((project) => project.status === selectedStatus.value)
+  if (selectedStatus.value !== 'Aktivt') return visible
+  return visible.sort((a, b) => Number(b.endDate < today.value) - Number(a.endDate < today.value))
+})
 
 async function closeForm(refresh = false): Promise<void> {
   isCreating.value = false

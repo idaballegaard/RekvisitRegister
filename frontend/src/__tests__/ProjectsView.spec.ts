@@ -182,15 +182,20 @@ describe('project overview', () => {
 
   it('marks active projects with a past end date without marking completed projects', async () => {
     load.mockResolvedValue([
-      { id: '1'.repeat(24), name: 'Udløbet', startDate: '2020-03-01', endDate: '2020-04-15', status: 'Aktivt' },
-      { id: '2'.repeat(24), name: 'Fremtidigt', startDate: '2099-03-01', endDate: '2099-04-15', status: 'Aktivt' },
+      { id: '1'.repeat(24), name: 'Første udløbet', startDate: '2020-03-01', endDate: '2020-04-15', status: 'Aktivt' },
+      { id: '2'.repeat(24), name: 'Første fremtidigt', startDate: '2099-03-01', endDate: '2099-04-15', status: 'Aktivt' },
+      { id: '4'.repeat(24), name: 'Andet udløbet', startDate: '2020-03-01', endDate: '2020-04-15', status: 'Aktivt' },
+      { id: '5'.repeat(24), name: 'Andet fremtidigt', startDate: '2099-03-01', endDate: '2099-04-15', status: 'Aktivt' },
       { id: '3'.repeat(24), name: 'Afsluttet', startDate: '2020-03-01', endDate: '2020-04-15', status: 'Afsluttet' },
     ])
     const wrapper = mount(ProjectsView)
     await flushPromises()
-    const overdueRow = wrapper.findAll('li').find((item) => item.text().includes('Udløbet'))!
+    expect(wrapper.findAll('li').map((item) => item.find('h3').text())).toEqual([
+      'Første udløbet', 'Andet udløbet', 'Første fremtidigt', 'Andet fremtidigt',
+    ])
+    const overdueRow = wrapper.findAll('li').find((item) => item.text().includes('Første udløbet'))!
     expect(overdueRow.get('[role="status"]').text()).toBe('Projektperioden er udløbet, men projektet er stadig aktivt.')
-    const futureRow = wrapper.findAll('li').find((item) => item.text().includes('Fremtidigt'))!
+    const futureRow = wrapper.findAll('li').find((item) => item.text().includes('Første fremtidigt'))!
     expect(futureRow.find('[role="status"]').exists()).toBe(false)
     await wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')!.trigger('click')
     const completedRow = wrapper.get('li')
