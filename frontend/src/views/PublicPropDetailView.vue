@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import PropImage from '../components/PropImage.vue'
 import StyledDatePicker from '../components/StyledDatePicker.vue'
+import StyledDropdown from '../components/StyledDropdown.vue'
 import { useDanishToday } from '../composables/useDanishToday'
 import {
   getPublicPropDetail,
@@ -46,6 +47,16 @@ const isOwnAssociation = computed(() => (
 ))
 const canLinkProject = computed(() => profile.value?.role === 'associationAdmin' || profile.value?.role === 'propManager')
 const activeProjects = computed(() => projects.value.filter((project) => project.status === 'Aktivt'))
+const projectOptions = computed(() => [
+  { value: '', label: 'Intet projekt' },
+  ...(selectedProjectId.value && !activeProjects.value.some((project) => project.id === selectedProjectId.value)
+    ? [{ value: selectedProjectId.value, label: 'Det valgte projekt er ikke længere aktivt', disabled: true }]
+    : []),
+  ...activeProjects.value.map((project) => ({
+    value: project.id,
+    label: `${project.name} (${formatProjectDate(project.startDate)} – ${formatProjectDate(project.endDate)})`,
+  })),
+])
 const selectedProjectAvailable = computed(() => !selectedProjectId.value
   || (!projectsLoading.value && !projectsError.value && activeProjects.value.some((project) => project.id === selectedProjectId.value)))
 const overlappingPeriods = computed(() => {
@@ -481,12 +492,8 @@ onMounted(loadDetails)
           <p class="text-sm text-gray-medium">Vælg begge datoer for at se, om perioden er ledig.</p>
           <div v-if="canLinkProject && !isOwnAssociation" class="grid gap-2 text-sm">
             <label for="loan-project" class="font-semibold">Tilknyt projekt <span class="font-normal text-gray-medium">(valgfrit)</span></label>
-            <select id="loan-project" v-model="selectedProjectId" :disabled="projectsLoading || isRequesting || !!requestSuccess"
-              class="h-11 w-full rounded border border-gray-light bg-white px-3 focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-70">
-              <option value="">Intet projekt</option>
-              <option v-if="selectedProjectId && !activeProjects.some((project) => project.id === selectedProjectId)" :value="selectedProjectId" disabled>Det valgte projekt er ikke længere aktivt</option>
-              <option v-for="project in activeProjects" :key="project.id" :value="project.id">{{ project.name }} ({{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }})</option>
-            </select>
+            <StyledDropdown id="loan-project" v-model="selectedProjectId" label="Tilknyt projekt"
+              :options="projectOptions" :disabled="projectsLoading || isRequesting || !!requestSuccess" :busy="projectsLoading" />
             <p class="text-gray-medium">Låneperioden vælges frit og behøver ikke følge projektperioden.</p>
             <p v-if="projectsLoading" class="text-gray-medium" role="status">Henter projekter…</p>
             <div v-else-if="projectsError" class="text-brand">

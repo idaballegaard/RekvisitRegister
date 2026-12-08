@@ -7,6 +7,7 @@ import { getCurrentAssociationProjects, type AssociationProject } from '../../..
 import { addProjectProp, getProjectProps } from '../../../services/project-prop.service'
 import type { ProjectProp } from '../../../services/project-prop.service'
 import ProjectReservationControl from '../ProjectReservationControl.vue'
+import StyledDropdown from '../../StyledDropdown.vue'
 
 const props = defineProps<{ propId: string }>()
 const router = useRouter()
@@ -22,6 +23,13 @@ const listError = ref('')
 const saveError = ref('')
 const success = ref('')
 const activeProjects = computed(() => projects.value.filter((project) => project.status === 'Aktivt'))
+const projectOptions = computed(() => [
+  { value: '', label: 'Vælg projekt', disabled: true },
+  ...activeProjects.value.map((project) => ({
+    value: project.id,
+    label: `${project.name} (${formatProjectDate(project.startDate)} – ${formatProjectDate(project.endDate)})`,
+  })),
+])
 let checkVersion = 0
 
 async function errorMessage(error: unknown, fallback: string): Promise<string> {
@@ -102,10 +110,7 @@ onMounted(loadProjects)
     <p v-else-if="!activeProjects.length" class="mt-3 text-sm text-gray-medium">Der er ingen aktive projekter.</p>
     <div v-else class="mt-4 grid max-w-xl gap-3">
       <label for="prop-project-choice" class="text-sm text-gray-medium">Vælg aktivt projekt</label>
-      <select id="prop-project-choice" v-model="selected" :disabled="saving" class="h-11 w-full rounded border border-gray-light bg-white px-3 focus-visible:outline-2 focus-visible:outline-brand">
-        <option value="" disabled>Vælg projekt</option>
-        <option v-for="project in activeProjects" :key="project.id" :value="project.id">{{ project.name }} ({{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }})</option>
-      </select>
+      <StyledDropdown id="prop-project-choice" v-model="selected" label="Vælg aktivt projekt" :options="projectOptions" :disabled="saving" />
       <p v-if="checking" class="text-sm text-gray-medium" role="status">Kontrollerer projektlisten…</p>
       <p v-if="alreadyAdded && !success" class="text-sm text-gray-medium" role="status">Rekvisitten er allerede på projektlisten.</p>
       <p v-if="success" class="text-sm text-green-800" role="status">{{ success }}</p>

@@ -1,10 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { createServer, type ViteDevServer } from 'vite'
 import { startLoanJourneyBackend, testPassword } from '../../backend/test-support/loan-journey.ts'
 
 let backend: Awaited<ReturnType<typeof startLoanJourneyBackend>>
 let vite: ViteDevServer
 let baseUrl: string
+
+async function selectProject(page: Page, label: string) {
+  const dropdown = page.getByRole('combobox', { name: 'Vælg aktivt projekt' })
+  await dropdown.click()
+  await page.getByRole('option', { name: label, exact: true }).click()
+  await expect(dropdown).toContainText(label)
+}
 
 test.beforeAll(async () => {
   backend = await startLoanJourneyBackend()
@@ -108,14 +115,14 @@ for (const width of [1440, 824, 390, 320]) {
     await page.getByRole('button', { name: 'Egne rekvisitter', exact: true }).click()
     await page.getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).click()
     await expect(page.getByRole('heading', { name: 'Rejsens træstol' })).toBeVisible()
-    await page.getByLabel('Vælg aktivt projekt').selectOption({ label: `Forestilling ${width} (1.3.2027 – 15.4.2027)` })
+    await selectProject(page, `Forestilling ${width} (1.3.2027 – 15.4.2027)`)
     await expect(page.getByRole('button', { name: 'Tilføj til rekvisitliste' })).toBeEnabled()
     await page.getByRole('button', { name: 'Tilføj til rekvisitliste' }).click()
     await expect(page.getByText('Rekvisitten er tilføjet til projektets rekvisitliste.')).toBeVisible()
     await page.getByRole('button', { name: 'Reservér til projektet' }).click()
     await expect(page.getByText('Reserveret til projektet: 1.3.2027 – 15.4.2027')).toBeVisible()
     await page.reload()
-    await page.getByLabel('Vælg aktivt projekt').selectOption({ label: `Forestilling ${width} (1.3.2027 – 15.4.2027)` })
+    await selectProject(page, `Forestilling ${width} (1.3.2027 – 15.4.2027)`)
     await expect(page.getByText('Rekvisitten er allerede på projektlisten.')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     await page.getByRole('button', { name: 'Projekter', exact: true }).click()
@@ -140,7 +147,7 @@ for (const width of [1440, 824, 390, 320]) {
     await expect(page.getByText('Der er endnu ingen rekvisitter på projektlisten.')).toBeVisible()
     await page.getByRole('button', { name: 'Egne rekvisitter', exact: true }).click()
     await page.getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).click()
-    await page.getByLabel('Vælg aktivt projekt').selectOption({ label: `Forestilling ${width} (1.3.2027 – 15.4.2027)` })
+    await selectProject(page, `Forestilling ${width} (1.3.2027 – 15.4.2027)`)
     await expect(page.getByRole('button', { name: 'Tilføj til rekvisitliste' })).toBeEnabled()
     await page.getByRole('button', { name: 'Tilføj til rekvisitliste' }).click()
     await expect(page.getByText('Rekvisitten er tilføjet til projektets rekvisitliste.')).toBeVisible()
@@ -230,7 +237,7 @@ test('a prop manager adds a prop from its detail page', async ({ page }) => {
   await expect(page.getByText('Projektet er oprettet.')).toBeVisible()
   await page.getByRole('button', { name: 'Egne rekvisitter', exact: true }).click()
   await page.getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).click()
-  await page.getByLabel('Vælg aktivt projekt').selectOption({ label: 'Managerprojekt (1.3.2027 – 15.4.2027)' })
+  await selectProject(page, 'Managerprojekt (1.3.2027 – 15.4.2027)')
   await expect(page.getByRole('button', { name: 'Tilføj til rekvisitliste' })).toBeEnabled()
   await page.getByRole('button', { name: 'Tilføj til rekvisitliste' }).click()
   await expect(page.getByText('Rekvisitten er tilføjet til projektets rekvisitliste.')).toBeVisible()
@@ -243,7 +250,7 @@ test('a prop manager adds a prop from its detail page', async ({ page }) => {
   await expect(page.getByText('Der er endnu ingen rekvisitter på projektlisten.')).toBeVisible()
   await page.getByRole('button', { name: 'Egne rekvisitter', exact: true }).click()
   await page.getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).click()
-  await page.getByLabel('Vælg aktivt projekt').selectOption({ label: 'Managerprojekt (1.3.2027 – 15.4.2027)' })
+  await selectProject(page, 'Managerprojekt (1.3.2027 – 15.4.2027)')
   await expect(page.getByRole('button', { name: 'Tilføj til rekvisitliste' })).toBeEnabled()
   await page.getByRole('button', { name: 'Tilføj til rekvisitliste' }).click()
   await expect(page.getByText('Rekvisitten er tilføjet til projektets rekvisitliste.')).toBeVisible()

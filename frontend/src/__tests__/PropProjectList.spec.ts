@@ -25,6 +25,11 @@ const data = [
   { id: completedId, name: 'Afsluttet projekt', status: 'Afsluttet', startDate: '2027-03-01', endDate: '2027-04-15' },
 ]
 
+async function chooseProject(wrapper: ReturnType<typeof mount>, name: string) {
+  await wrapper.get('#prop-project-choice').trigger('click')
+  await wrapper.findAll('[role="option"]').find((option) => option.text().startsWith(name))!.trigger('click')
+}
+
 describe('adding a prop to a project', () => {
   beforeEach(() => {
     projects.mockReset().mockResolvedValue(data)
@@ -37,11 +42,12 @@ describe('adding a prop to a project', () => {
     list.mockResolvedValueOnce([]).mockResolvedValueOnce([{ propId, name: 'Stol', deleted: false, description: '' }])
     const wrapper = mount(PropProjectList, { props: { propId } })
     await flushPromises()
-    expect(wrapper.findAll('option').map((option) => option.text())).toEqual(['Vælg projekt', 'Aktivt projekt (1.3.2027 – 15.4.2027)', 'Andet projekt (1.3.2027 – 15.4.2027)'])
+    await wrapper.get('#prop-project-choice').trigger('click')
+    expect(wrapper.findAll('[role="option"]').map((option) => option.text())).toEqual(['Vælg projekt', 'Aktivt projekt (1.3.2027 – 15.4.2027)', 'Andet projekt (1.3.2027 – 15.4.2027)'])
+    await wrapper.findAll('[role="option"]')[1]!.trigger('click')
     expect(wrapper.text()).toContain('opretter ikke en reservation')
-    await wrapper.get('select').setValue(activeId)
     await flushPromises()
-    await wrapper.get('button').trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'Tilføj til rekvisitliste')!.trigger('click')
     await flushPromises()
     expect(add).toHaveBeenCalledWith(activeId, propId)
     expect(wrapper.text()).toContain('Rekvisitten er tilføjet')
@@ -52,7 +58,7 @@ describe('adding a prop to a project', () => {
     list.mockResolvedValue([{ propId, name: 'Stol', deleted: false }])
     const wrapper = mount(PropProjectList, { props: { propId } })
     await flushPromises()
-    await wrapper.get('select').setValue(activeId)
+    await chooseProject(wrapper, 'Aktivt projekt')
     await flushPromises()
     expect(wrapper.text()).toContain('allerede på projektlisten')
     expect(wrapper.findAll('button').find((button) => button.text() === 'Tilføj til rekvisitliste')!.attributes('disabled')).toBeDefined()
@@ -63,14 +69,28 @@ describe('adding a prop to a project', () => {
     expect(empty.find('select').exists()).toBe(false)
   })
 
+  it('supports keyboard selection of a project', async () => {
+    const wrapper = mount(PropProjectList, { props: { propId } })
+    await flushPromises()
+    const dropdown = wrapper.get('#prop-project-choice')
+    await dropdown.trigger('keydown', { key: 'ArrowDown' })
+    expect(dropdown.attributes('aria-expanded')).toBe('true')
+    await dropdown.trigger('keydown', { key: 'ArrowDown' })
+    await dropdown.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(dropdown.text()).toContain('Aktivt projekt')
+    expect(list).toHaveBeenCalledWith(activeId)
+    wrapper.unmount()
+  })
+
   it('requires a list refresh after an uncertain result', async () => {
     add.mockRejectedValue(new ProjectPropUncertainError())
     list.mockResolvedValueOnce([]).mockResolvedValueOnce([{ propId, name: 'Stol', deleted: false }])
     const wrapper = mount(PropProjectList, { props: { propId } })
     await flushPromises()
-    await wrapper.get('select').setValue(activeId)
+    await chooseProject(wrapper, 'Aktivt projekt')
     await flushPromises()
-    await wrapper.get('button').trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'Tilføj til rekvisitliste')!.trigger('click')
     await flushPromises()
     expect(wrapper.text()).toContain('kunne ikke bekræftes')
     expect(wrapper.findAll('button').find((button) => button.text() === 'Tilføj til rekvisitliste')?.attributes('disabled')).toBeDefined()
@@ -85,13 +105,13 @@ describe('adding a prop to a project', () => {
     list.mockReturnValueOnce(new Promise((done) => { resolve = done })).mockResolvedValueOnce([])
     const wrapper = mount(PropProjectList, { props: { propId } })
     await flushPromises()
-    await wrapper.get('select').setValue(activeId)
-    await wrapper.get('select').setValue(secondId)
+    await chooseProject(wrapper, 'Aktivt projekt')
+    await chooseProject(wrapper, 'Andet projekt')
     await flushPromises()
     resolve([{ propId }])
     await flushPromises()
     expect(wrapper.text()).not.toContain('allerede på projektlisten')
-    expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
+    expect(wrapper.findAll('button').find((button) => button.text() === 'Tilføj til rekvisitliste')!.attributes('disabled')).toBeUndefined()
   })
 
   it('retries project loading and redirects on unauthorized list requests', async () => {
@@ -102,7 +122,7 @@ describe('adding a prop to a project', () => {
     expect(wrapper.text()).toContain('Ingen forbindelse')
     await wrapper.get('button').trigger('click')
     await flushPromises()
-    await wrapper.get('select').setValue(activeId)
+    await chooseProject(wrapper, 'Aktivt projekt')
     await flushPromises()
     expect(replace).toHaveBeenCalledWith({ name: 'login' })
   })
