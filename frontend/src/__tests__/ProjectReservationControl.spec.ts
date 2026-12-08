@@ -1,16 +1,23 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import ProjectReservationControl from '../components/admin/ProjectReservationControl.vue'
 import { formatProjectDateRange } from '../composables/admin/projectDate'
 import { UnauthorizedError } from '../services/auth.service'
 
-const { reserve, replace } = vi.hoisted(() => ({ reserve: vi.fn(), replace: vi.fn() }))
+const { reserve, remove, replace } = vi.hoisted(() => ({ reserve: vi.fn(), remove: vi.fn(), replace: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace }) }))
 vi.mock('../services/project-prop.service', () => ({ reserveProjectProp: reserve }))
+vi.mock('../services/association.service', () => ({ deleteCurrentPropReservation: remove }))
 const props = { projectId: 'a'.repeat(24), propId: 'b'.repeat(24), startDate: '2027-03-01', endDate: '2027-04-15' }
 
 describe('project reservation', () => {
-  beforeEach(() => { reserve.mockReset(); replace.mockReset() })
+  const originalShowModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal')
+  beforeAll(() => Object.defineProperty(HTMLDialogElement.prototype, 'showModal', { configurable: true, value: () => {} }))
+  afterAll(() => {
+    if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal)
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  })
+  beforeEach(() => { reserve.mockReset(); remove.mockReset(); replace.mockReset() })
 
   it('formats date ranges within and across years and a single day', () => {
     expect(formatProjectDateRange('2027-03-01', '2027-04-15')).toBe('1. mar. – 15. apr. 2027')
@@ -36,6 +43,51 @@ describe('project reservation', () => {
     expect(wrapper.text()).toContain('Reserveret til projektet: 1.3.2027 – 15.4.2027')
     expect(wrapper.get('[role="status"]').classes()).toEqual(expect.arrayContaining(['bg-green-50', 'text-green-800']))
     expect(wrapper.find('button').exists()).toBe(false)
+  })
+
+  it.each([true, false])('confirms removal of the exact reservation and refreshes the list (canReserve=%s)', async (canReserve) => {
+    const reservation = { id: 'c'.repeat(24), startDate: props.startDate, endDate: props.endDate }
+    remove.mockResolvedValue(undefined)
+    const wrapper = mount(ProjectReservationControl, { props: { ...props, propName: 'Stol', listLayout: true, canReserve, reservation } })
+    await wrapper.get('button[aria-label="Fjern reservation for Stol"]').trigger('click')
+    expect(wrapper.get('dialog').text()).toContain('Rekvisitten bliver på projektlisten')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Annuller')!.trigger('click')
+    expect(remove).not.toHaveBeenCalled()
+    await wrapper.get('button[aria-label="Fjern reservation for Stol"]').trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern reservation')!.trigger('click')
+    await flushPromises()
+    expect(remove).toHaveBeenCalledOnce()
+    expect(remove).toHaveBeenCalledWith(props.propId, reservation.id)
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
+  })
+
+  it('requires a refresh after an unsuccessful or uncertain removal', async () => {
+    remove.mockRejectedValue(new Error('Reservationen blev ikke fundet.'))
+    const reservation = { id: 'c'.repeat(24), startDate: props.startDate, endDate: props.endDate }
+    const wrapper = mount(ProjectReservationControl, { props: { ...props, listLayout: true, reservation } })
+    await wrapper.get('button[aria-label="Fjern reservation"]').trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern reservation')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('dialog [role="alert"]').text()).toContain('Opdatér projektlisten')
+    expect(wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern reservation')!.attributes('disabled')).toBeDefined()
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Opdatér projektlisten')!.trigger('click')
+    expect(wrapper.emitted('refresh')).toHaveLength(1)
+    expect(remove).toHaveBeenCalledOnce()
+  })
+
+  it('prevents duplicate removal and redirects unauthorized users', async () => {
+    let reject!: (error: Error) => void
+    remove.mockReturnValue(new Promise((_resolve, fail) => { reject = fail }))
+    const reservation = { id: 'c'.repeat(24), startDate: props.startDate, endDate: props.endDate }
+    const wrapper = mount(ProjectReservationControl, { props: { ...props, listLayout: true, reservation } })
+    await wrapper.get('button[aria-label="Fjern reservation"]').trigger('click')
+    const confirm = wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Fjern reservation')!
+    await confirm.trigger('click')
+    await confirm.trigger('click')
+    expect(remove).toHaveBeenCalledOnce()
+    reject(new UnauthorizedError())
+    await flushPromises()
+    expect(replace).toHaveBeenCalledWith({ name: 'login' })
   })
 
   it('shows the list layout with a period, status and action slot', async () => {
@@ -64,7 +116,7 @@ describe('project reservation', () => {
     expect(wrapper.get('[role="status"]').classes()).toEqual(expect.arrayContaining(['bg-green-50', 'text-green-800']))
     expect(wrapper.text()).toContain('maj 2027')
     expect(wrapper.text()).not.toContain('mar.')
-    expect(wrapper.find('button').exists()).toBe(false)
+    expect(wrapper.get('button').attributes('aria-label')).toBe('Fjern reservation')
   })
 
   it('requires refresh after an uncertain or conflicting request', async () => {

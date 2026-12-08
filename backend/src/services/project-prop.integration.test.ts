@@ -237,6 +237,36 @@ test('removes only the requested project link for both roles, including deleted 
   assert.equal((await post(active, ownProp.toHexString(), admin)).status, 201)
 })
 
+test('removing a project reservation keeps the list and other reservations for active and completed projects', async () => {
+  const db = getDatabase()
+  for (const [status, token] of [['Aktivt', admin], ['Afsluttet', manager]] as const) {
+    const projectId = new ObjectId()
+    const id = new ObjectId()
+    const reservationId = new ObjectId()
+    const otherReservationId = new ObjectId()
+    const startDate = new Date('2099-01-01T00:00:00Z')
+    const endDate = new Date('2099-01-10T00:00:00Z')
+    await db.collection('projects').insertOne({ _id: projectId, associationId: own, status })
+    await db.collection('prop').insertOne({ _id: id, associationId: own, name: 'Lampe', description: '', availability: true, imageIds: [] })
+    await db.collection('projectProps').insertOne({ projectId, associationId: own, propId: id, addedAt: new Date() })
+    await db.collection('reservation').insertMany([
+      { _id: reservationId, associationId: own, propId: id, projectId, startDate, endDate },
+      { _id: otherReservationId, associationId: own, propId: id, startDate: new Date('2099-02-01T00:00:00Z'), endDate: new Date('2099-02-10T00:00:00Z') },
+    ])
+    const endpoint = `${baseUrl}/associations/current/props/${id}/reservations/${reservationId}`
+    assert.equal((await fetch(endpoint, { method: 'DELETE' })).status, 401)
+    assert.equal((await fetch(endpoint, { method: 'DELETE', headers: { Authorization: `Bearer ${search}` } })).status, 403)
+    assert.equal((await fetch(`${baseUrl}/associations/current/props/${foreignProp}/reservations/${reservationId}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })).status, 404)
+    assert.equal((await fetch(endpoint, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })).status, 200)
+    assert.equal((await fetch(endpoint, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })).status, 404)
+    assert.ok(await db.collection('reservation').findOne({ _id: otherReservationId }))
+    assert.ok(await db.collection('projectProps').findOne({ projectId, propId: id }))
+    const response = await get(projectId, token)
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), { props: [{ propId: id.toHexString(), name: 'Lampe', deleted: false, description: '' }] })
+  }
+})
+
 test('project reservations use the project period, move atomically on edits, and are removed with the link', async () => {
   const db = getDatabase()
   const projectId = new ObjectId()

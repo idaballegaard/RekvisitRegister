@@ -56,6 +56,12 @@ async function loadList(): Promise<void> {
   }
 }
 
+async function refreshReservation(): Promise<void> {
+  await loadList()
+  await nextTick()
+  heading.value?.focus()
+}
+
 function confirmRemoval(prop: ProjectProp, event: MouseEvent): void {
   removalTrigger.value = event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null
   selected.value = prop
@@ -137,9 +143,9 @@ onMounted(loadList)
           @select="router.push({ name: prop.external ? 'search-prop-detail' : 'admin-prop-detail', params: { propId: prop.propId } })"
         />
         <ProjectReservationControl v-if="!prop.deleted && !prop.external"
-          :key="`${prop.propId}-${prop.reservation?.id ?? 'unreserved'}`" :project-id="projectId" :prop-id="prop.propId"
+          :key="`${prop.propId}-${prop.reservation?.id ?? 'unreserved'}`" :project-id="projectId" :prop-id="prop.propId" :prop-name="prop.name"
           :start-date="startDate" :end-date="endDate" :reservation="prop.reservation"
-          :can-reserve="status === 'Aktivt'" list-layout @refresh="loadList">
+          :can-reserve="status === 'Aktivt'" list-layout @refresh="refreshReservation">
           <template #actions>
             <button type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
               class="justify-self-end text-right text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
