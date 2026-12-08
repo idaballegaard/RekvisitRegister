@@ -234,7 +234,7 @@ export const openApiDocument = {
     '/props/{propId}/loans': {
       post: {
         summary: 'Anmod om at låne en rekvisit',
-        description: 'Opretter en låneanmodning med status Afventer svar. Et valgfrit aktivt projekt i lånerforeningen tilføjer rekvisitten til projektlisten. Låneperioden vælges uafhængigt af projektperioden. Projektkobling kræver tilladelse til at ændre projekter. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
+        description: 'Opretter en låneanmodning med status Afventer svar. Et valgfrit aktivt projekt i lånerforeningen tilføjer rekvisitten til projektlisten. Højst ét ventende eller godkendt lån pr. projekt og rekvisit er tilladt; afsluttede lån kan efterfølges af en ny anmodning. Låneperioden vælges uafhængigt af projektperioden. Projektkobling kræver tilladelse til at ændre projekter. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
         security: [{ bearerAuth: [] }],
         parameters: [{
           name: 'propId',
@@ -269,7 +269,7 @@ export const openApiDocument = {
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
           '403': { description: 'Brugeren mangler tilladelse til låneanmodning eller projektændring.' },
           '404': { description: 'Rekvisitten eller projektet blev ikke fundet.' },
-          '409': { description: 'Rekvisitten er optaget, tilhører brugerens egen forening, eller projektet er afsluttet.' },
+          '409': { description: 'Rekvisitten er optaget, tilhører brugerens egen forening, projektet er afsluttet, eller projektet har allerede et aktivt lån eller en ventende anmodning.' },
           '429': { description: 'For mange låneanmodninger.' },
         },
       },
@@ -665,6 +665,11 @@ export const openApiDocument = {
                 external: { type: 'boolean', description: 'Angives som true for en anden forenings rekvisit.' },
                 associationName: { type: 'string', description: 'Ejerforeningen for en ekstern rekvisit.' },
                 available: { type: 'boolean', description: 'Om en eksisterende ekstern rekvisit er tilgængelig i søgning.' },
+                loan: { type: 'object', description: 'Aktivt eller seneste tilknyttede lån for en ekstern rekvisit. Ældre dubletter markeres med multipleActive.',
+                  required: ['id', 'status', 'startDate', 'endDate'], properties: {
+                    id: { type: 'string' }, status: { type: 'string', enum: ['Afventer svar', 'Godkendt', 'Afvist', 'Annulleret', 'Afleveret'] },
+                    startDate: { type: 'string', format: 'date' }, endDate: { type: 'string', format: 'date' }, multipleActive: { type: 'boolean' },
+                  } },
                 description: { type: 'string', description: 'Angives for eksisterende rekvisitter.' },
                 imageId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Første billede, når et sådant findes.' },
                 reservation: { type: 'object', description: 'Reservation knyttet til projektet, hvis den findes.', required: ['id', 'startDate', 'endDate'], properties: {

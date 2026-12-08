@@ -78,11 +78,12 @@ describe('project prop list', () => {
   })
 
   it('treats an external prop as a loan, not an own reservation', async () => {
-    load.mockResolvedValue([{ propId, name: 'Lånt stol', deleted: false, description: 'En stol', external: true, associationName: 'Ejer', available: true, imageId: 'c'.repeat(24) }])
+    load.mockResolvedValue([{ propId, name: 'Lånt stol', deleted: false, description: 'En stol', external: true, associationName: 'Ejer', available: true, imageId: 'c'.repeat(24), loan: { id: 'd'.repeat(24), status: 'Afventer svar', startDate: '2027-05-01', endDate: '2027-05-15' } }])
     const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', associationName: 'Låner', ...dates }, global: { stubs: { PropImage: true } } })
     await flushPromises()
     expect(wrapper.getComponent(PropCard).props()).toMatchObject({ imageSource: 'search', associationName: 'Ejer', clickable: true })
-    expect(wrapper.text()).toContain('Se lånet under Lån.')
+    expect(wrapper.text()).toContain('Lån anmodet')
+    expect(wrapper.text()).toContain('Låneperiode')
     expect(wrapper.text()).not.toContain('Gemt til planlægning')
     expect(wrapper.text()).not.toContain('Reservér til projektet')
     await wrapper.get('button[aria-label="Åbn rekvisit Lånt stol"]').trigger('click')
@@ -92,12 +93,33 @@ describe('project prop list', () => {
     expect(wrapper.get('dialog').text()).not.toContain('reservation knyttet')
   })
 
+  it.each([
+    ['Godkendt', 'Lånt'], ['Afvist', 'Afvist'], ['Annulleret', 'Annulleret'], ['Afleveret', 'Afleveret'],
+  ])('shows loan status %s as %s even for deleted props', async (status, label) => {
+    load.mockResolvedValue([{ propId, name: 'Stol', deleted: true, external: true, associationName: 'Ejer',
+      loan: { id: 'd'.repeat(24), status, startDate: '2027-05-01', endDate: '2027-05-15' } }])
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
+    await flushPromises()
+    expect(wrapper.text()).toContain(label)
+    expect(wrapper.text()).toContain('Slettet rekvisit')
+    wrapper.unmount()
+  })
+
   it('does not link to an unavailable external prop', async () => {
     load.mockResolvedValue([{ propId, name: 'Lånt stol', deleted: false, description: '', external: true, associationName: 'Ejer', available: false }])
     const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
     await flushPromises()
     expect(wrapper.getComponent(PropCard).props('clickable')).toBe(false)
     expect(wrapper.find('button[aria-label="Fjern Lånt stol fra rekvisitlisten"]').exists()).toBe(true)
+  })
+
+  it('warns when legacy data contains multiple active loans', async () => {
+    load.mockResolvedValue([{ propId, name: 'Stol', deleted: false, description: '', external: true, associationName: 'Ejer', available: true,
+      loan: { id: 'd'.repeat(24), status: 'Godkendt', startDate: '2027-05-01', endDate: '2027-05-15', multipleActive: true } }])
+    const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Flere aktive lån er tilknyttet')
+    wrapper.unmount()
   })
 
   it('shows different guidance for completed projects and redirects unauthorized users', async () => {

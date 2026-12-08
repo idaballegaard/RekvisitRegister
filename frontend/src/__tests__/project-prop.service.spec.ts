@@ -49,6 +49,18 @@ describe('project prop API', () => {
     expect((await getProjectProps(projectId))[0]).toMatchObject({ external: true, deleted: true })
   })
 
+  it('validates external loan status and date ranges', async () => {
+    const external = { propId, name: 'Stol', deleted: false, description: '', external: true, associationName: 'Ejer', available: true }
+    const loan = { id: 'c'.repeat(24), status: 'Afventer svar', startDate: '2027-01-01', endDate: '2027-01-02' }
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [{ ...external, loan }] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [{ ...external, loan: { ...loan, status: 'ukendt' } }] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [{ ...external, loan: { ...loan, endDate: '2026-01-01' } }] })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ props: [{ ...external, loan: { ...loan, multipleActive: false } }] }))))
+    expect((await getProjectProps(projectId))[0]).toMatchObject({ loan })
+    for (let i = 0; i < 3; i++) await expect(getProjectProps(projectId)).rejects.toThrow('ugyldig rekvisitliste')
+  })
+
   it('clears session on unauthorized responses and returns server conflicts', async () => {
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Allerede tilføjet' }), { status: 409 }))

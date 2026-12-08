@@ -285,7 +285,7 @@ test('a project-linked loan is shown as an external prop and survives removal', 
   await page.getByRole('button', { name: 'Se projekt Låneprojekt' }).click()
   const row = page.getByRole('list', { name: 'Projektets rekvisitter' }).getByRole('listitem')
   await expect(row).toContainText('Ejerforeningen')
-  await expect(row).toContainText('Se lånet under Lån.')
+  await expect(row).toContainText('Lån anmodet')
   await expect(row.getByRole('button', { name: 'Reservér til projektet' })).toHaveCount(0)
   await row.getByRole('button', { name: 'Fjern Rejsens træstol fra rekvisitlisten' }).click()
   const dialog = page.getByRole('dialog', { name: 'Fjern fra rekvisitlisten?' })

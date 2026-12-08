@@ -6,6 +6,8 @@ import { getProjectProps, removeProjectProp, type ProjectProp } from '../../serv
 import PropCard from '../PropCard.vue'
 import RemoveProjectPropDialog from './RemoveProjectPropDialog.vue'
 import ProjectReservationControl from './ProjectReservationControl.vue'
+import { formatProjectDateRange } from '../../composables/admin/projectDate'
+import type { ProjectLoan } from '../../services/project-prop.service'
 
 const props = defineProps<{ projectId: string, status: 'Aktivt' | 'Afsluttet', associationName?: string, startDate: string, endDate: string }>()
 const router = useRouter()
@@ -19,6 +21,13 @@ const isRemoving = ref(false)
 const removalError = ref('')
 const mustRefresh = ref(false)
 const success = ref('')
+const loanLabels: Record<ProjectLoan['status'], string> = {
+  'Afventer svar': 'Lån anmodet',
+  'Godkendt': 'Lånt',
+  'Afvist': 'Afvist',
+  'Annulleret': 'Annulleret',
+  'Afleveret': 'Afleveret',
+}
 
 async function handleError(value: unknown, fallback: string): Promise<string> {
   if (value instanceof UnauthorizedError) {
@@ -103,7 +112,7 @@ onMounted(loadList)
     <div v-else class="mt-8">
       <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_9rem] gap-4 border-b border-[#e2e0e0] pb-3 text-[12px] leading-4 text-gray-medium md:grid">
         <span>Rekvisit</span>
-        <span>Projektperiode</span>
+        <span>Periode</span>
         <span>Status</span>
         <span class="text-right">Handlinger</span>
       </div>
@@ -130,10 +139,22 @@ onMounted(loadList)
               @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
           </template>
         </ProjectReservationControl>
-        <div v-else-if="prop.external" class="mt-4 flex flex-wrap items-center justify-between gap-3 md:col-span-3 md:mt-0">
-          <p class="text-[12px] leading-4 text-gray-medium">Se lånet under Lån.</p>
+        <div v-else-if="prop.external" class="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 md:contents">
+          <div class="min-w-0 text-[14px] leading-5">
+            <p class="text-[12px] leading-4 text-gray-medium">Låneperiode</p>
+            <p v-if="prop.loan">{{ formatProjectDateRange(prop.loan.startDate, prop.loan.endDate) }}</p>
+            <p v-else>Ikke tilgængelig</p>
+          </div>
+          <div class="col-start-1 row-start-2 md:col-auto md:row-auto">
+            <p v-if="prop.loan" role="status" class="inline-block rounded px-3 py-2 text-[12px] leading-4 font-semibold"
+              :class="prop.loan.status === 'Godkendt' ? 'bg-green-50 text-green-800' : prop.loan.status === 'Afventer svar' ? 'bg-amber-50 text-amber-900' : 'bg-gray-100 text-gray-700'">
+              {{ loanLabels[prop.loan.status] }}
+            </p>
+            <p v-else class="text-[12px] leading-4 text-gray-medium">Lånets status er ikke tilgængelig.</p>
+            <p v-if="prop.loan?.multipleActive" class="mt-1 text-[12px] leading-4 text-brand">Flere aktive lån er tilknyttet. Se Lån.</p>
+          </div>
           <button type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
-            class="ml-auto text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            class="col-start-2 row-span-2 row-start-1 ml-auto text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:col-auto md:row-auto"
             @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
         </div>
         <button v-else type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"

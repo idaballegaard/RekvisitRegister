@@ -97,6 +97,13 @@ export async function requestPropLoan(
       throw new LoanRequestNotFoundError()
     }
 
+    if (projectId && await database.collection<LoanDocument>('loan').findOne({
+      projectId, propId: propObjectId, borrowerAssociationId: borrowerId,
+      status: { $in: ['Afventer svar', 'Godkendt'] },
+    }, { session, projection: { _id: 1 } })) {
+      throw new LoanRequestConflictError('Projektet har allerede et aktivt lån eller en ventende låneanmodning for rekvisitten.')
+    }
+
     const startDate = new Date(`${input.startDate}T00:00:00.000Z`)
     const endDate = new Date(`${input.endDate}T00:00:00.000Z`)
     if (await findOverlappingReservation(prop.associationId, propObjectId, startDate, endDate, session)
@@ -121,7 +128,7 @@ export async function requestPropLoan(
     if (projectId) {
       await database.collection<ProjectPropDocument>('projectProps').updateOne(
         { associationId: borrowerId, projectId, propId: propObjectId },
-        { $setOnInsert: { associationId: borrowerId, projectId, propId: propObjectId, ownerAssociationId: prop.associationId, addedAt: new Date() } },
+        { $set: { loanId: result.insertedId }, $setOnInsert: { associationId: borrowerId, projectId, propId: propObjectId, ownerAssociationId: prop.associationId, addedAt: new Date() } },
         { upsert: true, session },
       )
     }

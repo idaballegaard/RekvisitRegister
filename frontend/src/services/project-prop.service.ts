@@ -9,8 +9,12 @@ export interface ProjectReservation {
   startDate: string
   endDate: string
 }
+export interface ProjectLoan extends ProjectReservation {
+  status: 'Afventer svar' | 'Godkendt' | 'Afvist' | 'Annulleret' | 'Afleveret'
+  multipleActive?: true
+}
 type ProjectPropOwner = { external?: false, associationName?: never, available?: never }
-  | { external: true, associationName: string, available?: boolean }
+  | { external: true, associationName: string, available?: boolean, loan?: ProjectLoan }
 export type ProjectProp = ProjectPropBase & ProjectPropOwner & (
   | { deleted: true }
   | { deleted: false, description: string, imageId?: string, reservation?: ProjectReservation }
@@ -64,16 +68,25 @@ async function request(projectId: string, propId?: string): Promise<unknown> {
 
 function isProjectProp(value: unknown): value is ProjectProp {
   if (typeof value !== 'object' || value === null) return false
-  const prop = value as { propId?: unknown, name?: unknown, deleted?: unknown, description?: unknown, imageId?: unknown, reservation?: unknown, external?: unknown, associationName?: unknown, available?: unknown }
+  const prop = value as { propId?: unknown, name?: unknown, deleted?: unknown, description?: unknown, imageId?: unknown, reservation?: unknown, external?: unknown, associationName?: unknown, available?: unknown, loan?: unknown }
   return typeof prop.propId === 'string' && /^[a-f\d]{24}$/i.test(prop.propId)
     && typeof prop.name === 'string' && !!prop.name.trim()
-    && ((prop.external === undefined && prop.associationName === undefined && prop.available === undefined)
+    && ((prop.external === undefined && prop.associationName === undefined && prop.available === undefined && prop.loan === undefined)
       || (prop.external === true && typeof prop.associationName === 'string' && !!prop.associationName.trim()
+        && (prop.loan === undefined || isProjectLoan(prop.loan))
         && (prop.deleted === true ? prop.available === undefined : typeof prop.available === 'boolean')))
     && (prop.deleted === true || (prop.deleted === false && typeof prop.description === 'string'
       && (prop.imageId === undefined || (typeof prop.imageId === 'string' && /^[a-f\d]{24}$/i.test(prop.imageId)))
       && (prop.external !== true || (prop.reservation === undefined && (prop.available === true || prop.imageId === undefined)))
       && (prop.reservation === undefined || isProjectReservation(prop.reservation))))
+}
+
+function isProjectLoan(value: unknown): value is ProjectLoan {
+  if (!isProjectReservation(value)) return false
+  const loan = value as ProjectReservation & { status?: unknown, multipleActive?: unknown }
+  return typeof loan.status === 'string'
+    && ['Afventer svar', 'Godkendt', 'Afvist', 'Annulleret', 'Afleveret'].includes(loan.status)
+    && (loan.multipleActive === undefined || (loan.multipleActive === true && ['Afventer svar', 'Godkendt'].includes(loan.status)))
 }
 
 function isProjectReservation(value: unknown): value is ProjectReservation {

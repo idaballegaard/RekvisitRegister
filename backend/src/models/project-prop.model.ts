@@ -5,6 +5,7 @@ export interface ProjectPropDocument {
   associationId: ObjectId
   propId: ObjectId
   ownerAssociationId?: ObjectId
+  loanId?: ObjectId
   addedAt: Date
   deletedPropName?: string
   reservationRevision?: number

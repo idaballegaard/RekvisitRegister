@@ -4,7 +4,7 @@ import type { ProjectPropDocument } from '../models/project-prop.model.ts'
 import type { PropDocument } from '../models/prop.model.ts'
 import type { ProjectDocument } from '../models/project.model.ts'
 import type { ReservationDocument } from '../models/reservation.model.ts'
-import type { LoanDocument } from '../models/loan.model.ts'
+import { LOAN_STATUSES, type LoanDocument } from '../models/loan.model.ts'
 import type { AssociationDocument } from '../models/association.model.ts'
 import { createReservation, findOverlappingReservation, lockPropForReservation } from '../repositories/reservation.repository.ts'
 import { findOverlappingApprovedLoan } from '../repositories/loan.repository.ts'
@@ -39,6 +39,7 @@ export async function getProjectProps(associationId: string, projectId: string) 
       .find({ projectId: parsed.projectId, associationId: parsed.associationId }, { session }).sort({ addedAt: 1, _id: 1 }).toArray()
     if (links.some((link) => !(link.propId instanceof ObjectId)
       || (link.ownerAssociationId !== undefined && (!(link.ownerAssociationId instanceof ObjectId) || link.ownerAssociationId.equals(parsed.associationId)))
+      || (link.loanId !== undefined && (!(link.loanId instanceof ObjectId) || !link.ownerAssociationId))
       || (link.deletedPropName !== undefined && (typeof link.deletedPropName !== 'string' || !link.deletedPropName.trim())))) {
       throw new AssociationProjectsError('Projektets rekvisitliste indeholder ugyldige oplysninger.')
     }
@@ -53,13 +54,37 @@ export async function getProjectProps(associationId: string, projectId: string) 
     const reservations = await database.collection<ReservationDocument>('reservation')
       .find({ associationId: parsed.associationId, projectId: parsed.projectId }, { session }).toArray()
     const byProp = new Map(reservations.map((reservation) => [reservation.propId.toHexString(), reservation]))
+    const loans = await database.collection<LoanDocument>('loan')
+      .find({ borrowerAssociationId: parsed.associationId, projectId: parsed.projectId }, { session })
+      .sort({ _id: -1 }).toArray()
+    const loansByProp = new Map<string, typeof loans>()
+    for (const loan of loans) {
+      if (!(loan.propId instanceof ObjectId) || !(loan.ownerAssociationId instanceof ObjectId)
+        || !LOAN_STATUSES.includes(loan.status) || !(loan.startDate instanceof Date) || !Number.isFinite(loan.startDate.getTime())
+        || !(loan.endDate instanceof Date) || !Number.isFinite(loan.endDate.getTime()) || loan.startDate > loan.endDate) {
+        throw new AssociationProjectsError('Et projektlån indeholder ugyldige oplysninger.')
+      }
+      const key = loan.propId.toHexString()
+      const matching = loansByProp.get(key) ?? []
+      matching.push(loan)
+      loansByProp.set(key, matching)
+    }
     return links.map((link) => {
       const propId = link.propId.toHexString()
       const ownerName = link.ownerAssociationId ? ownersById.get(link.ownerAssociationId.toHexString()) : undefined
       if (link.ownerAssociationId && (typeof ownerName !== 'string' || !ownerName.trim())) {
         throw new AssociationProjectsError('Ejerforeningen til en rekvisit kunne ikke findes.')
       }
-      const external = typeof ownerName === 'string' ? { external: true as const, associationName: ownerName } : {}
+      const linkedLoans = loansByProp.get(propId) ?? []
+      if (link.ownerAssociationId && linkedLoans.some((loan) => !loan.ownerAssociationId.equals(link.ownerAssociationId!))) {
+        throw new AssociationProjectsError('Et projektlån har en forkert ejerforening.')
+      }
+      const activeLoans = linkedLoans.filter((loan) => loan.status === 'Afventer svar' || loan.status === 'Godkendt')
+      const loan = activeLoans[0] ?? linkedLoans.find((item) => item._id.equals(link.loanId)) ?? linkedLoans[0]
+      const loanInfo = loan ? { loan: { id: loan._id.toHexString(), status: loan.status,
+        startDate: loan.startDate.toISOString().slice(0, 10), endDate: loan.endDate.toISOString().slice(0, 10),
+        ...(activeLoans.length > 1 ? { multipleActive: true as const } : {}) } } : {}
+      const external = typeof ownerName === 'string' ? { external: true as const, associationName: ownerName, ...loanInfo } : {}
       if (link.deletedPropName !== undefined) return { propId, name: link.deletedPropName, deleted: true as const, ...external }
       const prop = byId.get(propId)
       const name = prop?.name

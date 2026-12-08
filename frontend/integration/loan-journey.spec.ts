@@ -189,7 +189,23 @@ test('real backend: optionally link a loan request to an active project', async 
   const row = page.getByRole('list', { name: 'Projektets rekvisitter' }).getByRole('listitem')
   await expect(row).toContainText('Rejsens træstol')
   await expect(row).toContainText('Ejerforeningen')
-  await expect(row).toContainText('Se lånet under Lån.')
+  await expect(row).toContainText('Lån anmodet')
+  await expect(row).toContainText('Låneperiode')
+  const ownerContext = await page.context().browser()!.newContext()
+  try {
+    const owner = await ownerContext.newPage()
+    await login(owner, 'journey.owner')
+    await owner.goto(`${baseUrl}/admin?tab=loans`)
+    await owner.getByRole('button', { name: 'Udlån', exact: true }).click()
+    await owner.getByRole('button', { name: 'Se lån for Rejsens træstol' }).click()
+    await owner.getByRole('button', { name: 'Godkend', exact: true }).click()
+    await expect(owner.getByText('Lånet er godkendt.')).toBeVisible()
+    await page.reload()
+    await page.getByRole('button', { name: 'Se projekt Projekt til låneanmodning' }).click()
+    await expect(page.getByRole('list', { name: 'Projektets rekvisitter' })).toContainText('Lånt')
+  } finally {
+    await ownerContext.close()
+  }
 })
 
 test('login after an expired session returns to the home page', async ({ page }) => {
