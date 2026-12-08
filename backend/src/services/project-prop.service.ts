@@ -117,9 +117,13 @@ export async function addProjectProp(associationId: string, projectId: string, p
   const parsed = ids(associationId, projectId)
   try {
     await withTransaction(async (database, session) => {
-      if (!await database.collection('projects').findOne({ _id: parsed.projectId, associationId: parsed.associationId }, { session })) {
-        throw new ProjectNotFoundError('Projektet blev ikke fundet.')
-      }
+      const project = await database.collection<ProjectDocument>('projects').findOneAndUpdate(
+        { _id: parsed.projectId, associationId: parsed.associationId },
+        { $inc: { projectReservationRevision: 1 } }, { session, returnDocument: 'after' },
+      )
+      if (!project) throw new ProjectNotFoundError('Projektet blev ikke fundet.')
+      if (project.status === 'Afsluttet') throw new ProjectPropConflictError('Kun aktive projekter kan få nye rekvisitter.')
+      if (project.status !== 'Aktivt') throw new AssociationProjectsError('Projektets status er ugyldig.')
       const prop = await database.collection<PropDocument>('prop').findOneAndUpdate(
         { _id: propId, associationId: parsed.associationId },
         { $inc: { projectListRevision: 1 } }, { session, returnDocument: 'after' },

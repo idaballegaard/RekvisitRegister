@@ -111,8 +111,10 @@ test('requires authentication and permission and enforces association boundaries
   assert.equal(await getDatabase().collection('projectProps').countDocuments(), 0)
 })
 
-test('both roles add to active and completed projects without reserving or changing availability', async () => {
-  for (const [project, token] of [[active, admin], [completed, manager]] as const) {
+test('both roles add to active projects and completed projects retain their lists', async () => {
+  const secondActive = new ObjectId()
+  await getDatabase().collection('projects').insertOne({ _id: secondActive, associationId: own, status: 'Aktivt' })
+  for (const [project, token] of [[active, admin], [secondActive, manager]] as const) {
     const empty = await get(project, token)
     assert.equal(empty.status, 200)
     assert.equal(empty.headers.get('cache-control'), 'private, no-store')
@@ -121,12 +123,19 @@ test('both roles add to active and completed projects without reserving or chang
     assert.equal((await post(project, prop.toHexString(), token)).status, 409)
     assert.deepEqual(await (await get(project, token)).json(), { props: [{ propId: prop.toHexString(), name: 'Stol', deleted: false, description: 'En stol', imageId }] })
   }
+  for (const token of [admin, manager]) {
+    const response = await post(completed, prop.toHexString(), token)
+    assert.equal(response.status, 409)
+    assert.match((await response.json() as { error: string }).error, /Kun aktive projekter/)
+  }
+  assert.equal(await getDatabase().collection('projectProps').countDocuments({ projectId: completed }), 0)
+  await completeAssociationProject(own.toHexString(), secondActive.toHexString())
   assert.equal(await getDatabase().collection('reservation').countDocuments(), 0)
   assert.equal((await getDatabase().collection('prop').findOne({ _id: prop }))?.availability, true)
   await getDatabase().collection('prop').updateOne({ _id: prop }, { $set: { name: 'Ny stol', description: 'Ny beskrivelse', imageIds: [] } })
   assert.deepEqual(await (await get(active, manager)).json(), { props: [{ propId: prop.toHexString(), name: 'Ny stol', deleted: false, description: 'Ny beskrivelse' }] })
   await deleteAssociationProp(own.toHexString(), prop.toHexString())
-  for (const project of [active, completed]) {
+  for (const project of [active, secondActive]) {
     assert.deepEqual(await (await get(project, manager)).json(), { props: [{ propId: prop.toHexString(), name: 'Ny stol', deleted: true }] })
   }
   assert.equal((await post(active, prop.toHexString(), admin)).status, 404)
@@ -160,7 +169,7 @@ test('reading during deletion sees a consistent live or deleted prop', async () 
   for (let i = 0; i < 5; i++) {
     const id = new ObjectId()
     await getDatabase().collection('prop').insertOne({ _id: id, associationId: own, name: `Samtidig ${i}`, description: '', availability: true, imageIds: [] })
-    assert.equal((await post(completed, id.toHexString(), manager)).status, 201)
+    await getDatabase().collection('projectProps').insertOne({ projectId: completed, associationId: own, propId: id, addedAt: new Date() })
     const [responses] = await Promise.all([
       Promise.all(Array.from({ length: 4 }, () => get(completed, admin))),
       deleteAssociationProp(own.toHexString(), id.toHexString()),
@@ -205,7 +214,7 @@ test('removes only the requested project link for both roles, including deleted 
   await db.collection('reservation').insertOne({ _id: reservationId, associationId: own, propId: ownProp })
   await db.collection('loan').insertOne({ _id: loanId, ownerAssociationId: own, propId: ownProp, status: 'Godkendt' })
   assert.equal((await post(active, ownProp.toHexString(), admin)).status, 201)
-  assert.equal((await post(completed, ownProp.toHexString(), admin)).status, 201)
+  await db.collection('projectProps').insertOne({ projectId: completed, associationId: own, propId: ownProp, addedAt: new Date() })
   await db.collection('projectProps').insertOne({ projectId: completed, associationId: own, propId: deletedProp, addedAt: new Date(), deletedPropName: 'Slettet lampe' })
   const savedProp = await db.collection('prop').findOne({ _id: ownProp })
   const savedReservation = await db.collection('reservation').findOne({ _id: reservationId })
@@ -474,6 +483,61 @@ test('legacy multiple active project loans are explicitly flagged', async () => 
       await assert.rejects(requestPropLoan(own.toHexString(), id.toHexString(), {
         projectId: projectId.toHexString(), startDate: '2099-05-01', endDate: '2099-05-02',
       }), LoanRequestConflictError)
+})
+
+test('completion preserves the project list, reservations, pending requests and approved loans', async () => {
+  const db = getDatabase()
+  const projectId = new ObjectId()
+  const reservedProp = new ObjectId()
+  const plannedProp = new ObjectId()
+  const pendingProp = new ObjectId()
+  const approvedProp = new ObjectId()
+  const newProp = new ObjectId()
+  await db.collection('projects').insertOne({
+    _id: projectId, associationId: own, status: 'Aktivt',
+    startDate: new Date('2099-01-01T00:00:00Z'), endDate: new Date('2099-01-10T00:00:00Z'),
+  })
+  await db.collection('prop').insertMany([
+    ...[reservedProp, plannedProp, newProp].map((_id) => ({ _id, associationId: own, name: 'Egen rekvisit', description: '', availability: true, imageIds: [] })),
+    ...[pendingProp, approvedProp].map((_id) => ({ _id, associationId: other, name: 'Lånt rekvisit', description: '', availability: true, imageIds: [] })),
+  ])
+  for (const id of [reservedProp, plannedProp]) assert.equal((await post(projectId, id.toHexString(), admin)).status, 201)
+  const reserve = (id: ObjectId) => fetch(`${url(projectId)}/${id}/reservation`, { method: 'POST', headers: { Authorization: `Bearer ${admin}` } })
+  assert.equal((await reserve(reservedProp)).status, 201)
+  for (const id of [pendingProp, approvedProp]) {
+    await requestPropLoan(own.toHexString(), id.toHexString(), { projectId: projectId.toHexString(), startDate: '2099-02-01', endDate: '2099-02-10' })
+  }
+  await db.collection('loan').updateOne({ projectId, propId: approvedProp }, { $set: { status: 'Godkendt' } })
+  const reservationBefore = await db.collection('reservation').find({ projectId }).toArray()
+  const loansBefore = await db.collection('loan').find({ projectId }).sort({ propId: 1 }).toArray()
+  const listBefore = await (await get(projectId, admin)).json()
+  assert.equal(reservationBefore.length, 1)
+  assert.deepEqual(loansBefore.map((loan) => loan.status).sort(), ['Afventer svar', 'Godkendt'])
+
+  assert.equal((await fetch(`${baseUrl}/associations/current/projects/${projectId}/complete`, { method: 'POST', headers: { Authorization: `Bearer ${manager}` } })).status, 200)
+  assert.equal((await db.collection('projects').findOne({ _id: projectId }))?.status, 'Afsluttet')
+  assert.deepEqual(await db.collection('reservation').find({ projectId }).toArray(), reservationBefore)
+  assert.deepEqual(await db.collection('loan').find({ projectId }).sort({ propId: 1 }).toArray(), loansBefore)
+  assert.deepEqual(await (await get(projectId, admin)).json(), listBefore)
+  assert.equal((await post(projectId, newProp.toHexString(), admin)).status, 409)
+  assert.equal((await reserve(plannedProp)).status, 409)
+})
+
+test('completion and addition of a prop are serialized', async () => {
+  const db = getDatabase()
+  for (let i = 0; i < 5; i++) {
+    const projectId = new ObjectId()
+    const id = new ObjectId()
+    await db.collection('projects').insertOne({ _id: projectId, associationId: own, status: 'Aktivt' })
+    await db.collection('prop').insertOne({ _id: id, associationId: own, name: 'Stol', description: '', availability: true, imageIds: [] })
+    const [addition] = await Promise.all([
+      post(projectId, id.toHexString(), admin),
+      completeAssociationProject(own.toHexString(), projectId.toHexString()),
+    ])
+    assert.ok([201, 409].includes(addition.status))
+    assert.equal(await db.collection('projectProps').countDocuments({ projectId, propId: id }), addition.status === 201 ? 1 : 0)
+    assert.equal((await post(projectId, id.toHexString(), manager)).status, 409)
+  }
 })
 
 test('completing a project concurrently with a loan request preserves a valid ordering', async () => {

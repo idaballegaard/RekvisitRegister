@@ -686,7 +686,7 @@ export const openApiDocument = {
       },
       post: {
         summary: 'Tilføj en af foreningens rekvisitter til projektlisten',
-        description: 'For foreningsansvarlige og rekvisitansvarlige, for aktive og afsluttede projekter. Tilføjelsen er kun planlægning og opretter ikke en reservation.',
+        description: 'For foreningsansvarlige og rekvisitansvarlige, kun for aktive projekter. Tilføjelsen er kun planlægning og opretter ikke en reservation.',
         security: [{ bearerAuth: [] }],
         requestBody: { required: true, content: { 'application/json': { schema: {
           type: 'object', required: ['propId'], properties: { propId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } },
@@ -699,7 +699,7 @@ export const openApiDocument = {
           '401': { description: 'Login mangler eller er ugyldigt.' },
           '403': { description: 'Brugeren mangler adgang.' },
           '404': { description: 'Projektet eller rekvisitten findes ikke i brugerens forening.' },
-          '409': { description: 'Rekvisitten er allerede på projektlisten.' },
+          '409': { description: 'Projektet er afsluttet, eller rekvisitten er allerede på projektlisten.' },
           '500': { description: 'Rekvisitten kunne ikke tilføjes.' },
         },
       },
@@ -744,7 +744,7 @@ export const openApiDocument = {
     '/associations/current/projects/{projectId}/complete': {
       post: {
         summary: 'Afslut et aktivt projekt i brugerens forening',
-        description: 'For foreningsansvarlige og rekvisitansvarlige. Status ændres atomisk til Afsluttet; øvrige oplysninger bevares. Genaktivering understøttes ikke.',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status ændres atomisk til Afsluttet; projektlisten, reservationer og lån bevares uændret. Nye rekvisitter og reservationer kan ikke tilføjes. Genaktivering understøttes ikke.',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
         responses: {

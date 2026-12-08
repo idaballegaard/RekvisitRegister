@@ -24,7 +24,9 @@ onMounted(() => {
     @cancel.prevent="dismiss">
     <h2 id="complete-project-title" class="text-xl font-bold text-brand">Afslut projekt?</h2>
     <p id="complete-project-description" class="mt-3 leading-6">
-      Vil du afslutte <span class="font-semibold">"{{ name }}"</span>? Projektet flyttes til afsluttede projekter og kan stadig redigeres. Det er endnu ikke muligt at genaktivere projektet.
+      Vil du afslutte <span class="font-semibold">"{{ name }}"</span>? Projektet flyttes til afsluttede projekter og kan stadig redigeres og ses med sin rekvisitliste. Det er endnu ikke muligt at genaktivere projektet.
+      Eksisterende reservationer fortsætter i deres reserverede perioder, og lån og låneanmodninger fortsætter uændret.
+      Der kan ikke tilføjes nye rekvisitter eller reservationer til et afsluttet projekt.
     </p>
     <p v-if="error" class="mt-4 text-brand" role="alert">{{ error }}</p>
     <div class="mt-6 flex flex-wrap justify-end gap-3">
