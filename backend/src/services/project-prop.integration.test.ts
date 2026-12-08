@@ -267,6 +267,68 @@ test('removing a project reservation keeps the list and other reservations for a
   }
 })
 
+test('active projects with past periods still accept props and reservations without changing existing agreements', async () => {
+  const db = getDatabase()
+  const projectId = new ObjectId()
+  const existingPropId = new ObjectId()
+  const newPropId = new ObjectId()
+  const borrowedPropId = new ObjectId()
+  const existingReservationId = new ObjectId()
+  const existingLoanId = new ObjectId()
+  const startDate = new Date('2000-01-01T00:00:00.000Z')
+  const endDate = new Date('2000-01-10T00:00:00.000Z')
+
+  await db.collection('projects').insertOne({
+    _id: projectId, associationId: own, name: 'Historisk periode', description: '',
+    status: 'Aktivt', startDate, endDate,
+  })
+  await db.collection('prop').insertMany([
+    { _id: existingPropId, associationId: own, name: 'Eksisterende lampe', description: '', availability: true, imageIds: [] },
+    { _id: newPropId, associationId: own, name: 'Ny stol', description: '', availability: true, imageIds: [] },
+    { _id: borrowedPropId, associationId: other, name: 'Lånt bord', description: '', availability: true, imageIds: [] },
+  ])
+  await db.collection('projectProps').insertMany([
+    { projectId, associationId: own, propId: existingPropId, addedAt: new Date('1999-12-01T00:00:00.000Z') },
+    { projectId, associationId: own, propId: borrowedPropId, ownerAssociationId: other, addedAt: new Date('1999-12-02T00:00:00.000Z'), loanId: existingLoanId },
+  ])
+  await db.collection('reservation').insertOne({
+    _id: existingReservationId, associationId: own, projectId, propId: existingPropId, startDate, endDate,
+  })
+  await db.collection('loan').insertOne({
+    _id: existingLoanId, projectId, propId: borrowedPropId, ownerAssociationId: other,
+    borrowerAssociationId: own, status: 'Afventer svar', startDate, endDate,
+  })
+  const projectBefore = await db.collection('projects').findOne({ _id: projectId })
+  const reservationBefore = await db.collection('reservation').findOne({ _id: existingReservationId })
+  const loanBefore = await db.collection('loan').findOne({ _id: existingLoanId })
+  assert.ok(projectBefore && reservationBefore && loanBefore)
+
+  assert.equal((await post(projectId, newPropId.toHexString(), admin)).status, 201)
+  const reserve = await fetch(`${url(projectId)}/${newPropId}/reservation`, {
+    method: 'POST', headers: { Authorization: `Bearer ${admin}` },
+  })
+  assert.equal(reserve.status, 201)
+
+  const projectAfter = await db.collection('projects').findOne({ _id: projectId })
+  assert.deepEqual(
+    { status: projectAfter?.status, startDate: projectAfter?.startDate, endDate: projectAfter?.endDate },
+    { status: projectBefore.status, startDate: projectBefore.startDate, endDate: projectBefore.endDate },
+  )
+  assert.deepEqual(await db.collection('reservation').findOne({ _id: existingReservationId }), reservationBefore)
+  assert.deepEqual(await db.collection('loan').findOne({ _id: existingLoanId }), loanBefore)
+  const newReservation = await db.collection('reservation').findOne({ projectId, propId: newPropId })
+  assert.deepEqual([newReservation?.startDate, newReservation?.endDate], [startDate, endDate])
+  const body = await (await get(projectId, admin)).json() as {
+    props: Array<{ propId: string, reservation?: { startDate: string, endDate: string }, loan?: { status: string } }>
+  }
+  assert.equal(body.props.length, 3)
+  assert.ok(body.props.some((item) => item.propId === existingPropId.toHexString()))
+  assert.ok(body.props.some((item) => item.propId === borrowedPropId.toHexString() && item.loan?.status === 'Afventer svar'))
+  assert.deepEqual(body.props.find((item) => item.propId === newPropId.toHexString())?.reservation, {
+    id: newReservation?._id.toHexString(), startDate: '2000-01-01', endDate: '2000-01-10',
+  })
+})
+
 test('project reservations use the project period, move atomically on edits, and are removed with the link', async () => {
   const db = getDatabase()
   const projectId = new ObjectId()
