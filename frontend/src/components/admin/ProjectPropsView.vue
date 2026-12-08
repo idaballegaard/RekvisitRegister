@@ -11,6 +11,7 @@ const emit = defineEmits<{
   back: []
   edit: [id: string]
   complete: [project: AssociationProjectDetail, event: MouseEvent]
+  reactivate: [project: AssociationProjectDetail, event: MouseEvent]
   loaded: [project: AssociationProjectDetail]
 }>()
 const router = useRouter()
@@ -59,6 +60,7 @@ onMounted(() => {
         <div class="ml-auto flex flex-wrap justify-end gap-3">
           <button type="button" class="h-10 rounded border border-brand px-4 text-sm font-semibold text-brand hover:bg-[#f5eded] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('edit', project.id)">Redigér projekt</button>
           <button v-if="project.status === 'Aktivt'" type="button" class="h-10 rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('complete', project, $event)">Afslut projekt</button>
+          <button v-else type="button" class="h-10 rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('reactivate', project, $event)">Genaktivér projekt</button>
         </div>
       </div>
       <dl class="mt-6 grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-x-6 gap-y-5">

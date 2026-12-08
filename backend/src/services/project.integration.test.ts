@@ -227,6 +227,34 @@ test('rejects unauthorized, foreign, invalid and concurrent completion requests'
   await collection.deleteOne({ _id: id })
 })
 
+test('reactivates completed projects for both roles and rejects unauthorized or concurrent requests', async () => {
+  const collection = getDatabase().collection('projects')
+  const send = (target: string, token?: string) => fetch(`${baseUrl}/associations/current/projects/${target}/reactivate`, {
+    method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  for (const token of [adminToken, managerToken]) {
+    const id = new ObjectId()
+    await collection.insertOne({ _id: id, associationId: own, status: 'Afsluttet', startDate: new Date('2020-01-01'), endDate: new Date('2020-01-02'), name: 'Tidligere projekt' })
+    const before = await collection.findOne({ _id: id })
+    assert.equal((await send(id.toHexString())).status, 401)
+    assert.equal((await send(id.toHexString(), searchToken)).status, 403)
+    const response = await send(id.toHexString(), token)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('cache-control'), 'private, no-store')
+    assert.deepEqual(await response.json(), { id: id.toHexString(), status: 'Aktivt' })
+    assert.deepEqual(await collection.findOne({ _id: id }), { ...before, status: 'Aktivt' })
+    assert.equal((await send(id.toHexString(), token)).status, 409)
+  }
+  assert.equal((await send(otherId.toHexString(), adminToken)).status, 404)
+  assert.equal((await send('invalid', adminToken)).status, 404)
+  assert.equal((await send(new ObjectId().toHexString(), adminToken)).status, 404)
+  const id = new ObjectId()
+  await collection.insertOne({ _id: id, associationId: own, status: 'Afsluttet' })
+  const results = await Promise.all([send(id.toHexString(), adminToken), send(id.toHexString(), managerToken)])
+  assert.deepEqual(results.map((result) => result.status).sort(), [200, 409])
+  await collection.deleteOne({ _id: id })
+})
+
 test('reports invalid project data explicitly', async () => {
   await getDatabase().collection('projects').updateOne({ _id: ownId }, { $set: { status: 'Ugyldig' } })
   const before = await getDatabase().collection('projects').findOne({ _id: ownId })
@@ -234,6 +262,9 @@ test('reports invalid project data explicitly', async () => {
     method: 'POST', headers: { Authorization: `Bearer ${adminToken}` },
   })
   assert.equal(completion.status, 500)
+  assert.equal((await fetch(`${baseUrl}/associations/current/projects/${ownId}/reactivate`, {
+    method: 'POST', headers: { Authorization: `Bearer ${adminToken}` },
+  })).status, 500)
   assert.deepEqual(await getDatabase().collection('projects').findOne({ _id: ownId }), before)
   const update = await fetch(`${baseUrl}/associations/current/projects/${ownId}`, {
     method: 'PATCH',

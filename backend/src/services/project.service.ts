@@ -69,13 +69,21 @@ function projectFilter(associationId: string, projectId: string) {
 }
 
 export async function completeAssociationProject(associationId: string, projectId: string): Promise<void> {
+  return changeProjectStatus(associationId, projectId, 'Aktivt', 'Afsluttet')
+}
+
+export async function reactivateAssociationProject(associationId: string, projectId: string): Promise<void> {
+  return changeProjectStatus(associationId, projectId, 'Afsluttet', 'Aktivt')
+}
+
+async function changeProjectStatus(associationId: string, projectId: string, from: ProjectDocument['status'], to: ProjectDocument['status']): Promise<void> {
   const filter = projectFilter(associationId, projectId)
   const collection = getDatabase().collection<ProjectDocument>('projects')
-  const result = await collection.updateOne({ ...filter, status: 'Aktivt' }, { $set: { status: 'Afsluttet' } })
+  const result = await collection.updateOne({ ...filter, status: from }, { $set: { status: to } })
   if (result.matchedCount === 1) return
   const project = await collection.findOne(filter, { projection: { status: 1 } })
   if (!project) throw new ProjectNotFoundError('Projektet blev ikke fundet.')
-  if (project.status === 'Afsluttet') throw new ProjectStatusConflictError('Projektet er allerede afsluttet.')
+  if (project.status === to) throw new ProjectStatusConflictError(to === 'Aktivt' ? 'Projektet er allerede aktivt.' : 'Projektet er allerede afsluttet.')
   throw new AssociationProjectsError('Projektets status er ugyldig.')
 }
 

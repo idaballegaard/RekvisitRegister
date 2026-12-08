@@ -28,7 +28,7 @@ import {
 import { getCurrentAssociationLoan, getCurrentAssociationLoans, patchCurrentAssociationLoan, postPublicPropLoanRequest } from '../controllers/loan.controller.ts'
 import { getPublicPropSearchResults } from '../controllers/public-prop-search.controller.ts'
 import { getPublicPropDetailById } from '../controllers/public-prop-detail.controller.ts'
-import { completeCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, patchCurrentAssociationProject, postCurrentAssociationProject } from '../controllers/project.controller.ts'
+import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, patchCurrentAssociationProject, postCurrentAssociationProject } from '../controllers/project.controller.ts'
 import { deleteCurrentProjectProp, getCurrentProjectProps, postCurrentProjectProp, postProjectPropReservation } from '../controllers/project-prop.controller.ts'
 
 const associationRouter = Router()
@@ -108,6 +108,12 @@ associationRouter.post(
   requireAuthentication,
   requirePermission(PERMISSIONS.UPDATE_PROJECTS),
   completeCurrentAssociationProject,
+)
+associationRouter.post(
+  '/associations/current/projects/:projectId/reactivate',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.UPDATE_PROJECTS),
+  reactivateCurrentAssociationProject,
 )
 associationRouter.get(
   '/associations/current/projects/:projectId/props',

@@ -744,7 +744,7 @@ export const openApiDocument = {
     '/associations/current/projects/{projectId}/complete': {
       post: {
         summary: 'Afslut et aktivt projekt i brugerens forening',
-        description: 'For foreningsansvarlige og rekvisitansvarlige. Status ændres atomisk til Afsluttet; projektlisten, reservationer og lån bevares uændret. Nye rekvisitter og reservationer kan ikke tilføjes. Genaktivering understøttes ikke.',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status ændres atomisk til Afsluttet; projektlisten, reservationer og lån bevares uændret. Nye rekvisitter og reservationer kan ikke tilføjes, før projektet genaktiveres.',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
         responses: {
@@ -759,6 +759,24 @@ export const openApiDocument = {
           '404': { description: 'Projektet findes ikke i brugerens forening.' },
           '409': { description: 'Projektet er allerede afsluttet.' },
           '500': { description: 'Projektet kunne ikke afsluttes eller har ugyldig status.' },
+        },
+      },
+    },
+    '/associations/current/projects/{projectId}/reactivate': {
+      post: {
+        summary: 'Genaktivér et afsluttet projekt i brugerens forening',
+        description: 'For foreningsansvarlige og rekvisitansvarlige. Status ændres atomisk til Aktivt; projektperioden, rekvisitlisten, reservationer og lån bevares uændret.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'projectId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        responses: {
+          '200': { description: 'Projektet er genaktiveret.', content: { 'application/json': { schema: {
+            type: 'object', required: ['id', 'status'], properties: { id: { type: 'string' }, status: { type: 'string', enum: ['Aktivt'] } },
+          } } } },
+          '401': { description: 'Login mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren mangler adgang.' },
+          '404': { description: 'Projektet findes ikke i brugerens forening.' },
+          '409': { description: 'Projektet er allerede aktivt.' },
+          '500': { description: 'Projektet kunne ikke genaktiveres eller har ugyldig status.' },
         },
       },
     },

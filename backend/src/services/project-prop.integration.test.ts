@@ -551,6 +551,15 @@ test('completion preserves the project list, reservations, pending requests and 
   assert.deepEqual(await (await get(projectId, admin)).json(), listBefore)
   assert.equal((await post(projectId, newProp.toHexString(), admin)).status, 409)
   assert.equal((await reserve(plannedProp)).status, 409)
+  const projectBefore = await db.collection('projects').findOne({ _id: projectId })
+  const reactivation = await fetch(`${baseUrl}/associations/current/projects/${projectId}/reactivate`, { method: 'POST', headers: { Authorization: `Bearer ${manager}` } })
+  assert.equal(reactivation.status, 200)
+  assert.deepEqual(await db.collection('projects').findOne({ _id: projectId }), { ...projectBefore, status: 'Aktivt' })
+  assert.deepEqual(await db.collection('reservation').find({ projectId }).toArray(), reservationBefore)
+  assert.deepEqual(await db.collection('loan').find({ projectId }).sort({ propId: 1 }).toArray(), loansBefore)
+  assert.deepEqual(await (await get(projectId, admin)).json(), listBefore)
+  assert.equal((await post(projectId, newProp.toHexString(), admin)).status, 201)
+  assert.equal((await reserve(plannedProp)).status, 201)
 })
 
 test('completion and addition of a prop are serialized', async () => {

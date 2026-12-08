@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { completeCurrentAssociationProject, createCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, updateCurrentAssociationProject, ProjectCompletionConflictError, ProjectCompletionUncertainError, ProjectCreationUncertainError, ProjectUpdateUncertainError } from '../services/project.service'
+import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, createCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, updateCurrentAssociationProject, ProjectCompletionConflictError, ProjectCompletionUncertainError, ProjectReactivationConflictError, ProjectReactivationUncertainError, ProjectCreationUncertainError, ProjectUpdateUncertainError } from '../services/project.service'
 import { UnauthorizedError } from '../services/auth.service'
 
 const project = {
@@ -14,6 +14,37 @@ describe('project service', () => {
   afterEach(() => {
     sessionStorage.clear()
     vi.unstubAllGlobals()
+  })
+
+  it('reactivates a project and verifies the response', async () => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: project.id, status: 'Aktivt' })))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(reactivateCurrentAssociationProject(project.id)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledWith(`/api/associations/current/projects/${project.id}/reactivate`, {
+      method: 'POST', headers: { Authorization: 'Bearer test-token' },
+    })
+  })
+
+  it.each([
+    () => Promise.reject(new TypeError('Network error')),
+    () => Promise.resolve(new Response('', { status: 500 })),
+    () => Promise.resolve(new Response(JSON.stringify({ id: project.id, status: 'Afsluttet' }))),
+    () => Promise.resolve(new Response('invalid')),
+  ])('reports uncertain reactivation', async (response) => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(response))
+    await expect(reactivateCurrentAssociationProject(project.id)).rejects.toBeInstanceOf(ProjectReactivationUncertainError)
+  })
+
+  it('handles conflicts and expired sessions during reactivation', async () => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Allerede aktivt' }), { status: 409 }))
+      .mockResolvedValueOnce(new Response('', { status: 401 })))
+    await expect(reactivateCurrentAssociationProject(project.id)).rejects.toBeInstanceOf(ProjectReactivationConflictError)
+    await expect(reactivateCurrentAssociationProject(project.id)).rejects.toBeInstanceOf(UnauthorizedError)
+    expect(sessionStorage.getItem('rekvisit-register.access-token')).toBeNull()
   })
 
   it('completes a project and verifies its id and status', async () => {

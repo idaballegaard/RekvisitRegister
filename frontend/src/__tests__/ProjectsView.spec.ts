@@ -2,9 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import ProjectsView from '../views/admin/ProjectsView.vue'
 import { UnauthorizedError } from '../services/auth.service'
-import { ProjectCompletionConflictError, ProjectCompletionUncertainError, ProjectCreationUncertainError, ProjectUpdateUncertainError } from '../services/project.service'
+import { ProjectCompletionConflictError, ProjectCompletionUncertainError, ProjectReactivationConflictError, ProjectReactivationUncertainError, ProjectCreationUncertainError, ProjectUpdateUncertainError } from '../services/project.service'
 
-const { load, create, detail, update, complete, replace } = vi.hoisted(() => ({ load: vi.fn(), create: vi.fn(), detail: vi.fn(), update: vi.fn(), complete: vi.fn(), replace: vi.fn() }))
+const { load, create, detail, update, complete, reactivate, replace } = vi.hoisted(() => ({ load: vi.fn(), create: vi.fn(), detail: vi.fn(), update: vi.fn(), complete: vi.fn(), reactivate: vi.fn(), replace: vi.fn() }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace }) }))
 vi.mock('../services/project.service', async (importOriginal) => ({
   ...await importOriginal<typeof import('../services/project.service')>(),
@@ -13,6 +13,7 @@ vi.mock('../services/project.service', async (importOriginal) => ({
   getCurrentAssociationProject: detail,
   updateCurrentAssociationProject: update,
   completeCurrentAssociationProject: complete,
+  reactivateCurrentAssociationProject: reactivate,
 }))
 vi.mock('../services/project-prop.service', () => ({
   getProjectProps: vi.fn().mockResolvedValue([]),
@@ -26,7 +27,51 @@ describe('project overview', () => {
     if (originalShowModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalShowModal)
     else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
   })
-  afterEach(() => { load.mockReset(); create.mockReset(); detail.mockReset(); update.mockReset(); complete.mockReset(); replace.mockReset(); vi.restoreAllMocks() })
+  afterEach(() => { load.mockReset(); create.mockReset(); detail.mockReset(); update.mockReset(); complete.mockReset(); reactivate.mockReset(); replace.mockReset(); vi.restoreAllMocks() })
+
+  it('confirms reactivation and returns to the active projects tab', async () => {
+    const project = { id: 'a'.repeat(24), name: 'Projekt', startDate: '2020-03-01', endDate: '2020-04-15', status: 'Afsluttet' }
+    load.mockResolvedValueOnce([project]).mockResolvedValueOnce([{ ...project, status: 'Aktivt' }])
+    detail.mockResolvedValueOnce({ ...project, description: '' }).mockResolvedValueOnce({ ...project, status: 'Aktivt', description: '' })
+    reactivate.mockResolvedValue(undefined)
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')!.trigger('click')
+    await wrapper.get('button[aria-label="Se projekt Projekt"]').trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text() === 'Genaktivér projekt')!.trigger('click')
+    expect(wrapper.get('dialog').text()).toContain('Projektperioden ændres ikke')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Annuller')!.trigger('click')
+    expect(reactivate).not.toHaveBeenCalled()
+    await wrapper.findAll('button').find((button) => button.text() === 'Genaktivér projekt')!.trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Genaktivér projekt')!.trigger('click')
+    await flushPromises()
+    expect(reactivate).toHaveBeenCalledWith(project.id)
+    expect(wrapper.text()).toContain('Projektet er genaktiveret.')
+    await wrapper.findAll('button').find((button) => button.text().includes('Tilbage til projekter'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('button').find((button) => button.text() === 'Aktive projekter')!.attributes('aria-pressed')).toBe('true')
+  })
+
+  it.each([new ProjectReactivationUncertainError(), new ProjectReactivationConflictError('Projektet er allerede aktivt.')])('requires refresh after uncertain or conflicting reactivation', async (error) => {
+    const project = { id: 'a'.repeat(24), name: 'Projekt', startDate: '2020-03-01', endDate: '2020-04-15', status: 'Afsluttet' }
+    load.mockResolvedValue([project])
+    detail.mockResolvedValue({ ...project, description: '' })
+    reactivate.mockRejectedValue(error)
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')!.trigger('click')
+    await wrapper.get('button[aria-label="Se projekt Projekt"]').trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text() === 'Genaktivér projekt')!.trigger('click')
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Genaktivér projekt')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('dialog [role="alert"]').text()).toBe(error.message)
+    expect(wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Genaktivér projekt')!.attributes('disabled')).toBeDefined()
+    await wrapper.get('dialog').findAll('button').find((button) => button.text() === 'Opdatér projektet')!.trigger('click')
+    await flushPromises()
+    expect(detail).toHaveBeenCalledTimes(2)
+  })
 
   it('confirms completion and shows the project on the completed tab', async () => {
     vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(() => {})
@@ -40,7 +85,7 @@ describe('project overview', () => {
     await flushPromises()
     await wrapper.findAll('button').find((button) => button.text() === 'Afslut projekt')!.trigger('click')
     expect(complete).not.toHaveBeenCalled()
-    expect(wrapper.get('dialog').text()).toContain('endnu ikke muligt at genaktivere')
+    expect(wrapper.get('dialog').text()).toContain('Projektet flyttes til afsluttede projekter')
     expect(wrapper.get('dialog').text()).toContain('Eksisterende reservationer fortsætter i deres reserverede perioder')
     expect(wrapper.get('dialog').text()).toContain('lån og låneanmodninger fortsætter uændret')
     expect(wrapper.get('dialog').text()).toContain('Der kan ikke tilføjes nye rekvisitter eller reservationer')

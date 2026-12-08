@@ -1,6 +1,29 @@
 import type { RequestHandler } from 'express'
 import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
-import { AssociationProjectsError, InvalidProjectInputError, ProjectNotFoundError, ProjectReservationConflictError, ProjectStatusConflictError, completeAssociationProject, createAssociationProject, getAssociationProject, getAssociationProjects, updateAssociationProject, validateProjectInput } from '../services/project.service.ts'
+import { AssociationProjectsError, InvalidProjectInputError, ProjectNotFoundError, ProjectReservationConflictError, ProjectStatusConflictError, completeAssociationProject, reactivateAssociationProject, createAssociationProject, getAssociationProject, getAssociationProjects, updateAssociationProject, validateProjectInput } from '../services/project.service.ts'
+
+export const reactivateCurrentAssociationProject: RequestHandler = async (request, response, next) => {
+  try {
+    const projectId = String(request.params.projectId)
+    await reactivateAssociationProject(getAuthenticatedUser(request).associationId, projectId)
+    response.set('Cache-Control', 'private, no-store').json({ id: projectId.toLowerCase(), status: 'Aktivt' })
+  } catch (error) {
+    if (error instanceof ProjectNotFoundError) {
+      response.status(404).json({ error: error.message })
+      return
+    }
+    if (error instanceof ProjectStatusConflictError) {
+      response.status(409).json({ error: error.message })
+      return
+    }
+    if (error instanceof AssociationProjectsError) {
+      console.error('Kunne ikke genaktivere projekt:', error.message)
+      response.status(500).json({ error: error.message })
+      return
+    }
+    next(error)
+  }
+}
 
 export const completeCurrentAssociationProject: RequestHandler = async (request, response, next) => {
   try {

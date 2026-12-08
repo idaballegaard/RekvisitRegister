@@ -43,6 +43,14 @@ export class ProjectCompletionConflictError extends Error {
   }
 }
 
+export class ProjectReactivationUncertainError extends Error {
+  constructor() {
+    super('Genaktiveringen kunne ikke bekræftes. Opdatér projektet for at kontrollere dets status.')
+  }
+}
+
+export class ProjectReactivationConflictError extends Error {}
+
 function isDateOnly(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const date = new Date(`${value}T00:00:00.000Z`)
@@ -210,39 +218,51 @@ export async function updateCurrentAssociationProject(id: string, input: Project
 }
 
 export async function completeCurrentAssociationProject(id: string): Promise<void> {
+  return changeProjectStatus(id, 'complete')
+}
+
+export async function reactivateCurrentAssociationProject(id: string): Promise<void> {
+  return changeProjectStatus(id, 'reactivate')
+}
+
+async function changeProjectStatus(id: string, action: 'complete' | 'reactivate'): Promise<void> {
+  const reactivate = action === 'reactivate'
+  const uncertain = () => reactivate ? new ProjectReactivationUncertainError() : new ProjectCompletionUncertainError()
+  const conflict = (message: string) => reactivate ? new ProjectReactivationConflictError(message) : new ProjectCompletionConflictError(message)
+  const failure = reactivate ? 'Projektet kunne ikke genaktiveres' : 'Projektet kunne ikke afsluttes'
   const token = sessionStorage.getItem('rekvisit-register.access-token')
   if (!token) throw new UnauthorizedError('Du er ikke logget ind.')
   let response: Response
   try {
-    response = await fetch(`/api/associations/current/projects/${encodeURIComponent(id)}/complete`, {
+    response = await fetch(`/api/associations/current/projects/${encodeURIComponent(id)}/${action}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     })
   } catch {
-    throw new ProjectCompletionUncertainError()
+    throw uncertain()
   }
   if (response.status === 401) {
     clearAuthSession()
     throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
   }
-  if (response.status >= 500) throw new ProjectCompletionUncertainError()
+  if (response.status >= 500) throw uncertain()
   let body: unknown
   try {
     body = await response.json()
   } catch {
-    if (response.ok) throw new ProjectCompletionUncertainError()
-    if (response.status === 409 || response.status === 404) throw new ProjectCompletionConflictError('Projektets status kunne ikke bekræftes.')
-    throw new Error(`Projektet kunne ikke afsluttes (HTTP ${response.status}).`)
+    if (response.ok) throw uncertain()
+    if (response.status === 409 || response.status === 404) throw conflict('Projektets status kunne ikke bekræftes.')
+    throw new Error(`${failure} (HTTP ${response.status}).`)
   }
   if (!response.ok) {
     const message = typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
-      ? body.error : `Projektet kunne ikke afsluttes (HTTP ${response.status}).`
-    if (response.status === 409 || response.status === 404) throw new ProjectCompletionConflictError(message)
+      ? body.error : `${failure} (HTTP ${response.status}).`
+    if (response.status === 409 || response.status === 404) throw conflict(message)
     throw new Error(message)
   }
   if (response.status !== 200 || typeof body !== 'object' || body === null || !('id' in body)
     || typeof body.id !== 'string' || body.id.toLowerCase() !== id.toLowerCase()
-    || !('status' in body) || body.status !== 'Afsluttet') {
-    throw new ProjectCompletionUncertainError()
+    || !('status' in body) || body.status !== (reactivate ? 'Aktivt' : 'Afsluttet')) {
+    throw uncertain()
   }
 }

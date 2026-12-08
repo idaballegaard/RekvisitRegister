@@ -6,7 +6,7 @@ import CompleteProjectDialog from '../../components/admin/CompleteProjectDialog.
 import ProjectPropsView from '../../components/admin/ProjectPropsView.vue'
 import { formatProjectDate } from '../../composables/admin/projectDate'
 import { UnauthorizedError } from '../../services/auth.service'
-import { completeCurrentAssociationProject, getCurrentAssociationProjects, ProjectCompletionConflictError, ProjectCompletionUncertainError, type AssociationProject } from '../../services/project.service'
+import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, getCurrentAssociationProjects, ProjectCompletionConflictError, ProjectCompletionUncertainError, ProjectReactivationConflictError, ProjectReactivationUncertainError, type AssociationProject } from '../../services/project.service'
 
 defineProps<{ associationName?: string }>()
 const router = useRouter()
@@ -108,9 +108,11 @@ async function completeProject(): Promise<void> {
   isCompleting.value = true
   completionError.value = ''
   try {
-    await completeCurrentAssociationProject(completingProject.value.id)
+    const reactivate = completingProject.value.status === 'Afsluttet'
+    if (reactivate) await reactivateCurrentAssociationProject(completingProject.value.id)
+    else await completeCurrentAssociationProject(completingProject.value.id)
     completingProject.value = null
-    successMessage.value = 'Projektet er afsluttet.'
+    successMessage.value = reactivate ? 'Projektet er genaktiveret.' : 'Projektet er afsluttet.'
     overviewNeedsRefresh.value = true
     detailVersion.value++
   } catch (error) {
@@ -119,7 +121,8 @@ async function completeProject(): Promise<void> {
       return
     }
     mustRefresh.value = error instanceof ProjectCompletionUncertainError || error instanceof ProjectCompletionConflictError
-    completionError.value = error instanceof Error ? error.message : 'Projektet kunne ikke afsluttes.'
+      || error instanceof ProjectReactivationUncertainError || error instanceof ProjectReactivationConflictError
+    completionError.value = error instanceof Error ? error.message : 'Projektets status kunne ikke ændres.'
   } finally {
     isCompleting.value = false
   }
@@ -156,7 +159,7 @@ onMounted(loadProjects)
 <template>
   <ProjectForm v-if="isCreating || editingId" :project-id="editingId ?? undefined" @cancel="closeForm" @created="projectCreated" @updated="projectUpdated" />
   <ProjectPropsView v-else-if="selectedProjectId" :key="detailVersion" :project-id="selectedProjectId" :association-name="associationName"
-    :success-message="successMessage" @back="closeProjectProps" @edit="editProject" @complete="openCompletion" @loaded="projectLoaded" />
+    :success-message="successMessage" @back="closeProjectProps" @edit="editProject" @complete="openCompletion" @reactivate="openCompletion" @loaded="projectLoaded" />
   <section v-else class="py-10" aria-labelledby="projects-heading">
     <div class="flex flex-wrap items-center justify-between gap-5">
       <div>
@@ -199,5 +202,5 @@ onMounted(loadProjects)
     </ul>
   </section>
   <CompleteProjectDialog v-if="completingProject" :name="completingProject.name" :is-saving="isCompleting"
-    :error="completionError" :must-refresh="mustRefresh" @cancel="closeCompletion()" @refresh="closeCompletion(true)" @confirm="completeProject" />
+    :error="completionError" :must-refresh="mustRefresh" :reactivate="completingProject.status === 'Afsluttet'" @cancel="closeCompletion()" @refresh="closeCompletion(true)" @confirm="completeProject" />
 </template>
