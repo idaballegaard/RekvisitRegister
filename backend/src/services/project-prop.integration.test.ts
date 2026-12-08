@@ -9,7 +9,7 @@ import { closeDatabase, connectToDatabase, getDatabase } from '../config/databas
 import associationRouter from '../routes/association.routes.ts'
 import { createAccessToken } from './access-token.service.ts'
 import { deleteAssociationProp } from './prop.service.ts'
-import { requestPropLoan, decideAssociationLoan, LoanRequestConflictError } from './loan.service.ts'
+import { requestPropLoan, decideAssociationLoan, getAssociationLoan, getAssociationLoans, AssociationLoansError, LoanRequestConflictError } from './loan.service.ts'
 import { completeAssociationProject } from './project.service.ts'
 import { removeProjectProp } from './project-prop.service.ts'
 
@@ -414,6 +414,37 @@ test('loan requests link only active borrower projects and removal preserves eve
   assert.ok((await loans.findOne({ _id: new ObjectId(thirdBody.loan.id) }))?.projectId.equals(secondProject))
   assert.equal(await db.collection('projectProps').countDocuments({ projectId: secondProject, propId: id }), 1)
   assert.ok(await db.collection('prop').findOne({ _id: id }))
+})
+
+test('only the borrower sees the current linked project name in loan lists and details', async () => {
+  const db = getDatabase()
+  const borrower = new ObjectId()
+  const owner = new ObjectId()
+  const projectId = new ObjectId()
+  const id = new ObjectId()
+  await db.collection('associations').insertMany([{ _id: borrower, name: 'Låner' }, { _id: owner, name: 'Ejer' }])
+  await db.collection('projects').insertOne({ _id: projectId, associationId: borrower, name: 'Forestilling', status: 'Aktivt' })
+  await db.collection('prop').insertOne({ _id: id, associationId: owner, name: 'Lånt bord', description: '', availability: true, imageIds: [] })
+  const requested = await requestPropLoan(borrower.toHexString(), id.toHexString(), { projectId: projectId.toHexString(), startDate: '2099-07-01', endDate: '2099-07-02' })
+  const loanId = requested.id
+  const loanFor = async (association: ObjectId) => (await getAssociationLoans(association.toHexString())).find((loan) => loan.id === loanId)
+  assert.equal((await loanFor(borrower))?.projectName, 'Forestilling')
+  assert.equal((await getAssociationLoan(borrower.toHexString(), loanId)).projectName, 'Forestilling')
+  assert.equal((await loanFor(owner))?.projectName, undefined)
+  assert.equal((await getAssociationLoan(owner.toHexString(), loanId)).projectName, undefined)
+  await db.collection('projects').updateOne({ _id: projectId }, { $set: { name: 'Nyt navn', status: 'Afsluttet' } })
+  assert.equal((await loanFor(borrower))?.projectName, 'Nyt navn')
+  assert.equal((await getAssociationLoan(borrower.toHexString(), loanId)).projectName, 'Nyt navn')
+  await db.collection('projects').updateOne({ _id: projectId }, { $set: { associationId: owner } })
+  await assert.rejects(getAssociationLoan(borrower.toHexString(), loanId), AssociationLoansError)
+  assert.equal((await getAssociationLoan(owner.toHexString(), loanId)).projectName, undefined)
+  await db.collection('projects').updateOne({ _id: projectId }, { $set: { associationId: borrower, name: ' ' } })
+  await assert.rejects(getAssociationLoan(borrower.toHexString(), loanId), AssociationLoansError)
+  await db.collection('projects').updateOne({ _id: projectId }, { $set: { name: 'Nyt navn' } })
+  await removeProjectProp(borrower.toHexString(), projectId.toHexString(), id.toHexString())
+  assert.equal((await loanFor(borrower))?.projectName, undefined)
+  assert.equal((await getAssociationLoan(borrower.toHexString(), loanId)).projectName, undefined)
+  assert.equal((await getAssociationLoan(borrower.toHexString(), loanId)).status, 'Afventer svar')
 })
 
 test('deleted external props remain identifiable on borrower project lists', async () => {

@@ -3,7 +3,7 @@ import { withTransaction } from '../config/database.ts'
 import { LOAN_STATUSES, type AssociationLoan, type AssociationLoanDetail, type LoanDocument } from '../models/loan.model.ts'
 import type { ProjectDocument } from '../models/project.model.ts'
 import type { ProjectPropDocument } from '../models/project-prop.model.ts'
-import { findLoanForAssociation, findLoanReferences, findLoansForAssociation, findOverlappingApprovedLoan, findOverlappingPendingLoan } from '../repositories/loan.repository.ts'
+import { findBorrowerLoanProjects, findLoanForAssociation, findLoanReferences, findLoansForAssociation, findOverlappingApprovedLoan, findOverlappingPendingLoan } from '../repositories/loan.repository.ts'
 import { findOverlappingReservation, lockAvailablePropForLoan, lockPropForLoan } from '../repositories/reservation.repository.ts'
 import { danishDate } from './danish-date.ts'
 
@@ -179,12 +179,15 @@ async function mapAssociationLoans(
   if (!loans.every(isValidLoan)) {
     throw new AssociationLoansError('Et eller flere lån indeholder ugyldige oplysninger.')
   }
-  const { props, associations } = await findLoanReferences(
-    loans.map((loan) => loan.propId),
-    loans.map((loan) => loan.ownerAssociationId.equals(id)
-      ? loan.borrowerAssociationId
-      : loan.ownerAssociationId),
-  )
+  const projectIds = loans.flatMap((loan) => loan.borrowerAssociationId.equals(id) && loan.projectId ? [loan.projectId] : [])
+  const [{ props, associations }, projects] = await Promise.all([
+    findLoanReferences(
+      loans.map((loan) => loan.propId),
+      loans.map((loan) => loan.ownerAssociationId.equals(id) ? loan.borrowerAssociationId : loan.ownerAssociationId),
+    ),
+    projectIds.length ? findBorrowerLoanProjects(id, projectIds) : Promise.resolve([]),
+  ])
+  const projectsById = new Map(projects.map((project) => [project._id.toHexString(), project]))
   const propsById = new Map(props.map((prop) => [prop._id.toHexString(), prop]))
   const associationsById = new Map(associations.map((association) => [
     association._id.toHexString(), association,
@@ -192,6 +195,10 @@ async function mapAssociationLoans(
 
   return loans.map((loan) => {
     const isOwner = loan.ownerAssociationId.equals(id)
+    const project = !isOwner && loan.projectId ? projectsById.get(loan.projectId.toHexString()) : undefined
+    if (!isOwner && loan.projectId && (!project || typeof project.name !== 'string' || !project.name.trim())) {
+      throw new AssociationLoansError('Projektet tilknyttet et lån kunne ikke findes eller har et ugyldigt navn.')
+    }
     const prop = propsById.get(loan.propId.toHexString())
     const otherAssociation = associationsById.get(
       (isOwner ? loan.borrowerAssociationId : loan.ownerAssociationId).toHexString(),
@@ -212,6 +219,7 @@ async function mapAssociationLoans(
       type: isOwner ? 'lending' : 'loan',
       propName,
       associationName: otherAssociation.name,
+      ...(project ? { projectName: project.name } : {}),
       startDate: loan.startDate.toISOString().slice(0, 10),
       endDate: loan.endDate.toISOString().slice(0, 10),
       status: loan.status,

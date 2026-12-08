@@ -68,7 +68,7 @@ async function openLoan(loanId: string): Promise<void> {
     const loan = await getCurrentAssociationLoan(loanId)
     if (requestId === detailRequest) {
       selectedLoan.value = loan
-      loans.value = loans.value.map((entry) => entry.id === loan.id ? { ...entry, status: loan.status } : entry)
+      loans.value = loans.value.map((entry) => entry.id === loan.id ? loan : entry)
     }
   } catch (error) {
     if (requestId !== detailRequest) return
@@ -154,6 +154,10 @@ onMounted(loadLoans)
             <dt class="text-gray-medium">Periode</dt>
             <dd class="sm:col-span-2">{{ formatDate(selectedLoan.startDate) }} – {{ formatDate(selectedLoan.endDate) }}</dd>
           </div>
+          <div v-if="selectedLoan.type === 'loan' && selectedLoan.projectName" class="grid gap-1 border-b border-[#e2e0e0] py-4 sm:grid-cols-3">
+            <dt class="text-gray-medium">Projekt</dt>
+            <dd class="break-words sm:col-span-2">{{ selectedLoan.projectName }}</dd>
+          </div>
           <div class="grid gap-1 border-b border-[#e2e0e0] py-4 sm:grid-cols-3">
             <dt class="text-gray-medium">Besked fra låner</dt>
             <dd class="whitespace-pre-wrap break-words sm:col-span-2">{{ selectedLoan.borrowerMessage?.trim() ? selectedLoan.borrowerMessage : 'Ingen besked' }}</dd>
@@ -234,6 +238,7 @@ onMounted(loadLoans)
             <td class="px-3 py-4">
               <span class="block">{{ loan.propName }}</span>
               <span class="mt-1 block text-sm text-gray-medium">{{ loan.associationName }}</span>
+              <span v-if="loan.type === 'loan' && loan.projectName" class="mt-1 block break-words text-sm text-gray-medium">Projekt: {{ loan.projectName }}</span>
             </td>
             <td class="px-3 py-4">{{ formatDate(loan.startDate) }} – {{ formatDate(loan.endDate) }}</td>
             <td class="px-3 py-4">
