@@ -22,6 +22,7 @@ import {
   deleteAssociationStorageLocation,
   editAssociationStorageLocation,
   getAssociationDirectory,
+  getAssociationOverview,
   getAssociationProfile,
   updateAssociationProfile,
   validateCreateStorageLocationInput,
@@ -33,6 +34,20 @@ export const getAssociations: RequestHandler = async (_request, response, next) 
     const associations = await getAssociationDirectory()
     response.json({ associations })
   } catch (error) {
+    next(error)
+  }
+}
+
+export const getAssociationsOverview: RequestHandler = async (request, response, next) => {
+  try {
+    const associations = await getAssociationOverview()
+    const currentAssociationId = getAuthenticatedUser(request).associationId
+    response.set('Cache-Control', 'private, no-store').json({ associations, currentAssociationId })
+  } catch (error) {
+    if (error instanceof AssociationStorageLocationsError) {
+      response.status(500).json({ error: 'En eller flere lageradresser kunne ikke hentes.' })
+      return
+    }
     next(error)
   }
 }

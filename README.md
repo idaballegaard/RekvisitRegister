@@ -44,6 +44,16 @@ npm --prefix backend run create:association-admin
 
 Scriptet viser server og databasenavn og beder om bekræftelse før forbindelsen. Forbindelsen kan oprette manglende databaseindekser. Vælg derefter foreningen ved hjælp af dens id, indtast brugerens oplysninger og bekræft oprettelsen. Adgangskoden indtastes to gange uden at blive vist og gemmes kun som bcrypt-hash; den skal være 12–72 UTF-8 bytes. Brugernavn og e-mail skal være unikke. Gentag kommandoen for hver bruger. E-mailen er ikke bekræftet automatisk; brugeren kan bekræfte den på profilsiden. Del ikke adgangskoder eller databaseforbindelsen.
 
+## Foreningsoversigt
+
+Indloggede brugere kan åbne **Teaterforeninger** i navigationen eller **Find din forening** i footeren. Oversigten henter foreningernes kontaktoplysninger og tilknyttede lageradresser fra den konfigurerede database. Manglende kontaktoplysninger og foreninger uden lageradresser vises særskilt. Lageradresser kan foldes ud for hver forening. Foreningslisten til søgefilteret returnerer fortsat kun id og navn.
+
+Hvis en lagerreference er ugyldig eller peger på en manglende eller ugyldig adresse, vises de øvrige oplysninger fortsat, og oversigten advarer ved den berørte forening. Backend logger forenings-id og lageradresse-id, når det findes, så dataene kan rettes.
+
+Ugyldige kontaktoplysninger skjules, mens eventuelle gyldige kontaktfelter og den øvrige oversigt fortsat vises. Den berørte forening markeres med en advarsel, og backend logger foreningens id. En forening uden kontaktperson vises fortsat med “Ikke oplyst”.
+
+Hvis et foreningsnavn mangler eller er ugyldigt, vises foreningen stadig med teksten “Foreningens navn er ikke tilgængeligt”. Backend logger foreningens id, så navnet kan rettes i databasen.
+
 ## Login
 
 Sæt `AUTH_TOKEN_SECRET` i `backend/.env` til en tilfældig hemmelighed på mindst 32 bytes. Du kan generere en med `openssl rand -base64 32`. Hold værdien hemmelig, og skift den ikke, mens aktive tokens stadig skal virke. Login-endpointet accepterer JSON med `userName` og `password`:

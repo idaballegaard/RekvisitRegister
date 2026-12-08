@@ -86,6 +86,7 @@ export async function startLoanJourneyBackend() {
     return {
       url,
       propId: propId.toHexString(),
+      setBorrowerName: (name: string | null) => db.collection('associations').updateOne({ _id: borrower }, { $set: { name } }),
       clearLoans: () => db.collection('loan').deleteMany({ propId }),
       async stop() {
         if (backend.exitCode === null && backend.signalCode === null) {

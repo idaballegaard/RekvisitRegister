@@ -4,6 +4,7 @@ import {
   getCurrentAssociation,
   getCurrentAssociationProps,
   getAssociations,
+  getAssociationsOverview,
   postCurrentAssociationProp,
   patchCurrentAssociationProp,
   deleteCurrentAssociationProp,
@@ -56,6 +57,7 @@ associationRouter.get(
   getPublicPropSearchResults,
 )
 associationRouter.get('/associations', requireAuthentication, getAssociations)
+associationRouter.get('/associations/overview', requireAuthentication, getAssociationsOverview)
 associationRouter.get(
   '/props/:propId',
   requireAuthentication,

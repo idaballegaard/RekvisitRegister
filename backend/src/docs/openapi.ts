@@ -40,6 +40,48 @@ export const openApiDocument = {
         },
       },
     },
+    '/associations/overview': {
+      get: {
+        summary: 'Hent foreningernes kontaktoplysninger og lageradresser',
+        description: 'Tilgængelig for indloggede brugere. Lageradresser hentes via foreningernes tilknyttede id’er.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Foreninger sorteret efter navn. Svaret caches ikke.',
+            content: { 'application/json': { schema: {
+              type: 'object',
+              required: ['associations', 'currentAssociationId'],
+              properties: { currentAssociationId: { type: 'string', description: 'Den indloggede brugers forenings-id.' }, associations: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['id', 'name', 'contactPerson', 'storageLocations', 'hasUnavailableContactInformation', 'hasUnavailableStorageLocations'],
+                  properties: {
+                    id: { type: 'string' },
+                    name: { type: 'string', nullable: true, description: 'Null, hvis foreningens navn mangler eller er ugyldigt.' },
+                    contactPerson: {
+                      type: 'object', nullable: true, required: ['name', 'email', 'phone'],
+                      properties: { name: { type: 'string' }, email: { type: 'string' }, phone: { type: 'string' } },
+                    },
+                    hasUnavailableContactInformation: { type: 'boolean', description: 'En eller flere kontaktoplysninger er ugyldige og kan ikke vises.' },
+                    storageLocations: {
+                      type: 'array',
+                      items: {
+                        type: 'object', required: ['id', 'address', 'postalCode', 'city'],
+                        properties: { id: { type: 'string' }, address: { type: 'string' }, postalCode: { type: 'string' }, city: { type: 'string' } },
+                      },
+                      hasUnavailableStorageLocations: { type: 'boolean', description: 'En eller flere lagerreferencer er ugyldige eller kan ikke vises.' },
+                    },
+                  },
+                },
+              } },
+            } } },
+          },
+          '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
+          '500': { description: 'Foreningsoplysninger kunne ikke hentes.' },
+        },
+      },
+    },
     '/props/search': {
       get: {
         summary: 'Søg i rekvisitter på tværs af foreninger',

@@ -4,6 +4,7 @@ import {
   createStorageLocationForAssociation,
   findAssociationById,
   findAssociations,
+  findAssociationsForOverview,
   findStorageLocationsByIds,
   removeStorageLocationFromAssociation,
   updateAssociationById,
@@ -26,6 +27,13 @@ export interface AssociationProfile {
 export interface AssociationDirectoryEntry {
   id: string
   name: string
+}
+
+export interface AssociationOverviewEntry extends Omit<AssociationProfile, 'name'> {
+  id: string
+  name: string | null
+  hasUnavailableContactInformation: boolean
+  hasUnavailableStorageLocations: boolean
 }
 
 export interface StorageLocation {
@@ -123,6 +131,70 @@ export async function getAssociationDirectory(): Promise<AssociationDirectoryEnt
     id: association._id.toHexString(),
     name: association.name,
   }))
+}
+
+export async function getAssociationOverview(): Promise<AssociationOverviewEntry[]> {
+  const associations = await findAssociationsForOverview()
+  const ids = associations.flatMap((association) => {
+    return Array.isArray(association.storageLocationIds)
+      ? association.storageLocationIds.filter((id) => id instanceof ObjectId)
+      : []
+  })
+  const locations = await findStorageLocationsByIds(ids)
+  const locationsById = new Map(locations.map((location) => [location._id.toHexString(), location]))
+  return associations.map((association) => {
+    const name = typeof association.name === 'string' && association.name.trim()
+      ? association.name
+      : null
+    if (name === null) {
+      console.error(`Foreningsnavn for forening ${association._id.toHexString()} mangler eller er ugyldigt.`)
+    }
+    let hasUnavailableContactInformation = false
+    let contactPerson: AssociationContactPerson | null = null
+    const contact: unknown = association.contactPerson
+    if (contact !== undefined && contact !== null) {
+      if (typeof contact !== 'object' || Array.isArray(contact)) {
+        hasUnavailableContactInformation = true
+      } else {
+        const name = 'name' in contact && typeof contact.name === 'string' && contact.name.trim().length <= 120
+          ? contact.name.trim() : null
+        const email = 'email' in contact && typeof contact.email === 'string'
+          ? contact.email.trim() : null
+        const phone = 'phone' in contact && typeof contact.phone === 'string' && contact.phone.trim().length <= 50
+          ? contact.phone.trim() : null
+        const validEmail = email !== null && (!email || isValidEmail(email))
+        hasUnavailableContactInformation = name === null || !validEmail || phone === null
+        contactPerson = { name: name ?? '', email: validEmail ? email : '', phone: phone ?? '' }
+      }
+      if (hasUnavailableContactInformation) {
+        console.error(`Kontaktoplysninger for forening ${association._id.toHexString()} er ugyldige.`)
+      }
+    }
+    let hasUnavailableStorageLocations = false
+    const storageLocations: StorageLocation[] = []
+    const references = association.storageLocationIds
+    if (references !== undefined && !Array.isArray(references)) {
+      hasUnavailableStorageLocations = true
+      console.error(`Ugyldige lagerreferencer for forening ${association._id.toHexString()}: forventede en liste.`)
+    }
+    for (const [index, id] of (Array.isArray(references) ? references : []).entries()) {
+      if (!(id instanceof ObjectId)) {
+        hasUnavailableStorageLocations = true
+        console.error(`Ugyldig lagerreference for forening ${association._id.toHexString()} ved indeks ${index}.`)
+        continue
+      }
+      const location = locationsById.get(id.toHexString())
+      if (!location || typeof location.address !== 'string'
+        || !location.address.trim() || typeof location.postalCode !== 'string' || !location.postalCode.trim()
+        || typeof location.city !== 'string' || !location.city.trim()) {
+        hasUnavailableStorageLocations = true
+        console.error(`Lageradresse ${id.toHexString()} for forening ${association._id.toHexString()} mangler eller er ugyldig.`)
+        continue
+      }
+      storageLocations.push({ id: location._id.toHexString(), address: location.address, postalCode: location.postalCode, city: location.city })
+    }
+    return { id: association._id.toHexString(), name, contactPerson, storageLocations, hasUnavailableContactInformation, hasUnavailableStorageLocations }
+  })
 }
 
 export async function updateAssociationProfile(
