@@ -5,11 +5,13 @@ import ProjectForm from '../../components/admin/ProjectForm.vue'
 import CompleteProjectDialog from '../../components/admin/CompleteProjectDialog.vue'
 import ProjectPropsView from '../../components/admin/ProjectPropsView.vue'
 import { formatProjectDate } from '../../composables/admin/projectDate'
+import { useDanishToday } from '../../composables/useDanishToday'
 import { UnauthorizedError } from '../../services/auth.service'
 import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, getCurrentAssociationProjects, ProjectCompletionConflictError, ProjectCompletionUncertainError, ProjectReactivationConflictError, ProjectReactivationUncertainError, type AssociationProject } from '../../services/project.service'
 
 defineProps<{ associationName?: string }>()
 const router = useRouter()
+const { today } = useDanishToday()
 const projects = ref<AssociationProject[]>([])
 const selectedStatus = ref<AssociationProject['status']>('Aktivt')
 const isLoading = ref(true)
@@ -194,6 +196,9 @@ onMounted(loadProjects)
         <div>
           <p class="text-sm text-gray-medium">Projektperiode</p>
           <p class="mt-1">{{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }}</p>
+          <p v-if="project.status === 'Aktivt' && project.endDate < today" class="mt-2 text-sm text-amber-900" role="status">
+            Projektperioden er udløbet, men projektet er stadig aktivt.
+          </p>
         </div>
         <button type="button" class="text-brand underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" :aria-label="`Se projekt ${project.name}`" @click="showProject(project)">
           Se projekt <span aria-hidden="true">→</span>

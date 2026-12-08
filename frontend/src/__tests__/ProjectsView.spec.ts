@@ -180,6 +180,24 @@ describe('project overview', () => {
     expect(wrapper.text()).not.toContain('Forår')
   })
 
+  it('marks active projects with a past end date without marking completed projects', async () => {
+    load.mockResolvedValue([
+      { id: '1'.repeat(24), name: 'Udløbet', startDate: '2020-03-01', endDate: '2020-04-15', status: 'Aktivt' },
+      { id: '2'.repeat(24), name: 'Fremtidigt', startDate: '2099-03-01', endDate: '2099-04-15', status: 'Aktivt' },
+      { id: '3'.repeat(24), name: 'Afsluttet', startDate: '2020-03-01', endDate: '2020-04-15', status: 'Afsluttet' },
+    ])
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    const overdueRow = wrapper.findAll('li').find((item) => item.text().includes('Udløbet'))!
+    expect(overdueRow.get('[role="status"]').text()).toBe('Projektperioden er udløbet, men projektet er stadig aktivt.')
+    const futureRow = wrapper.findAll('li').find((item) => item.text().includes('Fremtidigt'))!
+    expect(futureRow.find('[role="status"]').exists()).toBe(false)
+    await wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')!.trigger('click')
+    const completedRow = wrapper.get('li')
+    expect(completedRow.text()).toContain('Afsluttet')
+    expect(completedRow.find('[role="status"]').exists()).toBe(false)
+  })
+
   it.each(['Aktivt', 'Afsluttet'] as const)('opens the project props page for %s and returns to the selected tab', async (status) => {
     const project = { id: 'a'.repeat(24), name: 'Forestilling', description: 'Beskrivelse', startDate: '2027-03-01', endDate: '2027-04-15', status }
     load.mockResolvedValue([project])
