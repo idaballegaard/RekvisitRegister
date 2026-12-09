@@ -212,16 +212,16 @@ onMounted(loadLoans)
           <button type="button" class="mt-2 underline" @click="openLoan(selectedLoan.id)">Opdatér lånet</button>
         </div>
         <div v-if="canManageDecisions && selectedLoan.type === 'lending' && selectedLoan.status === 'Afventer svar'" class="mt-6 flex flex-wrap gap-3">
-          <button type="button" :disabled="isDeciding" class="rounded bg-brand px-5 py-2.5 font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Godkendt')">
+          <button type="button" :disabled="isDeciding" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Godkendt')">
             {{ isDeciding ? 'Behandler…' : 'Godkend' }}
           </button>
-          <button type="button" :disabled="isDeciding" class="rounded border border-brand px-5 py-2.5 font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afvist')">Afvis</button>
+          <button type="button" :disabled="isDeciding" class="action-button rounded border border-brand font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afvist')">Afvis</button>
         </div>
         <div v-if="selectedLoan.type === 'loan' && (selectedLoan.status === 'Afventer svar' || selectedLoan.status === 'Godkendt')" class="mt-6 flex flex-wrap gap-3">
-          <button v-if="canManageDecisions && selectedLoan.status === 'Godkendt'" type="button" :disabled="isDeciding" class="rounded bg-brand px-5 py-2.5 font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afleveret')">
+          <button v-if="canManageDecisions && selectedLoan.status === 'Godkendt'" type="button" :disabled="isDeciding" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afleveret')">
             {{ isDeciding ? 'Behandler…' : 'Markér som afleveret' }}
           </button>
-          <button type="button" :disabled="isDeciding" class="rounded border border-brand px-5 py-2.5 font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Annulleret')">Annullér lån</button>
+          <button type="button" :disabled="isDeciding" class="action-button rounded border border-brand font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Annulleret')">Annullér lån</button>
         </div>
       </div>
     </template>

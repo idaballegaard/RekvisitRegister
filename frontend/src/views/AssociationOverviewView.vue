@@ -45,7 +45,7 @@ onMounted(load)
     </div>
     <section v-else class="mt-12" aria-labelledby="association-list-heading">
       <div class="flex items-baseline justify-between gap-4 border-b border-[#e2e0e0] pb-4">
-        <h2 id="association-list-heading" class="text-lg font-bold">Foreninger på platformen</h2>
+        <h2 id="association-list-heading" class="text-xl font-bold">Foreninger på platformen</h2>
         <span class="text-sm text-gray-medium">{{ associations.length }} {{ associations.length === 1 ? 'forening' : 'foreninger' }}</span>
       </div>
       <p v-if="!associations.length" class="py-8 text-gray-medium">Der er endnu ingen foreninger på platformen.</p>

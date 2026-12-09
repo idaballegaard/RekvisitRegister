@@ -43,9 +43,9 @@ async function submitReset(): Promise<void> {
 
 <template>
   <main class="grid flex-1 place-items-center bg-white px-6 font-sans text-gray-dark">
-    <section class="w-full max-w-[340px]" aria-labelledby="reset-heading">
+    <section class="w-full max-w-form" aria-labelledby="reset-heading">
       <p class="mb-3 text-[11px] font-bold text-brand uppercase">Rekvisit Register</p>
-      <h1 id="reset-heading" class="text-xl font-bold">Vælg ny adgangskode</h1>
+      <h1 id="reset-heading" class="text-3xl leading-tight font-bold max-[540px]:text-2xl">Vælg ny adgangskode</h1>
       <p class="mt-2 mb-5 text-sm text-gray-medium">
         Vælg en adgangskode på mindst 12 tegn.
       </p>
@@ -61,7 +61,7 @@ async function submitReset(): Promise<void> {
           minlength="12"
           maxlength="72"
           required
-          class="mb-4 h-10 rounded border border-gray-light px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand"
+          class="mb-4 h-control rounded border border-gray-light px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand"
         />
         <label for="repeat-password" class="mb-2 text-sm">Gentag adgangskode</label>
         <input
@@ -73,7 +73,7 @@ async function submitReset(): Promise<void> {
           minlength="12"
           maxlength="72"
           required
-          class="mb-4 h-10 rounded border border-gray-light px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand"
+          class="mb-4 h-control rounded border border-gray-light px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand"
         />
         <p v-if="errorMessage" class="mb-3 text-sm text-brand" role="alert">
           {{ errorMessage }}
@@ -82,7 +82,7 @@ async function submitReset(): Promise<void> {
           {{ successMessage }}
         </p>
         <button
-          class="h-10 rounded bg-brand text-sm font-bold text-white disabled:opacity-60"
+          class="action-button rounded bg-brand font-bold text-white disabled:opacity-60"
           type="submit"
           :disabled="isSubmitting || Boolean(successMessage)"
         >

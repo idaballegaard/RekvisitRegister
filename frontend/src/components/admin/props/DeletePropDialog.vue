@@ -32,7 +32,7 @@ onMounted(() => cancelDeleteButton.value?.focus())
       <div class="mt-6 flex justify-end gap-3">
         <button
           ref="cancelDeleteButton"
-          class="h-10 rounded-[4px] border border-gray-light px-4 text-sm font-semibold text-gray-dark hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+          class="action-button rounded-[4px] border border-gray-light font-semibold text-gray-dark hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           :disabled="isDeleting"
           @click="closeDeleteConfirmation"
@@ -40,7 +40,7 @@ onMounted(() => cancelDeleteButton.value?.focus())
           Annuller
         </button>
         <button
-          class="h-10 rounded-[4px] bg-brand px-4 text-sm font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+          class="action-button rounded-[4px] bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           :disabled="isDeleting"
           @click="deleteProp"

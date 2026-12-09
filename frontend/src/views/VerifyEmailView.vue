@@ -36,9 +36,9 @@ async function submitConfirmation(): Promise<void> {
 
 <template>
   <main class="grid flex-1 place-items-center bg-white px-6 font-sans text-gray-dark">
-    <section class="w-full max-w-[340px]" aria-labelledby="verify-heading">
+    <section class="w-full max-w-form" aria-labelledby="verify-heading">
       <p class="mb-3 text-[11px] font-bold text-brand uppercase">Rekvisit Register</p>
-      <h1 id="verify-heading" class="text-xl font-bold">Bekræft e-mailadresse</h1>
+      <h1 id="verify-heading" class="text-3xl leading-tight font-bold max-[540px]:text-2xl">Bekræft e-mailadresse</h1>
       <p v-if="!isConfirmed && !errorMessage && !isConfirming" class="mt-4 text-sm text-gray-medium">
         Bekræft, at denne e-mailadresse tilhører dig.
       </p>
@@ -53,7 +53,7 @@ async function submitConfirmation(): Promise<void> {
       </p>
       <button
         v-if="!isConfirmed"
-        class="mt-5 h-10 rounded bg-brand px-4 text-sm font-bold text-white disabled:opacity-60"
+        class="action-button mt-5 rounded bg-brand font-bold text-white disabled:opacity-60"
         type="button"
         :disabled="isConfirming"
         @click="submitConfirmation"

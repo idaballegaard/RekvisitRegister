@@ -73,19 +73,19 @@ async function submitForgotPassword(): Promise<void> {
       id="login"
       class="grid flex-1 place-items-center px-6 pt-[50px] pb-[44px] max-[540px]:px-[22px] max-[540px]:py-[46px]"
     >
-      <section class="w-full max-w-[251px]" aria-labelledby="login-heading">
+      <section class="w-full max-w-form" aria-labelledby="login-heading">
         <p class="mb-4 text-[11px] font-bold text-brand uppercase">
           Foreningernes fælles register
         </p>
-        <h1 id="login-heading" class="mb-1.5 text-xl leading-[1.25] font-bold">
+        <h1 id="login-heading" class="mb-1.5 text-3xl leading-tight font-bold max-[540px]:text-2xl">
           Velkommen tilbage
         </h1>
-        <p class="mt-0 mb-[18px] text-[13px] leading-[1.45] text-gray-medium">
+        <p class="mt-0 mb-[18px] text-base leading-[1.45] text-gray-medium">
           Log ind for at finde, dele og holde styr på rekvisitter.
         </p>
 
         <form class="flex flex-col" @submit.prevent="submitLogin">
-          <label for="userName" class="mb-[9px] text-[13px] font-bold">Brugernavn</label>
+          <label for="userName" class="mb-[9px] text-base font-bold">Brugernavn</label>
           <input
             id="userName"
             name="userName"
@@ -94,10 +94,10 @@ async function submitForgotPassword(): Promise<void> {
             placeholder="Dit brugernavn"
             v-model="userName"
             required
-            class="mb-[17px] h-[35px] w-full rounded-[5px] border border-gray-light bg-white px-[10px] text-[13px] text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
+            class="mb-[17px] h-control w-full rounded-[5px] border border-gray-light bg-white px-[10px] text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
           />
 
-          <label for="password" class="mb-[9px] text-[13px] font-bold">Adgangskode</label>
+          <label for="password" class="mb-[9px] text-base font-bold">Adgangskode</label>
           <div class="relative mb-[7px]">
             <input
               id="password"
@@ -106,10 +106,10 @@ async function submitForgotPassword(): Promise<void> {
               autocomplete="current-password"
               v-model="password"
               required
-              class="h-[35px] w-full rounded-[5px] border border-gray-light bg-white py-0 pr-12 pl-[10px] text-[13px] text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
+              class="h-control w-full rounded-[5px] border border-gray-light bg-white py-0 pr-20 pl-[10px] text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
             />
             <button
-              class="absolute top-0 right-0 h-[35px] cursor-pointer border-0 bg-transparent px-[11px] text-xs text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
+              class="absolute top-0 right-0 h-control cursor-pointer border-0 bg-transparent px-[11px] text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
               type="button"
               :aria-label="passwordVisible ? 'Skjul adgangskode' : 'Vis adgangskode'"
               @click="passwordVisible = !passwordVisible"
@@ -119,7 +119,7 @@ async function submitForgotPassword(): Promise<void> {
           </div>
 
           <button
-            class="flex h-[35px] cursor-pointer items-center justify-center gap-4 rounded-[5px] border-0 bg-brand text-sm font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
+            class="action-button flex cursor-pointer items-center justify-center gap-4 rounded-[5px] border-0 bg-brand font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
             type="submit"
             :disabled="isSubmitting"
             :aria-busy="isSubmitting"
@@ -127,12 +127,12 @@ async function submitForgotPassword(): Promise<void> {
             <span>{{ isSubmitting ? 'Logger ind…' : 'Log ind' }}</span>
             <span aria-hidden="true">→</span>
           </button>
-          <p v-if="errorMessage" class="mt-[9px] text-xs text-brand" role="alert">
+          <p v-if="errorMessage" class="mt-[9px] text-base text-brand" role="alert">
             {{ errorMessage }}
           </p>
         </form>
         <button
-          class="mt-3 mb-3 ml-auto border-0 bg-transparent p-0 text-[13px] text-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
+          class="mt-3 mb-3 ml-auto border-0 bg-transparent p-0 text-base text-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
           type="button"
           aria-label="Glemt adgangskode?"
           @click="showForgotPassword = !showForgotPassword; resetErrorMessage = ''; resetMessage = ''"
@@ -145,7 +145,7 @@ async function submitForgotPassword(): Promise<void> {
           class="mb-4 flex flex-col border-t border-[#d8d6d6] pt-3"
           @submit.prevent="submitForgotPassword"
         >
-          <label for="reset-email" class="mb-2 text-xs font-bold">E-mailadresse</label>
+          <label for="reset-email" class="mb-2 text-base font-bold">E-mailadresse</label>
           <input
             id="reset-email"
             v-model.trim="resetEmail"
@@ -153,26 +153,26 @@ async function submitForgotPassword(): Promise<void> {
             type="email"
             autocomplete="email"
             required
-            class="mb-3 h-[35px] w-full rounded-[5px] border border-gray-light bg-white px-[10px] text-[13px] focus-visible:outline-2 focus-visible:outline-brand"
+            class="mb-3 h-control w-full rounded-[5px] border border-gray-light bg-white px-[10px] text-base focus-visible:outline-2 focus-visible:outline-brand"
           />
           <button
-            class="h-[35px] rounded-[5px] border-0 bg-[#f5eded] text-xs font-bold text-brand disabled:opacity-60"
+            class="action-button rounded-[5px] border-0 bg-[#f5eded] font-bold text-brand disabled:opacity-60"
             type="submit"
             :disabled="isRequestingReset"
           >
             {{ isRequestingReset ? 'Sender…' : 'Send nulstillingslink' }}
           </button>
-          <p v-if="resetMessage" class="mt-2 text-xs text-gray-medium" role="status">
+          <p v-if="resetMessage" class="mt-2 text-base text-gray-medium" role="status">
             {{ resetMessage }}
           </p>
-          <p v-if="resetErrorMessage" class="mt-2 text-xs text-brand" role="alert">
+          <p v-if="resetErrorMessage" class="mt-2 text-base text-brand" role="alert">
             {{ resetErrorMessage }}
           </p>
         </form>
 
         <div class="mt-[15px] border-t border-[#d8d6d6] pt-[14px]">
           <h2 class="text-sm leading-[1.3] font-bold">Har du ikke adgang?</h2>
-          <p class="mt-1.5 text-[13px] leading-[1.45] text-gray-medium">
+          <p class="mt-1.5 text-base leading-[1.45] text-gray-medium">
             Kontakt din foreningsansvarlige for at blive oprettet.
           </p>
         </div>

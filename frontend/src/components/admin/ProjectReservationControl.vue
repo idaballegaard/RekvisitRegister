@@ -83,21 +83,21 @@ async function reserve(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="listLayout" class="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 text-[14px] leading-5 md:contents">
+  <div v-if="listLayout" class="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 text-compact md:contents">
     <div class="min-w-0">
-      <p class="text-[12px] leading-4 text-gray-medium md:sr-only">Projektperiode</p>
+      <p class="text-xs leading-5 text-gray-medium md:sr-only">Projektperiode</p>
       <p>{{ formatProjectDateRange(reservation?.startDate ?? startDate, reservation?.endDate ?? endDate) }}</p>
     </div>
-    <p v-if="reservation" class="col-start-1 row-start-2 justify-self-start rounded bg-green-50 px-3 py-2 text-[12px] leading-4 font-semibold text-green-800 md:col-auto md:row-auto" role="status">Reserveret til projektet</p>
-    <p v-else class="col-start-1 row-start-2 justify-self-start rounded bg-blue-50 px-3 py-2 text-[12px] leading-4 font-semibold text-blue-800 md:col-auto md:row-auto">Gemt til planlægning</p>
+    <p v-if="reservation" class="col-start-1 row-start-2 justify-self-start rounded bg-green-50 px-3 py-2 text-xs leading-5 font-semibold text-green-800 md:col-auto md:row-auto" role="status">Reserveret til projektet</p>
+    <p v-else class="col-start-1 row-start-2 justify-self-start rounded bg-blue-50 px-3 py-2 text-xs leading-5 font-semibold text-blue-800 md:col-auto md:row-auto">Gemt til planlægning</p>
     <div class="col-start-2 row-span-2 row-start-1 flex flex-col items-end gap-3 md:col-auto md:row-auto">
       <button v-if="!reservation && canReserve" type="button" :disabled="saving || mustRefresh"
-        class="rounded bg-brand px-3 py-2 text-[12px] leading-4 font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50" @click="reserve">
+        class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50" @click="reserve">
         {{ saving ? 'Reserverer…' : 'Reservér til projektet' }}
       </button>
       <button v-if="reservation" ref="removalTrigger" type="button" :disabled="saving || mustRefresh"
         :aria-label="propName ? `Fjern reservation for ${propName}` : 'Fjern reservation'"
-        class="text-right text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50"
+        class="action-button text-right text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50"
         @click="openRemoval">Fjern reservation</button>
       <slot name="actions" />
     </div>
@@ -112,9 +112,9 @@ async function reserve(): Promise<void> {
       </p>
       <p v-if="error" class="mt-4 text-brand" role="alert">{{ error }} Opdatér projektlisten, før du prøver igen.</p>
       <div class="mt-6 flex flex-wrap justify-end gap-3">
-        <button ref="cancelButton" type="button" :disabled="saving" class="h-10 rounded border border-gray-light px-4 text-sm font-semibold hover:bg-gray-50 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        <button ref="cancelButton" type="button" :disabled="saving" class="action-button rounded border border-gray-light font-semibold hover:bg-gray-50 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           @click="closeRemoval">{{ mustRefresh ? 'Opdatér projektlisten' : 'Annuller' }}</button>
-        <button type="button" :disabled="saving || mustRefresh" class="h-10 rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-[#7d0202] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        <button type="button" :disabled="saving || mustRefresh" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           @click="removeReservation">{{ saving ? 'Fjerner…' : 'Fjern reservation' }}</button>
       </div>
     </dialog>
@@ -124,7 +124,7 @@ async function reserve(): Promise<void> {
     <template v-else>
       <p class="rounded bg-blue-50 px-3 py-2 font-semibold text-blue-800">Gemt til planlægning</p>
       <p class="text-gray-medium">Projektperiode: {{ formatProjectDate(startDate) }} – {{ formatProjectDate(endDate) }}</p>
-      <button type="button" :disabled="saving || mustRefresh" class="justify-self-start rounded bg-brand px-3 py-2 font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50" @click="reserve">
+      <button type="button" :disabled="saving || mustRefresh" class="action-button justify-self-start rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50" @click="reserve">
         {{ saving ? 'Reserverer…' : 'Reservér til projektet' }}
       </button>
     </template>

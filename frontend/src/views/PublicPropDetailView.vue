@@ -376,7 +376,7 @@ onMounted(loadDetails)
             </dialog>
           </div>
           <section class="mt-7" aria-labelledby="about-prop-heading">
-            <h2 id="about-prop-heading" class="mb-3 text-lg font-bold text-brand">Om rekvisitten</h2>
+            <h2 id="about-prop-heading" class="mb-3 text-xl font-bold text-brand">Om rekvisitten</h2>
             <p class="whitespace-pre-line text-base leading-7 text-gray-dark">
               {{ prop.description || 'Ingen beskrivelse' }}
             </p>
@@ -390,7 +390,7 @@ onMounted(loadDetails)
 
         <div>
           <section aria-labelledby="prop-information-heading">
-            <h2 id="prop-information-heading" class="mb-4 text-lg font-bold text-brand">Oplysninger</h2>
+            <h2 id="prop-information-heading" class="mb-4 text-xl font-bold text-brand">Oplysninger</h2>
             <dl class="grid grid-cols-2 gap-x-6 gap-y-5 max-[500px]:grid-cols-1">
               <div>
                 <dt class="text-sm text-gray-medium">Mål (B × D × H)</dt>
@@ -419,7 +419,7 @@ onMounted(loadDetails)
           </section>
 
           <section class="mt-6 border-t border-[#e2e0e0] pt-5" aria-labelledby="association-heading">
-            <h2 id="association-heading" class="mb-3 text-lg font-bold text-brand">Ejerforening</h2>
+            <h2 id="association-heading" class="mb-3 text-xl font-bold text-brand">Ejerforening</h2>
             <p class="font-semibold">{{ prop.association.name }}</p>
             <template v-if="prop.association.contactPerson">
               <p class="mt-2 text-sm text-gray-medium">
@@ -438,7 +438,7 @@ onMounted(loadDetails)
           </section>
 
           <section class="mt-6 border-t border-[#e2e0e0] pt-5" aria-labelledby="storage-heading">
-            <h2 id="storage-heading" class="mb-3 text-lg font-bold text-brand">Find rekvisitten på lageret</h2>
+            <h2 id="storage-heading" class="mb-3 text-xl font-bold text-brand">Find rekvisitten på lageret</h2>
             <dl>
               <div>
                 <dt class="text-sm text-gray-medium">Lageradresse</dt>
@@ -535,7 +535,7 @@ onMounted(loadDetails)
           <p v-if="requestSuccess" class="text-sm text-green-800" role="status">{{ requestSuccess }}</p>
           <button
             type="submit"
-            class="flex h-11 items-center justify-center gap-3 rounded bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-medium"
+            class="action-button flex items-center justify-center gap-3 rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-medium"
             :disabled="!canRequestLoan"
             :aria-busy="isRequesting"
           >

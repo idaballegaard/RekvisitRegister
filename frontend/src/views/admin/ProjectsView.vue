@@ -172,7 +172,7 @@ onMounted(loadProjects)
         <h2 id="projects-heading" ref="projectsHeading" tabindex="-1" class="text-xl font-bold text-brand">Projekter</h2>
         <p class="mt-3 text-base text-gray-medium">Saml rekvisitter til foreningens forestillinger og andre projekter.</p>
       </div>
-      <button ref="createButton" type="button" class="rounded bg-brand px-5 py-3 font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="openForm">
+      <button ref="createButton" type="button" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="openForm">
         + Opret projekt
       </button>
     </div>

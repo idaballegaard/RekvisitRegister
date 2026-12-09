@@ -23,6 +23,14 @@ TypeScript cannot handle type information for `.vue` imports by default, so we r
 
 See [Vite Configuration Reference](https://vite.dev/config/).
 
+## Shared UI sizing
+
+The shared Tailwind theme in `src/style.css` defines the platform's text sizes,
+standard control height (`h-control`), action button sizing (`action-button`),
+and form width (`max-w-form`). Use `action-button` for filled and bordered action
+buttons, including upload labels. Text links, navigation tabs, icon buttons,
+dropdowns and larger search fields may use their own sizes.
+
 ## Project Setup
 
 ```sh

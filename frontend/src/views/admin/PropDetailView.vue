@@ -70,7 +70,7 @@ function selectTab(tab: AdminTab): void {
             </span>
             <button
               v-if="profile?.role === 'associationAdmin' || profile?.role === 'propManager'"
-              class="h-10 rounded-[4px] border-0 bg-brand px-4 text-base font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              class="action-button rounded-[4px] border-0 bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               type="button"
               @click="startEditing"
             >
@@ -78,7 +78,7 @@ function selectTab(tab: AdminTab): void {
             </button>
             <button
               v-if="profile?.role === 'associationAdmin' || profile?.role === 'propManager'"
-              class="h-10 rounded-[4px] border border-brand px-4 text-base font-semibold text-brand hover:bg-[#f5eded] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+              class="action-button rounded-[4px] border border-brand font-semibold text-brand hover:bg-[#f5eded] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               :disabled="isDeleting"
               @click="openDeleteConfirmation"

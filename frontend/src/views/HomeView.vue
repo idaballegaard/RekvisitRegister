@@ -159,7 +159,7 @@ function resetSearch(): void {
               />
             </div>
             <button
-              class="h-14 shrink-0 rounded-md bg-brand px-8 text-lg font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-70 max-[540px]:w-full"
+              class="action-button shrink-0 rounded-md bg-brand font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-70"
               type="submit"
               :disabled="isSearching"
               :aria-busy="isSearching"

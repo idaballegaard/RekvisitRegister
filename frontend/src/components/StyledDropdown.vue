@@ -122,7 +122,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       ref="button"
       class="flex w-full items-center justify-between gap-3 rounded-md border bg-white px-4 text-left font-normal transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-[#f4f2ef] disabled:text-gray-medium"
       :class="[
-        size === 'medium' ? 'h-[50px]' : 'h-11',
+        size === 'medium' ? 'h-[50px]' : 'h-control',
         isOpen ? 'border-brand ring-1 ring-brand' : isInvalid ? 'border-brand' : 'border-gray-light',
       ]"
       type="button"

@@ -17,7 +17,7 @@ const { props, propSearch, isLoadingProps, propsErrorMessage, filteredProps, ope
   >
     <div class="mb-7 flex flex-wrap items-start justify-between gap-5">
       <div>
-        <h2 id="props-heading" class="text-2xl font-bold text-brand">
+        <h2 id="props-heading" class="text-xl font-bold text-brand">
           Egne rekvisitter
         </h2>
         <p class="mt-2 text-base text-gray-medium">
@@ -27,7 +27,7 @@ const { props, propSearch, isLoadingProps, propsErrorMessage, filteredProps, ope
       <button
         v-if="profile.role === 'associationAdmin' || profile.role === 'propManager'"
         type="button"
-        class="h-11 rounded-[4px] bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        class="action-button rounded-[4px] bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         @click="createProp"
       >
         Tilføj rekvisit

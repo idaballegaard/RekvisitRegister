@@ -309,14 +309,14 @@ describe('AdminView', () => {
     expect(wrapper.get('main').classes()).toContain('mx-auto')
     expect(wrapper.get('main').classes()).toContain('max-w-[1440px]')
     expect(wrapper.text()).toContain('Adminpanel')
-    expect(wrapper.get('h1').classes()).toContain('text-4xl')
+    expect(wrapper.get('h1').classes()).toContain('text-3xl')
     expect(wrapper.get('header > div > div > p').classes()).toContain('text-base')
     expect(wrapper.text()).toContain('Generelt')
     expect(wrapper.text()).toContain('Kontaktoplysninger')
     expect(wrapper.text()).not.toContain('Foreningens oplysninger')
     expect(wrapper.text()).not.toContain('Administrér brugere')
-    expect(wrapper.get('#contacts-heading').classes()).toContain('text-2xl')
-    expect(wrapper.get('#warehouses-heading').classes()).toContain('text-2xl')
+    expect(wrapper.get('#contacts-heading').classes()).toContain('text-xl')
+    expect(wrapper.get('#warehouses-heading').classes()).toContain('text-xl')
     expect(
       wrapper.get('section[aria-labelledby="contacts-heading"] > div').classes(),
     ).toContain('justify-between')

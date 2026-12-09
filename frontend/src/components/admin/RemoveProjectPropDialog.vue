@@ -29,9 +29,9 @@ onMounted(() => {
     </p>
     <p v-if="error" class="mt-4 text-brand" role="alert">{{ error }}</p>
     <div class="mt-6 flex flex-wrap justify-end gap-3">
-      <button ref="cancelButton" type="button" :disabled="busy" class="h-10 rounded border border-gray-light px-4 text-sm font-semibold hover:bg-gray-50 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      <button ref="cancelButton" type="button" :disabled="busy" class="action-button rounded border border-gray-light font-semibold hover:bg-gray-50 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         @click="dismiss">{{ mustRefresh ? 'Opdatér rekvisitlisten' : 'Annuller' }}</button>
-      <button type="button" :disabled="busy || mustRefresh" class="h-10 rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-[#7d0202] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      <button type="button" :disabled="busy || mustRefresh" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         @click="emit('confirm')">{{ busy ? 'Fjerner…' : 'Fjern fra listen' }}</button>
     </div>
   </dialog>

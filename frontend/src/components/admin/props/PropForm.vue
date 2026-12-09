@@ -27,7 +27,7 @@ const {
       <input
         id="prop-name"
         v-model.trim="editForm.name"
-        class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+        class="h-control rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
         maxlength="120"
         required
       />
@@ -47,7 +47,7 @@ const {
         <input
           id="prop-condition"
           v-model.trim="editForm.condition"
-          class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
           maxlength="500"
         />
       </div>
@@ -56,7 +56,7 @@ const {
         <div class="grid grid-cols-3 gap-2">
           <input
             v-model.number="editForm.height"
-            class="h-11 min-w-0 rounded border border-gray-light px-2 text-base focus-visible:outline-2 focus-visible:outline-brand"
+            class="h-control min-w-0 rounded border border-gray-light px-2 text-base focus-visible:outline-2 focus-visible:outline-brand"
             type="number"
             min="0"
             step="any"
@@ -65,7 +65,7 @@ const {
           />
           <input
             v-model.number="editForm.width"
-            class="h-11 min-w-0 rounded border border-gray-light px-2 text-base focus-visible:outline-2 focus-visible:outline-brand"
+            class="h-control min-w-0 rounded border border-gray-light px-2 text-base focus-visible:outline-2 focus-visible:outline-brand"
             type="number"
             min="0"
             step="any"
@@ -74,7 +74,7 @@ const {
           />
           <input
             v-model.number="editForm.depth"
-            class="h-11 min-w-0 rounded border border-gray-light px-2 text-base focus-visible:outline-2 focus-visible:outline-brand"
+            class="h-control min-w-0 rounded border border-gray-light px-2 text-base focus-visible:outline-2 focus-visible:outline-brand"
             type="number"
             min="0"
             step="any"
@@ -88,7 +88,7 @@ const {
         <input
           id="prop-unit"
           v-model.trim="editForm.unit"
-          class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
           maxlength="20"
           required
         />
@@ -98,7 +98,7 @@ const {
         <input
           id="prop-quantity"
           v-model.number="editForm.quantity"
-          class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
           type="number"
           min="1"
           step="1"
@@ -110,7 +110,7 @@ const {
         <input
           id="prop-colour"
           v-model.trim="editForm.colour"
-          class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
           maxlength="80"
         />
       </div>
@@ -119,7 +119,7 @@ const {
         <input
           id="prop-period"
           v-model.trim="editForm.historicalPeriod"
-          class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
           maxlength="100"
         />
       </div>
@@ -146,7 +146,7 @@ const {
         <input
           id="prop-placement"
           v-model.trim="editForm.placement"
-          class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
           maxlength="120"
         />
       </div>
@@ -155,7 +155,7 @@ const {
         <input
           id="prop-tags"
           v-model="editForm.tags"
-          class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
           maxlength="1600"
         />
       </div>
@@ -179,14 +179,14 @@ const {
     </button>
     <div class="flex flex-wrap gap-3">
       <button
-        class="h-11 rounded-[4px] bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] disabled:cursor-not-allowed disabled:opacity-60"
+        class="action-button rounded-[4px] bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:cursor-not-allowed disabled:opacity-60"
         type="submit"
         :disabled="isSaving || isUpdatingImage || !!createdPropId || (isCreating && !association?.storageLocations.length)"
       >
         {{ isSaving ? 'Gemmer…' : isCreating ? 'Opret rekvisit' : 'Gem ændringer' }}
       </button>
       <button
-        class="h-11 rounded border border-gray-light px-5 text-base disabled:opacity-60"
+        class="action-button rounded border border-gray-light disabled:opacity-60"
         type="button"
         :disabled="isSaving || isUpdatingImage"
         @click="cancelEditing"

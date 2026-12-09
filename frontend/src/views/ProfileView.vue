@@ -142,37 +142,34 @@ onMounted(async () => {
 
 <template>
   <div class="bg-white font-sans text-gray-dark">
-    <main class="px-[4.3%] pt-[27px] pb-8 max-[540px]:px-5 max-[540px]:pt-6">
-      <header class="border-b border-[#e2e0e0] pb-[22px]">
-        <p class="mb-1.5 text-[10px] font-bold tracking-[0.16em] text-brand uppercase">
-          Din konto
-        </p>
-        <h1 class="text-2xl leading-[1.2] font-bold">Min profil</h1>
-        <p class="mt-2 text-xs text-gray-medium">Se og opdatér dine personlige oplysninger.</p>
-        <p v-if="isLoading" class="mt-4 text-xs text-gray-medium" role="status">
+    <main class="mx-auto w-full max-w-[1440px] px-5 pt-14 pb-10 sm:px-8 max-[700px]:pt-9">
+      <header class="border-b border-[#e2e0e0] pb-8">
+        <h1 class="text-3xl leading-tight font-bold max-[540px]:text-2xl">Min profil</h1>
+        <p class="mt-2 text-lg text-gray-medium max-[540px]:text-base">Se og opdatér dine personlige oplysninger.</p>
+        <p v-if="isLoading" class="mt-4 text-base text-gray-medium" role="status">
           Henter profil…
         </p>
-        <p v-else-if="errorMessage" class="mt-4 text-xs text-brand" role="alert">
+        <p v-else-if="errorMessage" class="mt-4 text-base text-brand" role="alert">
           {{ errorMessage }}
         </p>
 
-        <div v-if="profile" class="mt-[23px] flex items-center gap-3">
+        <div v-if="profile" class="mt-6 flex items-center gap-4">
           <div
-            class="grid size-[38px] shrink-0 place-items-center rounded-full bg-[#f5eded] text-base text-brand"
+            class="grid size-12 shrink-0 place-items-center rounded-full bg-[#f5eded] text-xl text-brand"
             aria-hidden="true"
           >
             {{ profile.firstName.charAt(0).toUpperCase() }}
           </div>
           <div>
-            <p class="text-sm font-bold">{{ profile.firstName }} {{ profile.lastName }}</p>
-            <p class="mt-1 text-[11px] text-gray-medium">
+            <p class="text-lg font-bold">{{ profile.firstName }} {{ profile.lastName }}</p>
+            <p class="mt-1 text-base text-gray-medium">
               {{ profile.associationName }} · {{ roleNames[profile.role] }}
             </p>
           </div>
         </div>
         <RouterLink
           v-if="profile?.role === 'associationAdmin' || profile?.role === 'propManager'"
-          class="mt-4 inline-block text-xs text-brand underline underline-offset-2"
+          class="mt-4 inline-block text-base text-brand underline underline-offset-2"
           :to="profile.role === 'propManager'
             ? { name: 'admin', query: { tab: 'props' } }
             : { name: 'admin' }"
@@ -183,14 +180,14 @@ onMounted(async () => {
 
       <div
         v-if="profile"
-        class="grid grid-cols-2 justify-between gap-x-8 gap-y-10 border-b border-[#e2e0e0] py-[25px] max-[700px]:grid-cols-1"
+        class="grid grid-cols-2 gap-x-8 gap-y-10 border-b border-[#e2e0e0] py-8 max-[700px]:grid-cols-1"
       >
-        <section class="w-full max-w-[340px]" aria-labelledby="personal-heading">
-          <h2 id="personal-heading" class="mb-[17px] text-sm font-bold text-brand">
+        <section class="w-full max-w-form" aria-labelledby="personal-heading">
+          <h2 id="personal-heading" class="mb-5 text-xl font-bold text-brand">
             Personlige oplysninger
           </h2>
           <form class="flex flex-col" @submit.prevent="submitProfileUpdate">
-            <label for="profile-name" class="mb-[7px] text-xs">Navn</label>
+            <label for="profile-name" class="mb-2 text-base">Navn</label>
             <input
               id="profile-name"
               name="name"
@@ -198,10 +195,10 @@ onMounted(async () => {
               :value="`${profile.firstName} ${profile.lastName}`"
               autocomplete="name"
               readonly
-              class="mb-[14px] h-[35px] w-full rounded-[4px] border border-gray-light bg-white px-[9px] text-xs text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              class="mb-4 h-control w-full rounded-[4px] border border-gray-light bg-white px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             />
 
-            <label for="profile-email" class="mb-[7px] text-xs">E-mail</label>
+            <label for="profile-email" class="mb-2 text-base">E-mail</label>
             <input
               id="profile-email"
               name="email"
@@ -209,24 +206,24 @@ onMounted(async () => {
               v-model.trim="email"
               autocomplete="email"
               required
-              class="h-[35px] w-full rounded-[4px] border border-gray-light bg-white px-[9px] text-xs text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              class="h-control w-full rounded-[4px] border border-gray-light bg-white px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             />
-            <p v-if="profileErrorMessage" class="mt-3 text-xs text-brand" role="alert">
+            <p v-if="profileErrorMessage" class="mt-3 text-base text-brand" role="alert">
               {{ profileErrorMessage }}
             </p>
-            <p v-if="profileSuccessMessage" class="mt-3 text-xs text-green-700" role="status">
+            <p v-if="profileSuccessMessage" class="mt-3 text-base text-green-700" role="status">
               {{ profileSuccessMessage }}
             </p>
             <p
               v-if="profile && !profile.emailVerified"
-              class="mt-3 text-xs text-gray-medium"
+              class="mt-3 text-base text-gray-medium"
               role="status"
             >
               E-mailadressen er ikke bekræftet endnu og kan derfor ikke bruges til nulstilling af adgangskode.
             </p>
             <button
               v-if="profile && !profile.emailVerified"
-              class="mt-3 h-[35px] w-fit rounded-[4px] border border-brand bg-white px-[14px] text-xs text-brand hover:bg-[#f5eded] disabled:cursor-not-allowed disabled:opacity-60"
+              class="action-button mt-3 rounded-[4px] border border-brand bg-white text-brand hover:bg-[#f5eded] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
               type="button"
               :disabled="isRequestingEmailVerification"
               @click="submitEmailVerificationRequest"
@@ -235,16 +232,16 @@ onMounted(async () => {
             </button>
             <p
               v-if="emailVerificationSuccessMessage"
-              class="mt-2 text-xs text-green-700"
+              class="mt-2 text-base text-green-700"
               role="status"
             >
               {{ emailVerificationSuccessMessage }}
             </p>
-            <p v-if="emailVerificationErrorMessage" class="mt-2 text-xs text-brand" role="alert">
+            <p v-if="emailVerificationErrorMessage" class="mt-2 text-base text-brand" role="alert">
               {{ emailVerificationErrorMessage }}
             </p>
             <button
-              class="mt-[17px] h-[35px] w-fit rounded-[4px] border-0 bg-brand px-[14px] text-xs text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+              class="action-button mt-5 rounded-[4px] border-0 bg-brand text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
               type="submit"
               :disabled="isSavingProfile"
             >
@@ -253,15 +250,15 @@ onMounted(async () => {
           </form>
         </section>
 
-        <section class="w-full max-w-[340px]" aria-labelledby="password-heading">
-          <h2 id="password-heading" class="mb-[9px] text-sm font-bold text-brand">
+        <section class="w-full max-w-form" aria-labelledby="password-heading">
+          <h2 id="password-heading" class="mb-3 text-xl font-bold text-brand">
             Adgangskode
           </h2>
-          <p class="mb-[17px] text-xs text-gray-medium">Du kan ændre din adgangskode her.</p>
+          <p class="mb-5 text-base text-gray-medium">Du kan ændre din adgangskode her.</p>
 
           <form class="flex flex-col" @submit.prevent="submitPasswordChange">
-            <label for="current-password" class="mb-[7px] text-xs">Nuværende adgangskode</label>
-            <div class="relative mb-[14px]">
+            <label for="current-password" class="mb-2 text-base">Nuværende adgangskode</label>
+            <div class="relative mb-4">
               <input
                 id="current-password"
                 name="currentPassword"
@@ -269,10 +266,10 @@ onMounted(async () => {
                 :type="currentPasswordVisible ? 'text' : 'password'"
                 autocomplete="current-password"
                 required
-                class="h-[35px] w-full rounded-[4px] border border-gray-light bg-white py-0 pr-[52px] pl-[9px] text-xs text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                class="h-control w-full rounded-[4px] border border-gray-light bg-white py-0 pr-20 pl-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               />
               <button
-                class="absolute inset-y-0 right-0 px-[11px] text-[11px] text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+                class="absolute inset-y-0 right-0 px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
                 type="button"
                 :aria-label="currentPasswordVisible ? 'Skjul nuværende adgangskode' : 'Vis nuværende adgangskode'"
                 @click="currentPasswordVisible = !currentPasswordVisible"
@@ -281,8 +278,8 @@ onMounted(async () => {
               </button>
             </div>
 
-            <label for="new-password" class="mb-[7px] text-xs">Ny adgangskode</label>
-            <div class="relative mb-[14px]">
+            <label for="new-password" class="mb-2 text-base">Ny adgangskode</label>
+            <div class="relative mb-4">
               <input
                 id="new-password"
                 name="newPassword"
@@ -290,10 +287,10 @@ onMounted(async () => {
                 :type="newPasswordVisible ? 'text' : 'password'"
                 autocomplete="new-password"
                 required
-                class="h-[35px] w-full rounded-[4px] border border-gray-light bg-white py-0 pr-[52px] pl-[9px] text-xs text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                class="h-control w-full rounded-[4px] border border-gray-light bg-white py-0 pr-20 pl-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               />
               <button
-                class="absolute inset-y-0 right-0 px-[11px] text-[11px] text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+                class="absolute inset-y-0 right-0 px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
                 type="button"
                 :aria-label="newPasswordVisible ? 'Skjul ny adgangskode' : 'Vis ny adgangskode'"
                 @click="newPasswordVisible = !newPasswordVisible"
@@ -302,7 +299,7 @@ onMounted(async () => {
               </button>
             </div>
 
-            <label for="repeat-password" class="mb-[7px] text-xs">Gentag ny adgangskode</label>
+            <label for="repeat-password" class="mb-2 text-base">Gentag ny adgangskode</label>
             <div class="relative">
               <input
                 id="repeat-password"
@@ -311,10 +308,10 @@ onMounted(async () => {
                 :type="repeatedPasswordVisible ? 'text' : 'password'"
                 autocomplete="new-password"
                 required
-                class="h-[35px] w-full rounded-[4px] border border-gray-light bg-white py-0 pr-[52px] pl-[9px] text-xs text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                class="h-control w-full rounded-[4px] border border-gray-light bg-white py-0 pr-20 pl-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               />
               <button
-                class="absolute inset-y-0 right-0 px-[11px] text-[11px] text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+                class="absolute inset-y-0 right-0 px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
                 type="button"
                 :aria-label="repeatedPasswordVisible ? 'Skjul gentaget adgangskode' : 'Vis gentaget adgangskode'"
                 @click="repeatedPasswordVisible = !repeatedPasswordVisible"
@@ -323,14 +320,14 @@ onMounted(async () => {
               </button>
             </div>
 
-            <p v-if="passwordErrorMessage" class="mt-3 text-xs text-brand" role="alert">
+            <p v-if="passwordErrorMessage" class="mt-3 text-base text-brand" role="alert">
               {{ passwordErrorMessage }}
             </p>
-            <p v-if="passwordSuccessMessage" class="mt-3 text-xs text-green-700" role="status">
+            <p v-if="passwordSuccessMessage" class="mt-3 text-base text-green-700" role="status">
               {{ passwordSuccessMessage }}
             </p>
             <button
-              class="mt-[17px] h-[35px] w-fit rounded-[4px] border-0 bg-brand px-[14px] text-xs text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+              class="action-button mt-5 rounded-[4px] border-0 bg-brand text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
               type="submit"
               :disabled="isChangingPassword"
             >
@@ -342,36 +339,36 @@ onMounted(async () => {
 
       <section
         v-if="profile"
-        class="border-b border-[#e2e0e0] py-[21px]"
+        class="border-b border-[#e2e0e0] py-8"
         aria-labelledby="association-heading"
       >
-        <h2 id="association-heading" class="mb-[17px] text-sm font-bold text-brand">
+        <h2 id="association-heading" class="mb-5 text-xl font-bold text-brand">
           Forening og rolle
         </h2>
-        <dl class="grid max-w-[570px] grid-cols-2 gap-8 max-[540px]:grid-cols-1 max-[540px]:gap-4">
+        <dl class="grid max-w-[700px] grid-cols-2 gap-8 max-[540px]:grid-cols-1 max-[540px]:gap-4">
           <div>
-            <dt class="mb-[5px] text-[11px] text-gray-medium">Forening</dt>
-            <dd class="text-xs">{{ profile.associationName }}</dd>
+            <dt class="mb-1 text-base text-gray-medium">Forening</dt>
+            <dd class="text-base">{{ profile.associationName }}</dd>
           </div>
           <div>
-            <dt class="mb-[5px] text-[11px] text-gray-medium">Rolle</dt>
-            <dd class="text-xs">{{ roleNames[profile.role] }}</dd>
+            <dt class="mb-1 text-base text-gray-medium">Rolle</dt>
+            <dd class="text-base">{{ roleNames[profile.role] }}</dd>
           </div>
         </dl>
-        <p class="mt-[14px] text-[11px] text-gray-medium">
+        <p class="mt-4 text-base text-gray-medium">
           Din rolle bestemmer, hvilke funktioner du har adgang til. Den kan ikke ændres fra profilsiden.
         </p>
       </section>
 
       <footer
         v-if="profile"
-        class="flex items-center justify-between gap-5 pt-[17px] max-[540px]:items-start max-[540px]:flex-col"
+        class="flex items-center justify-between gap-5 pt-6 max-[540px]:items-start max-[540px]:flex-col"
       >
-        <p class="text-[11px] text-gray-medium">
+        <p class="text-base text-gray-medium">
           Bruger du en fælles computer? Husk at logge ud, når du er færdig.
         </p>
         <button
-          class="flex h-[35px] shrink-0 items-center gap-4 rounded-[4px] border-0 bg-brand px-[14px] text-xs text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          class="action-button flex shrink-0 items-center gap-4 rounded-[4px] border-0 bg-brand text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           type="button"
           aria-label="Log ud"
           @click="logout"

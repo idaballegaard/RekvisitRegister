@@ -124,7 +124,7 @@ onMounted(loadProjects)
         <p>{{ listError }}</p>
         <button type="button" class="mt-2 underline" @click="checkList">Opdatér projektlisten</button>
       </div>
-      <button type="button" :disabled="!selected || checking || saving || !!listError || alreadyAdded" class="justify-self-start rounded bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-[#7d0202] disabled:cursor-not-allowed disabled:opacity-50" @click="add">{{ saving ? 'Tilføjer…' : 'Tilføj til rekvisitliste' }}</button>
+      <button type="button" :disabled="!selected || checking || saving || !!listError || alreadyAdded" class="action-button justify-self-start rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:cursor-not-allowed disabled:opacity-50" @click="add">{{ saving ? 'Tilføjer…' : 'Tilføj til rekvisitliste' }}</button>
     </div>
   </section>
 </template>

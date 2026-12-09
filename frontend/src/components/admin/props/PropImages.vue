@@ -27,7 +27,7 @@ const { isSaving, createdPropId, selectedImages, selectImages, removeSelectedIma
         />
         <label
           for="prop-create-images"
-          class="inline-flex h-11 w-fit cursor-pointer items-center justify-center rounded-[4px] bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand peer-disabled:cursor-not-allowed peer-disabled:opacity-60"
+          class="action-button inline-flex cursor-pointer items-center justify-center rounded-[4px] bg-brand font-semibold text-white hover:bg-[#7d0202] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand peer-disabled:cursor-not-allowed peer-disabled:opacity-60"
         >
           Tilføj billeder
         </label>
@@ -89,7 +89,7 @@ const { isSaving, createdPropId, selectedImages, selectImages, removeSelectedIma
         />
         <label
           for="prop-image-upload"
-          class="inline-flex h-11 w-fit cursor-pointer items-center justify-center rounded-[4px] bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand peer-disabled:cursor-not-allowed peer-disabled:opacity-60"
+          class="action-button inline-flex cursor-pointer items-center justify-center rounded-[4px] bg-brand font-semibold text-white hover:bg-[#7d0202] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand peer-disabled:cursor-not-allowed peer-disabled:opacity-60"
         >
           {{ isUpdatingImage ? 'Behandler billede…' : 'Tilføj billede' }}
         </label>

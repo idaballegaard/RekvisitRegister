@@ -96,8 +96,8 @@ for (const width of [1440, 824, 390, 320]) {
     const labels = projectInfo.locator('dt')
     const values = projectInfo.locator('dd')
     for (let index = 0; index < 3; index++) {
-      expect(await labels.nth(index).evaluate((element) => getComputedStyle(element).fontSize)).toBe('12px')
-      expect(await values.nth(index).evaluate((element) => getComputedStyle(element).fontSize)).toBe('14px')
+      expect(await labels.nth(index).evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')
+      expect(await values.nth(index).evaluate((element) => getComputedStyle(element).fontSize)).toBe('16px')
       const label = (await labels.nth(index).boundingBox())!
       const value = (await values.nth(index).boundingBox())!
       expect(value.y - label.y - label.height).toBe(4)
@@ -128,9 +128,14 @@ for (const width of [1440, 824, 390, 320]) {
     await page.getByRole('button', { name: 'Projekter', exact: true }).click()
     await page.getByRole('button', { name: `Se projekt Forestilling ${width}` }).click()
     await expect(page.getByText('Reserveret til projektet', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Fjern reservation for Rejsens træstol' })).toHaveCSS('padding', '6px 16px')
+    await expect(page.getByRole('button', { name: 'Fjern Rejsens træstol fra rekvisitlisten' })).toHaveCSS('min-height', '40px')
     const card = page.getByRole('list', { name: 'Projektets rekvisitter' }).getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' })
     await expect(card).toContainText('En stol til scenen.')
     await expect(card).toContainText('Ejerforeningen')
+    await expect(card.getByRole('heading', { name: 'Rejsens træstol' })).toHaveCSS('font-size', '15px')
+    await expect(card.getByText('En stol til scenen.')).toHaveCSS('font-size', '14px')
+    await expect(page.getByText('Reserveret til projektet', { exact: true })).toHaveCSS('font-size', '14px')
     await expect(card.getByRole('img', { name: 'Intet billede af Rejsens træstol' })).toBeVisible()
     const cardWidth = (await card.boundingBox())!.width
     const listWidth = (await page.getByRole('list', { name: 'Projektets rekvisitter' }).boundingBox())!.width
