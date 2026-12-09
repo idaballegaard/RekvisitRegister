@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 const associationName = 'Esbjerg Amatør Teater Skarntyden'
 
-for (const width of [1440, 800, 390]) {
+for (const width of [1440, 800, 390, 320]) {
   test(`search filters keep their spacing with a long association name at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.addInitScript(() => {
@@ -11,7 +11,19 @@ for (const width of [1440, 800, 390]) {
     await page.route('**/api/associations', (route) => route.fulfill({
       json: { associations: [{ id: 'fedcba9876543210fedcba98', name: associationName }] },
     }))
+    await page.route('**/api/props/recent', (route) => route.fulfill({ json: { results: [] } }))
     await page.goto('/')
+
+    const searchField = await page.getByLabel('Hvad leder du efter?').boundingBox()
+    const searchButton = await page.getByRole('button', { name: 'Søg', exact: true }).boundingBox()
+    if (!searchField || !searchButton) throw new Error('Search controls are not visible')
+    expect(searchButton.height).toBe(searchField.height)
+    if (width > 540) {
+      expect(searchButton.y).toBe(searchField.y)
+    } else {
+      expect(searchButton.y).toBeGreaterThanOrEqual(searchField.y + searchField.height)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 
     const association = page.getByRole('combobox', { name: 'Forening' })
     await expect(association).toBeEnabled()
@@ -50,11 +62,13 @@ test('search dates use the shared calendar and reset invalid edits', async ({ pa
     sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
   })
   await page.route('**/api/associations', (route) => route.fulfill({ json: { associations: [] } }))
+  await page.route('**/api/props/recent', (route) => route.fulfill({ json: { results: [] } }))
   const searches: string[] = []
   await page.route('**/api/props/search?*', (route) => {
     searches.push(route.request().url())
     return route.fulfill({ json: { results: [] } })
   })
+
   await page.goto('/')
   await page.getByLabel('Hvad leder du efter?').fill('stol')
   const from = page.locator('#from-date')
@@ -83,4 +97,21 @@ test('search dates use the shared calendar and reset invalid edits', async ({ pa
   await page.getByRole('button', { name: 'Søg', exact: true }).click()
   await expect.poll(() => searches.length).toBe(2)
   expect(new URL(searches[1]!).searchParams.has('fromDate')).toBe(false)
+})
+
+test('recent props are shown before search and restored when reset', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('rekvisit-register.access-token', 'test-token'))
+  await page.route('**/api/associations', (route) => route.fulfill({ json: { associations: [] } }))
+  const recent = { id: '0123456789abcdef01234567', name: 'Ny stol', description: 'En stol', imageIds: [], association: { id: 'fedcba9876543210fedcba98', name: 'Teater' } }
+  await page.route('**/api/props/recent', (route) => route.fulfill({ json: { results: [recent] } }))
+  await page.route('**/api/props/search?*', (route) => route.fulfill({ json: { results: [{ ...recent, id: '1'.repeat(24), name: 'Fundet stol' }] } }))
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Udforsk rekvisitter' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Udforsk rekvisitter' }).getByRole('button', { name: 'Åbn rekvisit Ny stol' })).toBeVisible()
+  await page.getByLabel('Hvad leder du efter?').fill('stol')
+  await page.getByRole('button', { name: 'Søg', exact: true }).click()
+  await expect(page.getByRole('list', { name: 'Søgeresultater' })).toContainText('Fundet stol')
+  await expect(page.getByRole('heading', { name: 'Udforsk rekvisitter' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Nulstil' }).click()
+  await expect(page.getByRole('list', { name: 'Udforsk rekvisitter' })).toContainText('Ny stol')
 })

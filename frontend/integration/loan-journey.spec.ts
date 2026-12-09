@@ -62,6 +62,43 @@ async function login(page: Page, userName: string) {
   await submitLogin(page, userName)
 }
 
+test('home restores scroll only when returning directly from a prop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 600 })
+  await login(page, 'journey.owner')
+  await page.addStyleTag({ content: 'main:has(#results-heading) #results-heading { margin-top: 1000px; }' })
+  const prop = page.getByRole('list', { name: 'Udforsk rekvisitter' }).getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' })
+  await prop.scrollIntoViewIfNeeded()
+  const originalScroll = await page.evaluate(() => window.scrollY)
+  expect(originalScroll).toBeGreaterThan(300)
+  await prop.click()
+  await expect(page).toHaveURL(`${baseUrl}/props/${backend.propId}`)
+  await page.getByRole('button', { name: 'Tilbage til forsiden' }).click()
+  await expect(page).toHaveURL(`${baseUrl}/`)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeCloseTo(originalScroll, 0)
+
+  await page.getByRole('link', { name: 'Adminpanel' }).evaluate((link: HTMLElement) => link.click())
+  await expect(page).toHaveURL(`${baseUrl}/admin`)
+  await page.goBack()
+  await expect(page).toHaveURL(`${baseUrl}/`)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+
+  await prop.scrollIntoViewIfNeeded()
+  await prop.click()
+  await expect(page).toHaveURL(`${baseUrl}/props/${backend.propId}`)
+  await page.getByRole('link', { name: 'Rekvisitter', exact: true }).click()
+  await expect(page).toHaveURL(`${baseUrl}/`)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+
+  await page.evaluate(() => window.scrollTo(0, 700))
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(700)
+  await page.getByRole('link', { name: 'Adminpanel' }).evaluate((link: HTMLElement) => link.click())
+  await expect(page).toHaveURL(`${baseUrl}/admin`)
+  await page.getByRole('button', { name: 'Log ud' }).click()
+  await expect(page).toHaveURL(`${baseUrl}/login`)
+  await submitLogin(page, 'journey.owner')
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+})
+
 test('association overview loads real association and storage data', async ({ page }) => {
   await login(page, 'journey.borrower')
   await page.getByRole('link', { name: 'Teaterforeninger' }).click()
@@ -98,6 +135,7 @@ for (const width of [1440, 390]) {
       const borrower = await borrowerContext.newPage()
       const owner = await ownerContext.newPage()
       await login(borrower, 'journey.borrower')
+      await expect(borrower.getByRole('list', { name: 'Udforsk rekvisitter' }).getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' })).toBeVisible()
       await borrower.getByLabel('Hvad leder du efter?').fill('træstol')
       await borrower.getByRole('button', { name: 'Søg', exact: true }).click()
       await borrower.getByRole('button', { name: 'Åbn rekvisit Rejsens træstol' }).click()

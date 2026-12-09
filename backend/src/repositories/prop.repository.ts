@@ -3,8 +3,9 @@ import { getDatabase } from '../config/database.ts'
 import type { PropDocument, UpdateAssociationPropInput } from '../models/prop.model.ts'
 
 export async function createProp(prop: PropDocument): Promise<WithId<PropDocument>> {
-  const result = await getDatabase().collection<PropDocument>('prop').insertOne(prop)
-  return { ...prop, _id: result.insertedId }
+  const document = { ...prop, createdAt: new Date() }
+  const result = await getDatabase().collection<PropDocument>('prop').insertOne(document)
+  return { ...document, _id: result.insertedId }
 }
 
 export async function findPropsByAssociationId(

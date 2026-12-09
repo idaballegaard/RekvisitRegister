@@ -784,20 +784,26 @@ export async function getAssociationOverview(): Promise<{ associations: Associat
 export async function searchPublicProps(
   input: PublicPropSearchInput,
 ): Promise<PublicPropSearchResult[]> {
-  const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
-  if (!accessToken) {
-    throw new UnauthorizedError('Du er ikke logget ind.')
-  }
-
   const params = new URLSearchParams()
   if (input.q) params.set('q', input.q)
   if (input.associationId) params.set('associationId', input.associationId)
   if (input.fromDate) params.set('fromDate', input.fromDate)
   if (input.toDate) params.set('toDate', input.toDate)
+  return requestPublicPropResults(`/api/props/search?${params.toString()}`)
+}
 
+export async function getRecentPublicProps(): Promise<PublicPropSearchResult[]> {
+  return requestPublicPropResults('/api/props/recent')
+}
+
+async function requestPublicPropResults(path: string): Promise<PublicPropSearchResult[]> {
+  const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
+  if (!accessToken) {
+    throw new UnauthorizedError('Du er ikke logget ind.')
+  }
   let response: Response
   try {
-    response = await fetch(`/api/props/search?${params.toString()}`, {
+    response = await fetch(path, {
       headers: { Authorization: `Bearer ${accessToken}` },
     })
   } catch {

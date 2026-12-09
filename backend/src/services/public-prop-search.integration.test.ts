@@ -14,6 +14,7 @@ import type { LoanDocument } from '../models/loan.model.ts'
 import type { PropDocument } from '../models/prop.model.ts'
 import type { ReservationDocument } from '../models/reservation.model.ts'
 import associationRouter from '../routes/association.routes.ts'
+import { createProp as saveProp, updatePropByIdForAssociation } from '../repositories/prop.repository.ts'
 import { createAccessToken } from './access-token.service.ts'
 
 const originalEnvironment = new Map(
@@ -251,6 +252,45 @@ test('public search requires authentication', async () => {
 
   assert.equal(response.status, 401)
   assert.deepEqual(await response.json(), { error: 'Login er påkrævet' })
+})
+
+test('recent props are limited, ordered by creation time and exclude unavailable or orphaned props', async () => {
+  const ids = Array.from({ length: 10 }, () => new ObjectId())
+  const legacyId = ObjectId.createFromTime(Math.floor(new Date('2030-01-05T00:00:00Z').getTime() / 1000))
+  const unavailableId = new ObjectId()
+  const orphanId = new ObjectId()
+  const allIds = [...ids, legacyId, unavailableId, orphanId]
+  try {
+    await getDatabase().collection('prop').insertMany([
+      ...ids.map((id, index) => createProp(id, associationId, { createdAt: new Date(`2030-01-${String(index + 1).padStart(2, '0')}T12:00:00Z`) })),
+      createProp(legacyId, associationId),
+      createProp(unavailableId, associationId, { availability: false, createdAt: new Date('2100-01-01') }),
+      createProp(orphanId, new ObjectId(), { createdAt: new Date('2100-01-01') }),
+    ])
+    const response = await fetch(`${baseUrl}/props/recent`, { headers: { Authorization: 'Bearer ' + accessToken } })
+    assert.equal(response.status, 200)
+    const body = await response.json() as { results: Array<Record<string, unknown>> }
+    assert.deepEqual(body.results.map((prop) => prop.id), [ids[9], ids[8], ids[7], ids[6], ids[5], ids[4], legacyId, ids[3]].map((id) => id!.toHexString()))
+    assert.deepEqual(Object.keys(body.results[0]!).sort(), ['association', 'description', 'id', 'imageIds', 'name'])
+    assert.equal((await fetch(`${baseUrl}/props/recent`)).status, 401)
+  } finally {
+    await getDatabase().collection('prop').deleteMany({ _id: { $in: allIds } })
+  }
+})
+
+test('new props record creation time and retain it on update', async () => {
+  const { _id, ...input } = createProp(new ObjectId(), associationId)
+  const before = Date.now()
+  const saved = await saveProp(input)
+  try {
+    assert.ok(saved.createdAt instanceof Date)
+    assert.ok(saved.createdAt.getTime() >= before && saved.createdAt.getTime() <= Date.now())
+    await updatePropByIdForAssociation(saved._id, associationId, { ...input, name: 'Updated' })
+    const updated = await getDatabase().collection<PropDocument>('prop').findOne({ _id: saved._id })
+    assert.equal(updated?.createdAt?.getTime(), saved.createdAt.getTime())
+  } finally {
+    await getDatabase().collection('prop').deleteOne({ _id: saved._id })
+  }
 })
 
 test('search users can fetch images only for available props that own them', async () => {

@@ -106,7 +106,14 @@ function validateInput(input: PublicPropSearchInput): ValidatedSearchInput {
 export async function searchPublicProps(
   input: PublicPropSearchInput,
 ): Promise<PublicPropSearchResult[]> {
-  const search = validateInput(input)
+  return findPublicProps(validateInput(input), false)
+}
+
+export async function getRecentPublicProps(): Promise<PublicPropSearchResult[]> {
+  return findPublicProps({}, true)
+}
+
+async function findPublicProps(search: ValidatedSearchInput, recent: boolean): Promise<PublicPropSearchResult[]> {
   const match: Document = { availability: true }
   if (search.associationId) match.associationId = search.associationId
   if (search.query) {
@@ -172,9 +179,16 @@ export async function searchPublicProps(
     )
   }
 
+  if (recent) {
+    pipeline.push(
+      { $set: { sortCreatedAt: { $ifNull: ['$createdAt', { $toDate: '$_id' }] } } },
+      { $sort: { sortCreatedAt: -1, _id: -1 } },
+      { $limit: 8 },
+    )
+  } else {
+    pipeline.push({ $sort: { name: 1, _id: 1 } }, { $limit: MAX_RESULTS })
+  }
   pipeline.push(
-    { $sort: { name: 1, _id: 1 } },
-    { $limit: MAX_RESULTS },
     {
       $project: {
         _id: 1,

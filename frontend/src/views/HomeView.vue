@@ -6,6 +6,7 @@ import StyledDatePicker from '../components/StyledDatePicker.vue'
 import PropCard from '../components/PropCard.vue'
 import {
   getAssociationDirectory,
+  getRecentPublicProps,
   searchPublicProps,
   type AssociationDirectoryEntry,
   type PublicPropSearchResult,
@@ -30,7 +31,26 @@ const results = ref<PublicPropSearchResult[]>([])
 const isSearching = ref(false)
 const searchError = ref('')
 const searchValidationError = ref('')
+const recentResults = ref<PublicPropSearchResult[]>([])
+const isLoadingRecent = ref(true)
+const recentError = ref('')
 let searchRequestId = 0
+
+async function loadRecent(): Promise<void> {
+  isLoadingRecent.value = true
+  recentError.value = ''
+  try {
+    recentResults.value = await getRecentPublicProps()
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login', query: { redirect: '/' } })
+      return
+    }
+    recentError.value = error instanceof Error ? error.message : 'Rekvisitterne kunne ikke hentes.'
+  } finally {
+    isLoadingRecent.value = false
+  }
+}
 
 async function loadAssociations(): Promise<void> {
   isLoadingAssociations.value = true
@@ -50,7 +70,10 @@ async function loadAssociations(): Promise<void> {
   }
 }
 
-onMounted(loadAssociations)
+onMounted(() => {
+  void loadAssociations()
+  void loadRecent()
+})
 
 async function submitSearch(): Promise<void> {
   searchValidationError.value = ''
@@ -159,7 +182,7 @@ function resetSearch(): void {
               />
             </div>
             <button
-              class="action-button shrink-0 rounded-md bg-brand font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-70"
+              class="action-button h-14 shrink-0 rounded-md bg-brand font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-70"
               type="submit"
               :disabled="isSearching"
               :aria-busy="isSearching"
@@ -230,7 +253,7 @@ function resetSearch(): void {
       </form>
 
       <section class="mt-10 border-t border-[#e2e0e0] pt-8" aria-labelledby="results-heading">
-        <h2 id="results-heading" class="sr-only">Søgeresultater</h2>
+        <h2 id="results-heading" :class="hasSearched ? 'sr-only' : 'mb-3 text-xl font-bold'">{{ hasSearched ? 'Søgeresultater' : 'Udforsk rekvisitter' }}</h2>
         <p v-if="isSearching" class="py-8 text-center text-base text-gray-medium" role="status">
           Søger efter rekvisitter…
         </p>
@@ -268,9 +291,22 @@ function resetSearch(): void {
             </li>
           </ul>
         </div>
-        <p v-else class="py-8 text-center text-base text-gray-medium">
-          Rekvisitter på tværs af foreningerne vises her.
-        </p>
+        <template v-else>
+          <p class="mb-5 text-base text-gray-medium">De nyeste rekvisitter på tværs af foreningerne. Kontrollér ledighed for den ønskede periode.</p>
+          <p v-if="isLoadingRecent" class="py-8 text-center text-base text-gray-medium" role="status">Henter rekvisitter…</p>
+          <div v-else-if="recentError" class="py-8 text-center text-base text-brand" role="alert">
+            <p>{{ recentError }}</p>
+            <button type="button" class="mt-3 underline" @click="loadRecent">Prøv igen</button>
+          </div>
+          <p v-else-if="recentResults.length === 0" class="py-8 text-center text-base text-gray-medium">Der er ingen rekvisitter at vise endnu.</p>
+          <ul v-else class="grid auto-rows-fr grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4" aria-label="Udforsk rekvisitter">
+            <li v-for="prop in recentResults" :key="prop.id">
+              <PropCard clickable :prop-id="prop.id" :name="prop.name" :description="prop.description"
+                :image-id="prop.imageIds[0]" image-source="search" :association-name="prop.association.name"
+                @select="openProp(prop.id)" />
+            </li>
+          </ul>
+        </template>
       </section>
     </main>
   </div>
