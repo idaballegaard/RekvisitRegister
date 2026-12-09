@@ -61,7 +61,7 @@ async function submitConfirmation(): Promise<void> {
         Bekræft e-mailadresse
       </button>
       <button
-        class="mt-5 text-sm text-brand underline"
+        class="back-button mt-5 text-sm underline"
         type="button"
         @click="router.push({ name: 'login' })"
       >

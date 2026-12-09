@@ -174,14 +174,14 @@ onBeforeUnmount(() => {
           >
             <RouterLink
               :to="{ name: 'profile' }"
-              class="rounded px-3 py-2 text-base text-gray-dark no-underline hover:bg-[#f5f2f2] hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+              class="rounded px-3 py-2 text-base text-gray-dark no-underline hover:bg-dropdown-hover hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
               @click="closeProfileMenu"
             >
               Se profil
             </RouterLink>
             <button
               type="button"
-              class="rounded border-0 bg-transparent px-3 py-2 text-left text-base text-gray-dark hover:bg-[#f5f2f2] hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+              class="rounded border-0 bg-transparent px-3 py-2 text-left text-base text-gray-dark hover:bg-dropdown-hover hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
               @click="logout"
             >
               Log ud

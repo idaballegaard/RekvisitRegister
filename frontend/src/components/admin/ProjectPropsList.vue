@@ -116,7 +116,7 @@ onMounted(loadList)
     </div>
     <p v-else-if="!list.length" class="mt-4 text-gray-medium">Der er endnu ingen rekvisitter på projektlisten.</p>
     <div v-else class="mt-8">
-      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] gap-4 bg-[#f8f7f7] px-3 py-3 text-xs leading-5 text-gray-medium md:grid">
+      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] gap-4 bg-dropdown-hover px-3 py-3 text-xs leading-5 text-gray-medium md:grid">
         <span>Rekvisit</span>
         <span>Periode</span>
         <span>Status</span>

@@ -36,7 +36,7 @@ function selectTab(tab: AdminTab): void {
     @select-tab="selectTab"
   >
     <button
-      class="mt-8 cursor-pointer text-base font-semibold text-brand hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      class="back-button mt-8 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       type="button"
       @click="backToProps"
     >

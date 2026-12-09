@@ -271,7 +271,7 @@ onMounted(loadDetails)
   <main class="mx-auto w-full max-w-[1280px] flex-1 px-8 py-8 font-sans max-[700px]:px-5 max-[700px]:py-6">
     <button
       type="button"
-      class="mb-7 cursor-pointer text-sm text-gray-medium hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      class="back-button mb-7 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       @click="goBack"
     >
       ← {{ backLabel }}

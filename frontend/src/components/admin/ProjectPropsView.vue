@@ -45,7 +45,7 @@ onMounted(() => {
 
 <template>
   <section ref="section" tabindex="-1" class="py-10" aria-label="Projektoplysninger">
-    <button type="button" class="mb-8 font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('back')">
+    <button type="button" class="back-button mb-8 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('back')">
       ← Tilbage til projekter
     </button>
     <p v-if="successMessage" class="mt-5" role="status">{{ successMessage }}</p>

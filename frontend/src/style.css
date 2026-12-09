@@ -6,6 +6,7 @@
   --color-gray-light: #9c9999;
   --color-gray-medium: #71706e;
   --color-gray-dark: #292323;
+  --color-dropdown-hover: #f4f2ef;
   --spacing-control: 2.5rem;
   --container-form: 23.75rem;
   --text-xs: 0.875rem;
@@ -34,6 +35,11 @@
     font-size: var(--text-3xl);
     line-height: 1.25;
     font-weight: 700;
+  }
+
+  .back-button {
+    color: var(--color-brand);
+    font-weight: 400;
   }
 
   @media (max-width: 540px) {

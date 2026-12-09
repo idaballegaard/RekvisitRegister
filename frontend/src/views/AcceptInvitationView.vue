@@ -87,7 +87,7 @@ async function submitInvitation(): Promise<void> {
         </button>
       </form>
       <button
-        class="mt-4 text-sm text-brand underline"
+        class="back-button mt-4 text-sm underline"
         type="button"
         @click="router.push({ name: 'login' })"
       >

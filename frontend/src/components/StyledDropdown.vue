@@ -182,7 +182,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
         class="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-base font-normal transition-colors"
         :class="[
           option.disabled ? 'cursor-not-allowed text-gray-medium' : 'cursor-pointer',
-          index === activeIndex ? 'bg-[#f4f2ef] text-brand' : 'text-gray-dark hover:bg-[#f8f7f5]',
+          index === activeIndex ? 'bg-dropdown-hover text-brand' : 'text-gray-dark hover:bg-dropdown-hover',
           option.value === modelValue ? 'font-semibold' : '',
         ]"
         role="option"

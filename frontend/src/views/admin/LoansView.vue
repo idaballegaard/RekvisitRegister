@@ -162,7 +162,7 @@ onMounted(loadLoans)
 <template>
   <section class="py-10" aria-labelledby="loans-heading">
     <template v-if="selectedLoanId">
-      <button type="button" :disabled="isDeciding" class="mb-8 text-base font-semibold text-brand hover:underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="backToLoans">
+      <button type="button" :disabled="isDeciding" class="back-button mb-8 text-base hover:underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="backToLoans">
         ← Tilbage til {{ selectedType.toLowerCase() }}
       </button>
       <h2 id="loans-heading" class="text-xl font-bold text-brand">Lånedetaljer</h2>
@@ -272,7 +272,7 @@ onMounted(loadLoans)
       {{ selectedType === 'Lån' ? (selectedProject === 'all' ? 'Foreningen har ingen lån.' : 'Der er ingen lån for det valgte filter.') : 'Foreningen har ingen udlån.' }}
     </p>
     <div v-else>
-      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] gap-4 bg-[#f8f7f7] px-3 py-3 text-xs leading-5 text-gray-medium md:grid">
+      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] gap-4 bg-dropdown-hover px-3 py-3 text-xs leading-5 text-gray-medium md:grid">
         <span>Rekvisit / forening</span>
         <span>Periode</span>
         <span>Status</span>
