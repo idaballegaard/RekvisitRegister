@@ -73,11 +73,8 @@ async function submitForgotPassword(): Promise<void> {
       id="login"
       class="grid flex-1 place-items-center px-6 pt-[50px] pb-[44px] max-[540px]:px-[22px] max-[540px]:py-[46px]"
     >
-      <section class="w-full max-w-form" aria-labelledby="login-heading">
-        <p class="mb-4 text-[11px] font-bold text-brand uppercase">
-          Foreningernes fælles register
-        </p>
-        <h1 id="login-heading" class="mb-1.5 text-3xl leading-tight font-bold max-[540px]:text-2xl">
+      <section class="w-full max-w-[340px]" aria-labelledby="login-heading">
+        <h1 id="login-heading" class="page-title mb-1.5">
           Velkommen tilbage
         </h1>
         <p class="mt-0 mb-[18px] text-base leading-[1.45] text-gray-medium">
@@ -98,7 +95,7 @@ async function submitForgotPassword(): Promise<void> {
           />
 
           <label for="password" class="mb-[9px] text-base font-bold">Adgangskode</label>
-          <div class="relative mb-[7px]">
+          <div class="relative">
             <input
               id="password"
               name="password"
@@ -119,7 +116,16 @@ async function submitForgotPassword(): Promise<void> {
           </div>
 
           <button
-            class="action-button flex cursor-pointer items-center justify-center gap-4 rounded-[5px] border-0 bg-brand font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
+            class="mt-3 mb-5 ml-auto border-0 bg-transparent p-0 text-base text-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
+            type="button"
+            aria-label="Glemt adgangskode?"
+            @click="showForgotPassword = !showForgotPassword; resetErrorMessage = ''; resetMessage = ''"
+          >
+            Glemt adgangskode?
+          </button>
+
+          <button
+            class="action-button flex w-full cursor-pointer items-center justify-center gap-4 rounded-[5px] border-0 bg-brand font-bold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
             type="submit"
             :disabled="isSubmitting"
             :aria-busy="isSubmitting"
@@ -131,14 +137,6 @@ async function submitForgotPassword(): Promise<void> {
             {{ errorMessage }}
           </p>
         </form>
-        <button
-          class="mt-3 mb-3 ml-auto border-0 bg-transparent p-0 text-base text-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-brand"
-          type="button"
-          aria-label="Glemt adgangskode?"
-          @click="showForgotPassword = !showForgotPassword; resetErrorMessage = ''; resetMessage = ''"
-        >
-          Glemt adgangskode?
-        </button>
         <form
           v-if="showForgotPassword"
           aria-label="Anmod om nulstilling"

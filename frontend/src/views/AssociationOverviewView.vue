@@ -34,7 +34,7 @@ onMounted(load)
 <template>
   <main class="mx-auto w-full max-w-[1440px] px-5 pt-14 pb-16 font-sans sm:px-8 max-[700px]:pt-9">
     <header>
-      <h1 class="text-3xl leading-tight font-bold max-[540px]:text-2xl">Teaterforeninger</h1>
+      <h1 class="page-title">Teaterforeninger</h1>
       <p class="mt-4 text-lg text-gray-medium">Find kontaktoplysninger på foreningerne, og tag kontakt, hvis du har spørgsmål om deres rekvisitter.</p>
     </header>
 

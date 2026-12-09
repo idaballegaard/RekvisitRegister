@@ -288,7 +288,7 @@ onMounted(loadDetails)
       Rekvisitten blev ikke fundet eller er ikke længere tilgængelig.
     </p>
     <article v-else aria-labelledby="public-prop-heading">
-      <h1 id="public-prop-heading" class="mb-7 text-3xl font-bold max-[540px]:text-2xl">
+      <h1 id="public-prop-heading" class="page-title mb-7">
         {{ prop.name }}
       </h1>
 

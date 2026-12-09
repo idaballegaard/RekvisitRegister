@@ -29,6 +29,20 @@
   line-height: 1.5;
 }
 
+@layer components {
+  .page-title {
+    font-size: var(--text-3xl);
+    line-height: 1.25;
+    font-weight: 700;
+  }
+
+  @media (max-width: 540px) {
+    .page-title {
+      font-size: var(--text-2xl);
+    }
+  }
+}
+
 @layer base {
   html {
     min-width: 320px;

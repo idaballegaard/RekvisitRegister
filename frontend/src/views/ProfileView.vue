@@ -144,7 +144,7 @@ onMounted(async () => {
   <div class="bg-white font-sans text-gray-dark">
     <main class="mx-auto w-full max-w-[1440px] px-5 pt-14 pb-10 sm:px-8 max-[700px]:pt-9">
       <header class="border-b border-[#e2e0e0] pb-8">
-        <h1 class="text-3xl leading-tight font-bold max-[540px]:text-2xl">Min profil</h1>
+        <h1 class="page-title">Min profil</h1>
         <p class="mt-2 text-lg text-gray-medium max-[540px]:text-base">Se og opdatér dine personlige oplysninger.</p>
         <p v-if="isLoading" class="mt-4 text-base text-gray-medium" role="status">
           Henter profil…

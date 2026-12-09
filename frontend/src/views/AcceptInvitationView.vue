@@ -44,7 +44,7 @@ async function submitInvitation(): Promise<void> {
   <main class="grid flex-1 place-items-center bg-white px-6 font-sans text-gray-dark">
     <section class="w-full max-w-form" aria-labelledby="invitation-heading">
       <p class="mb-3 text-[11px] font-bold text-brand uppercase">Rekvisit Register</p>
-      <h1 id="invitation-heading" class="text-3xl leading-tight font-bold max-[540px]:text-2xl">Aktivér din konto</h1>
+      <h1 id="invitation-heading" class="page-title">Aktivér din konto</h1>
       <p class="mt-2 mb-5 text-sm text-gray-medium">
         Vælg en adgangskode på mindst 12 tegn for at færdiggøre oprettelsen.
       </p>
