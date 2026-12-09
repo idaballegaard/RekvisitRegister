@@ -100,7 +100,7 @@ describe('project reservation', () => {
     expect(wrapper.text()).toContain('1. mar.')
     expect(wrapper.text()).toContain('15. apr. 2027')
     expect(wrapper.text()).toContain('Gemt til planlægning')
-    expect(wrapper.findAll('p').find((p) => p.text() === 'Gemt til planlægning')!.classes()).toEqual(expect.arrayContaining(['bg-blue-50', 'text-blue-800']))
+    expect(wrapper.findAll('p').find((p) => p.text() === 'Gemt til planlægning')!.classes()).toEqual(expect.arrayContaining(['bg-blue-100', 'text-blue-800', 'rounded', 'px-3', 'py-2', 'text-xs', 'leading-5', 'font-semibold']))
     expect(wrapper.text()).toContain('Fjern fra listen')
     await wrapper.findAll('button').find((button) => button.text() === 'Reservér til projektet')!.trigger('click')
     await flushPromises()
@@ -113,7 +113,7 @@ describe('project reservation', () => {
       props: { ...props, listLayout: true, reservation: { id: 'c'.repeat(24), startDate: '2027-05-01', endDate: '2027-05-15' } },
     })
     expect(wrapper.get('[role="status"]').text()).toBe('Reserveret til projektet')
-    expect(wrapper.get('[role="status"]').classes()).toEqual(expect.arrayContaining(['bg-green-50', 'text-green-800']))
+    expect(wrapper.get('[role="status"]').classes()).toEqual(expect.arrayContaining(['bg-green-100', 'text-green-800', 'rounded', 'px-3', 'py-2', 'text-xs', 'leading-5', 'font-semibold']))
     expect(wrapper.text()).toContain('maj 2027')
     expect(wrapper.text()).not.toContain('mar.')
     expect(wrapper.get('button').attributes('aria-label')).toBe('Fjern reservation')

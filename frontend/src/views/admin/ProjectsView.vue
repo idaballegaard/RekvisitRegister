@@ -196,7 +196,11 @@ onMounted(loadProjects)
     </p>
     <ul v-else>
       <li v-for="project in visibleProjects" :key="project.id" class="grid items-center gap-4 border-b border-[#e2e0e0] py-7 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
-        <h3 class="break-words text-lg font-bold">{{ project.name }}</h3>
+        <h3 class="min-w-0 text-lg font-bold">
+          <button type="button" class="max-w-full cursor-pointer break-words text-left hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="showProject(project)">
+            {{ project.name }}
+          </button>
+        </h3>
         <div>
           <p class="text-sm text-gray-medium">Projektperiode</p>
           <p class="mt-1">{{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }}</p>

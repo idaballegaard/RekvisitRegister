@@ -15,7 +15,7 @@ import {
 } from '../controllers/association.controller.ts'
 import { requireAuthentication, requirePermission } from '../middleware/auth.middleware.ts'
 import { PERMISSIONS } from '../models/user.model.ts'
-import { deleteImage, getImage, getSearchImage, imageErrorHandler, uploadImage } from '../controllers/prop-image.controller.ts'
+import { deleteImage, getImage, getLoanImage, getSearchImage, imageErrorHandler, uploadImage } from '../controllers/prop-image.controller.ts'
 import {
   deleteCurrentPropReservation,
   getCurrentPropReservations,
@@ -152,6 +152,13 @@ associationRouter.get(
   requireAuthentication,
   requirePermission(PERMISSIONS.VIEW_LOANS),
   getCurrentAssociationLoan,
+)
+associationRouter.get(
+  '/associations/current/loans/:loanId/images/:imageId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.VIEW_LOANS),
+  getLoanImage,
+  imageErrorHandler,
 )
 associationRouter.patch(
   '/associations/current/loans/:loanId',

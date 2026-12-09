@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getPropImage, getSearchPropImage } from '../services/association.service'
+import { getLoanPropImage, getPropImage, getSearchPropImage } from '../services/association.service'
 import { UnauthorizedError } from '../services/auth.service'
 
 const props = withDefaults(
@@ -10,7 +10,7 @@ const props = withDefaults(
     imageId: string
     alt: string
     fit?: 'contain' | 'cover'
-    source?: 'association' | 'search'
+    source?: 'association' | 'search' | 'loan'
   }>(),
   { fit: 'contain', source: 'association' },
 )
@@ -28,7 +28,7 @@ watch(() => [props.propId, props.imageId, props.source] as const, async ([propId
   try {
     const image = source === 'search'
       ? await getSearchPropImage(propId, imageId)
-      : await getPropImage(propId, imageId)
+      : source === 'loan' ? await getLoanPropImage(propId, imageId) : await getPropImage(propId, imageId)
     if (current !== generation) return
     imageUrl.value = URL.createObjectURL(image)
   } catch (error) {

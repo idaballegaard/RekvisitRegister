@@ -75,7 +75,7 @@ function selectProp(): void {
       <p :class="compact ? 'mt-1 break-words text-xs leading-5 text-gray-medium' : 'mt-2 line-clamp-2 text-[16px] leading-6 text-gray-medium'">
         {{ description || 'Ingen beskrivelse' }}
       </p>
-      <p v-if="associationName" :class="compact ? 'mt-1 break-words text-xs leading-5 text-gray-medium' : 'mt-3 text-[14px] leading-5 text-gray-medium'">
+      <p v-if="associationName" :class="compact ? 'mt-1 break-words text-xs leading-5 text-gray-medium italic' : 'mt-3 text-[14px] leading-5 text-gray-medium'">
         {{ associationName }}
       </p>
     </div>

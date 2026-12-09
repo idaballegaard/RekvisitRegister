@@ -7,6 +7,7 @@ import PropCard from '../PropCard.vue'
 import RemoveProjectPropDialog from './RemoveProjectPropDialog.vue'
 import ProjectReservationControl from './ProjectReservationControl.vue'
 import { formatProjectDateRange } from '../../composables/admin/projectDate'
+import { loanStatusClasses } from '../../composables/admin/loanStatus'
 import type { ProjectLoan } from '../../services/project-prop.service'
 
 const props = defineProps<{ projectId: string, status: 'Aktivt' | 'Afsluttet', associationName?: string, startDate: string, endDate: string }>()
@@ -28,14 +29,6 @@ const loanLabels: Record<ProjectLoan['status'], string> = {
   'Annulleret': 'Annulleret',
   'Afleveret': 'Afleveret',
 }
-const loanStatusClasses: Record<ProjectLoan['status'], string> = {
-  'Afventer svar': 'bg-amber-50 text-amber-900',
-  'Godkendt': 'bg-green-50 text-green-800',
-  'Afvist': 'bg-red-50 text-red-800',
-  'Annulleret': 'bg-red-50 text-red-800',
-  'Afleveret': 'bg-gray-100 text-gray-700',
-}
-
 async function handleError(value: unknown, fallback: string): Promise<string> {
   if (value instanceof UnauthorizedError) {
     await router.replace({ name: 'login' })
@@ -123,14 +116,14 @@ onMounted(loadList)
     </div>
     <p v-else-if="!list.length" class="mt-4 text-gray-medium">Der er endnu ingen rekvisitter på projektlisten.</p>
     <div v-else class="mt-8">
-      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] gap-4 border-b border-[#e2e0e0] pb-3 text-xs leading-5 text-gray-medium md:grid">
+      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] gap-4 bg-[#f8f7f7] px-3 py-3 text-xs leading-5 text-gray-medium md:grid">
         <span>Rekvisit</span>
         <span>Periode</span>
         <span>Status</span>
         <span class="text-right">Handlinger</span>
       </div>
       <ul class="divide-y divide-[#e2e0e0]" aria-label="Projektets rekvisitter">
-      <li v-for="prop in list" :key="prop.propId" class="min-w-0 py-5 first:pt-0 md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] md:items-center md:gap-x-4 md:gap-y-3 md:first:pt-5">
+      <li v-for="prop in list" :key="prop.propId" class="min-w-0 py-5 first:pt-0 md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] md:items-center md:gap-x-4 md:gap-y-3 md:px-3 md:first:pt-5">
         <PropCard
           :prop-id="prop.propId"
           :name="prop.name"

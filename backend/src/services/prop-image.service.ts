@@ -6,6 +6,7 @@ import { ObjectId } from 'mongodb'
 import sharp from 'sharp'
 import { getDatabase } from '../config/database.ts'
 import type { PropDocument } from '../models/prop.model.ts'
+import { findLoanForAssociation } from '../repositories/loan.repository.ts'
 
 export class ImageInputError extends Error {}
 export class ImageNotFoundError extends Error {}
@@ -127,6 +128,22 @@ export async function readSearchPropImage(propId: string, imageId: string): Prom
   const association = await getDatabase().collection('associations')
     .findOne({ _id: prop.associationId }, { projection: { _id: 1 } })
   if (!association) throw new ImageNotFoundError()
+  return readFile(path)
+}
+
+export async function readLoanPropImage(associationId: string, loanId: string, imageId: string): Promise<Buffer> {
+  const path = imagePath(imageId)
+  if (!/^[a-f\d]{24}$/i.test(associationId) || !/^[a-f\d]{24}$/i.test(loanId)) {
+    throw new ImageNotFoundError()
+  }
+  const loan = await findLoanForAssociation(new ObjectId(loanId), new ObjectId(associationId))
+  if (!loan || !(loan.propId instanceof ObjectId) || !(loan.ownerAssociationId instanceof ObjectId)) {
+    throw new ImageNotFoundError()
+  }
+  const prop = await getDatabase().collection<PropDocument>('prop').findOne({
+    _id: loan.propId, associationId: loan.ownerAssociationId, imageIds: imageId,
+  }, { projection: { _id: 1 } })
+  if (!prop) throw new ImageNotFoundError()
   return readFile(path)
 }
 

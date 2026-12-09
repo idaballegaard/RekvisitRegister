@@ -118,6 +118,8 @@ export interface AssociationLoan {
   id: string
   type: 'loan' | 'lending'
   propName: string
+  propId?: string
+  imageId?: string
   associationName: string
   projectId?: string
   projectName?: string
@@ -346,6 +348,8 @@ function isAssociationLoan(value: unknown): value is AssociationLoan {
   return typeof loan.id === 'string' && /^[a-f\d]{24}$/i.test(loan.id)
     && (loan.type === 'loan' || loan.type === 'lending')
     && typeof loan.propName === 'string' && loan.propName.trim().length > 0
+    && (loan.propId === undefined || (typeof loan.propId === 'string' && /^[a-f\d]{24}$/i.test(loan.propId)))
+    && (loan.imageId === undefined || (typeof loan.imageId === 'string' && /^[a-f\d]{24}$/.test(loan.imageId)))
     && typeof loan.associationName === 'string' && loan.associationName.trim().length > 0
     && ((loan.projectId === undefined && loan.projectName === undefined)
       || (loan.type === 'loan' && typeof loan.projectId === 'string' && /^[a-f\d]{24}$/i.test(loan.projectId)
@@ -526,13 +530,13 @@ async function imageRequest(
   method: 'GET' | 'POST' | 'DELETE',
   imageId?: string,
   file?: File,
-  source: 'association' | 'search' = 'association',
+  source: 'association' | 'search' | 'loan' = 'association',
 ): Promise<Response> {
   const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
   if (!accessToken) throw new UnauthorizedError('Du er ikke logget ind.')
   const path = source === 'search'
     ? `/api/props/${encodeURIComponent(propId)}/images`
-    : `/api/associations/current/props/${encodeURIComponent(propId)}/images`
+    : `/api/associations/current/${source === 'loan' ? 'loans' : 'props'}/${encodeURIComponent(propId)}/images`
   let response: Response
   try {
     response = await fetch(imageId ? `${path}/${encodeURIComponent(imageId)}` : path, {
@@ -583,6 +587,11 @@ export async function getPropImage(propId: string, imageId: string): Promise<Blo
 
 export async function getSearchPropImage(propId: string, imageId: string): Promise<Blob> {
   const response = await imageRequest(propId, 'GET', imageId, undefined, 'search')
+  return response.blob()
+}
+
+export async function getLoanPropImage(loanId: string, imageId: string): Promise<Blob> {
+  const response = await imageRequest(loanId, 'GET', imageId, undefined, 'loan')
   return response.blob()
 }
 

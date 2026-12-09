@@ -286,3 +286,70 @@ test('search users can fetch images only for available props that own them', asy
   )
   assert.equal(unauthenticatedResponse.status, 401)
 })
+
+test('loan images are available only to authorized loan parties even for unavailable props', async () => {
+  const loanId = new ObjectId()
+  await getDatabase().collection<LoanDocument>('loan').insertOne({
+    _id: loanId,
+    propId: propIds.disabled,
+    ownerAssociationId: associationId,
+    borrowerAssociationId: otherAssociationId,
+    startDate: new Date('2027-01-12T00:00:00.000Z'),
+    endDate: new Date('2027-01-15T00:00:00.000Z'),
+    status: 'Godkendt',
+  })
+  const tokenFor = (id: ObjectId) => createAccessToken({
+    userId: new ObjectId().toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
+    role: 'associationAdmin', associationId: id.toHexString(),
+  })
+  const [owner, borrower, outsider] = await Promise.all([
+    tokenFor(associationId), tokenFor(otherAssociationId), tokenFor(new ObjectId()),
+  ])
+  const path = `${baseUrl}/associations/current/loans/${loanId}/images/${disabledImageId}`
+  try {
+    for (const token of [owner, borrower]) {
+      const headers = { Authorization: 'Bearer ' + token }
+      const response = await fetch(path, { headers })
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('cache-control'), 'private, no-store')
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from('disabled image'))
+      const list = await fetch(`${baseUrl}/associations/current/loans`, { headers })
+      const body = await list.json() as { loans: Array<{ id: string, imageId?: string, propId?: string }> }
+      assert.equal(body.loans.find((loan) => loan.id === loanId.toHexString())?.imageId, disabledImageId)
+      assert.equal(body.loans.find((loan) => loan.id === loanId.toHexString())?.propId,
+        token === owner ? propIds.disabled.toHexString() : undefined)
+      const detail = await fetch(`${baseUrl}/associations/current/loans/${loanId}`, { headers })
+      const detailBody = await detail.json() as { loan: { imageId?: string, propId?: string } }
+      assert.equal(detailBody.loan.imageId, disabledImageId)
+      assert.equal(detailBody.loan.propId, token === owner ? propIds.disabled.toHexString() : undefined)
+    }
+    await getDatabase().collection('prop').updateOne({ _id: propIds.disabled }, { $set: { availability: true } })
+    const availableDetail = await fetch(`${baseUrl}/associations/current/loans/${loanId}`, { headers: { Authorization: 'Bearer ' + borrower } })
+    assert.equal((await availableDetail.json() as { loan: { propId?: string } }).loan.propId, propIds.disabled.toHexString())
+    const availableList = await fetch(`${baseUrl}/associations/current/loans`, { headers: { Authorization: 'Bearer ' + borrower } })
+    assert.equal((await availableList.json() as { loans: Array<{ id: string, propId?: string }> }).loans.find((loan) => loan.id === loanId.toHexString())?.propId, propIds.disabled.toHexString())
+    assert.equal((await fetch(path)).status, 401)
+    assert.equal((await fetch(path, { headers: { Authorization: 'Bearer ' + accessToken } })).status, 403)
+    assert.equal((await fetch(path, { headers: { Authorization: 'Bearer ' + outsider } })).status, 404)
+    assert.equal((await fetch(`${baseUrl}/associations/current/loans/${loanId}/images/${availableImageId}`, {
+      headers: { Authorization: 'Bearer ' + owner },
+    })).status, 404)
+    await getDatabase().collection('prop').updateOne({ _id: propIds.disabled }, { $set: { imageIds: ['invalid'] } })
+    const invalidList = await fetch(`${baseUrl}/associations/current/loans`, { headers: { Authorization: 'Bearer ' + owner } })
+    assert.equal(invalidList.status, 500)
+    assert.match((await invalidList.json() as { error: string }).error, /ugyldige billedoplysninger/)
+    await getDatabase().collection('loan').updateOne({ _id: loanId }, {
+      $set: { propId: new ObjectId(), deletedPropName: 'Slettet rekvisit', status: 'Afleveret' },
+    })
+    const deleted = await fetch(`${baseUrl}/associations/current/loans/${loanId}`, { headers: { Authorization: 'Bearer ' + owner } })
+    const deletedBody = await deleted.json() as { loan: { propName: string, imageId?: string, propId?: string } }
+    assert.equal(deleted.status, 200)
+    assert.equal(deletedBody.loan.propName, 'Slettet rekvisit')
+    assert.equal(deletedBody.loan.imageId, undefined)
+    assert.equal(deletedBody.loan.propId, undefined)
+    assert.equal((await fetch(path, { headers: { Authorization: 'Bearer ' + owner } })).status, 404)
+  } finally {
+    await getDatabase().collection('prop').updateOne({ _id: propIds.disabled }, { $set: { imageIds: [disabledImageId], availability: false } })
+    await getDatabase().collection('loan').deleteOne({ _id: loanId })
+  }
+})
