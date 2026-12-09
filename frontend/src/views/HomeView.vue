@@ -142,11 +142,11 @@ function resetSearch(): void {
 <template>
   <div class="flex-1 bg-white font-sans text-gray-dark">
     <main class="mx-auto w-full max-w-[1440px] px-5 pt-14 pb-10 sm:px-8 max-[700px]:pt-9">
-      <header class="mb-7">
+      <header class="mb-8 sm:mb-10">
         <p class="mb-3 text-sm font-bold tracking-[0.16em] text-brand uppercase">
           Foreningernes fælles register
         </p>
-        <h1 class="text-3xl leading-tight font-bold max-[540px]:text-2xl">
+        <h1 class="text-[2.5rem] leading-tight font-bold max-[540px]:text-[2rem]">
           Find rekvisitter til din næste forestilling
         </h1>
         <p class="mt-2 text-lg text-gray-medium max-[540px]:text-base">
@@ -156,7 +156,7 @@ function resetSearch(): void {
 
       <form class="max-w-[900px]" @submit.prevent="submitSearch">
         <div class="mb-4">
-          <label for="prop-search" class="mb-2 block text-base font-bold">
+          <label for="prop-search" class="mb-2 block text-2xl font-bold">
             Hvad leder du efter?
           </label>
           <div class="flex items-end gap-3 max-[540px]:flex-col max-[540px]:items-stretch">
@@ -252,8 +252,8 @@ function resetSearch(): void {
         </div>
       </form>
 
-      <section class="mt-10 border-t border-[#e2e0e0] pt-8" aria-labelledby="results-heading">
-        <h2 id="results-heading" :class="hasSearched ? 'sr-only' : 'mb-3 text-xl font-bold'">{{ hasSearched ? 'Søgeresultater' : 'Udforsk rekvisitter' }}</h2>
+      <section class="mt-10 border-t border-[#e2e0e0] pt-8 sm:mt-12 sm:pt-10" aria-labelledby="results-heading">
+        <h2 id="results-heading" :class="hasSearched ? 'sr-only' : 'mb-3 text-2xl font-bold'">{{ hasSearched ? 'Søgeresultater' : 'Udforsk rekvisitter' }}</h2>
         <p v-if="isSearching" class="py-8 text-center text-base text-gray-medium" role="status">
           Søger efter rekvisitter…
         </p>
