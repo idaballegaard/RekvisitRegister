@@ -68,7 +68,7 @@ test('grants each role only its defined capabilities', () => {
   assert.equal(hasPermission(ROLES.ASSOCIATION_ADMIN, PERMISSIONS.UPDATE_ASSOCIATION), true)
   assert.equal(hasPermission(ROLES.PROP_MANAGER, PERMISSIONS.MANAGE_PROPS), true)
   assert.equal(hasPermission(ROLES.PROP_MANAGER, PERMISSIONS.APPROVE_LOANS), true)
-  assert.equal(hasPermission(ROLES.SEARCH_USER, PERMISSIONS.REQUEST_LOANS), true)
+  assert.equal(hasPermission(ROLES.SEARCH_USER, PERMISSIONS.REQUEST_LOANS), false)
   assert.equal(hasPermission(ROLES.SEARCH_USER, PERMISSIONS.APPROVE_LOANS), false)
   assert.equal(hasPermission('unknownRole', PERMISSIONS.SEARCH_PROPS), false)
 })

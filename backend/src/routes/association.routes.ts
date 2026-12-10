@@ -91,7 +91,7 @@ associationRouter.get(
   getSearchImage,
   imageErrorHandler,
 )
-associationRouter.get('/associations/current', requireAuthentication, getCurrentAssociation)
+associationRouter.get('/associations/current', requireAuthentication, requirePermission(PERMISSIONS.MANAGE_PROPS), getCurrentAssociation)
 associationRouter.get(
   '/associations/current/projects',
   requireAuthentication,
@@ -198,7 +198,7 @@ associationRouter.post(
 associationRouter.get(
   '/associations/current/props',
   requireAuthentication,
-  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
   getCurrentAssociationProps,
 )
 associationRouter.post(
@@ -218,7 +218,7 @@ associationRouter.post(
 associationRouter.get(
   '/associations/current/props/:propId/images/:imageId',
   requireAuthentication,
-  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
   getImage,
   imageErrorHandler,
 )

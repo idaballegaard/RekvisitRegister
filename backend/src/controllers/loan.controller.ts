@@ -92,7 +92,7 @@ export const postPublicPropLoanRequest: RequestHandler = async (request, respons
       return
     }
     const propId = typeof request.params.propId === 'string' ? request.params.propId : ''
-    const loan = await requestPropLoan(user.associationId, propId, input)
+    const loan = await requestPropLoan(user.associationId, propId, input, user.userId)
     response.status(201).json({ message: 'Låneanmodningen er sendt.', loan })
   } catch (error) {
     if (error instanceof InvalidLoanRequestError) {

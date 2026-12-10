@@ -70,9 +70,11 @@ export async function requestPropLoan(
   borrowerAssociationId: string,
   propId: string,
   input: LoanRequestInput,
+  userId: string,
 ): Promise<{ id: string; startDate: string; endDate: string; status: 'Afventer svar' }> {
   const borrowerId = parseLoanRequestId(borrowerAssociationId)
   const propObjectId = parseLoanRequestId(propId)
+  const requestedByUserId = parseLoanRequestId(userId)
   const projectId = input.projectId ? new ObjectId(input.projectId) : undefined
   return withTransaction(async (database, session) => {
     if (projectId) {
@@ -118,6 +120,7 @@ export async function requestPropLoan(
       propId: propObjectId,
       ownerAssociationId: prop.associationId,
       borrowerAssociationId: borrowerId,
+      requestedByUserId,
       startDate,
       endDate,
       status: 'Afventer svar',

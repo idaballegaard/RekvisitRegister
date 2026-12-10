@@ -83,6 +83,7 @@ const canRequestLoan = computed(() => (
   && !periodsNeedRefresh.value
   && !requestSuccess.value
   && !isOwnAssociation.value
+  && canLinkProject.value
   && selectedProjectAvailable.value
 ))
 const displayedImageId = computed(() => prop.value?.imageIds[imageIndex.value] ?? '')
@@ -157,6 +158,10 @@ function goBack(): void {
 
 async function submitLoanRequest(): Promise<void> {
   if (isRequesting.value || isRefreshingPeriods.value || periodsNeedRefresh.value || requestSuccess.value) return
+  if (!canLinkProject.value) {
+    requestError.value = 'Kun foreningsansvarlige og rekvisitansvarlige kan anmode om lån.'
+    return
+  }
   updateToday()
   requestError.value = ''
   if (!fromDate.value || !toDate.value || fromDate.value > toDate.value) {
@@ -479,7 +484,7 @@ onMounted(loadDetails)
           </template>
         </div>
 
-        <form class="grid content-start gap-4" @submit.prevent="submitLoanRequest">
+        <form v-if="canLinkProject" class="grid content-start gap-4" @submit.prevent="submitLoanRequest">
           <div class="grid grid-cols-2 gap-3 max-[500px]:grid-cols-1">
             <div class="grid min-w-0 gap-2 text-sm font-semibold">
               <label for="loan-from-date">Fra dato</label>
@@ -548,6 +553,7 @@ onMounted(loadDetails)
           </button>
           <p v-if="!isOwnAssociation" class="text-sm text-gray-medium">Ejerforeningen skal godkende din anmodning, før lånet er aftalt.</p>
         </form>
+        <p v-else class="text-sm text-gray-medium">Kun foreningsansvarlige og rekvisitansvarlige kan anmode om lån.</p>
       </section>
     </article>
   </main>

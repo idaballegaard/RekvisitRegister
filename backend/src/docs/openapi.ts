@@ -361,7 +361,7 @@ export const openApiDocument = {
     '/props/{propId}/loans': {
       post: {
         summary: 'Anmod om at låne en rekvisit',
-        description: 'Opretter en låneanmodning med status Afventer svar. Et valgfrit aktivt projekt i lånerforeningen tilføjer rekvisitten til projektlisten. Højst ét ventende eller godkendt lån pr. projekt og rekvisit er tilladt; afsluttede lån kan efterfølges af en ny anmodning. Låneperioden vælges uafhængigt af projektperioden. Projektkobling kræver tilladelse til at ændre projekter. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
+        description: 'Foreningsansvarlige og rekvisitansvarlige kan oprette en låneanmodning med status Afventer svar. Den indloggede bruger gemmes som anmoder. Et valgfrit aktivt projekt i lånerforeningen tilføjer rekvisitten til projektlisten. Højst ét ventende eller godkendt lån pr. projekt og rekvisit er tilladt; afsluttede lån kan efterfølges af en ny anmodning. Låneperioden vælges uafhængigt af projektperioden. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
         security: [{ bearerAuth: [] }],
         parameters: [{
           name: 'propId',
