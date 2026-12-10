@@ -7,6 +7,7 @@ import GeneralView from './GeneralView.vue'
 import LoansView from './LoansView.vue'
 import PropsView from './PropsView.vue'
 import ProjectsView from './ProjectsView.vue'
+import MessagesView from './MessagesView.vue'
 import UsersView from './UsersView.vue'
 import { useAssociationGeneral } from '../../composables/admin/useAssociationGeneral'
 import { useAssociationProps } from '../../composables/admin/useAssociationProps'
@@ -50,6 +51,7 @@ function selectTab(tab: AdminTab): void {
   else if (tab === 'users') void openUsersTab()
   else if (tab === 'loans') openLoansTab()
   else if (tab === 'projects' && (profile.value?.role === 'associationAdmin' || profile.value?.role === 'propManager')) activeTab.value = 'projects'
+  else if (tab === 'messages' && (profile.value?.role === 'associationAdmin' || profile.value?.role === 'propManager')) activeTab.value = 'messages'
 }
 
 onMounted(async () => {
@@ -61,7 +63,9 @@ onMounted(async () => {
     }
     profile.value = currentUser
     association.value = await getCurrentAssociation()
-    if (route.query.tab === 'projects') {
+    if (route.query.tab === 'messages') {
+      activeTab.value = 'messages'
+    } else if (route.query.tab === 'projects') {
       activeTab.value = 'projects'
     } else if (route.query.tab === 'loans') {
       openLoansTab()
@@ -110,6 +114,7 @@ onMounted(async () => {
 
     <LoansView v-if="profile && activeTab === 'loans'" :can-manage-decisions="profile.role === 'associationAdmin'" />
     <ProjectsView v-if="profile && activeTab === 'projects'" :association-name="profile.associationName" />
+    <MessagesView v-if="profile && activeTab === 'messages'" />
 
     <UsersView
       v-if="profile?.role === 'associationAdmin' && activeTab === 'users'"

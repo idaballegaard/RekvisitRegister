@@ -24,6 +24,7 @@ function selectTab(tab: AdminTab): void {
   else if (tab === 'props') void backToProps()
   else if (tab === 'loans') void openLoansTab()
   else if (tab === 'projects') void router.push({ name: 'admin', query: { tab: 'projects' } })
+  else if (tab === 'messages') void router.push({ name: 'admin', query: { tab: 'messages' } })
 }
 </script>
 

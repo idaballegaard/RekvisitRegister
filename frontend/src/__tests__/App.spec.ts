@@ -245,6 +245,7 @@ describe('AdminView', () => {
     ['Egne rekvisitter', 'props'],
     ['Brugere', 'users'],
     ['Lån', 'loans'],
+    ['Beskeder', 'messages'],
   ])('shows the shared header and logs out from %s', async (_label, tab) => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = tab
@@ -266,6 +267,20 @@ describe('AdminView', () => {
     await wrapper.get('button[aria-label="Log ud"]').trigger('click')
     expect(sessionStorage.getItem('rekvisit-register.access-token')).toBeNull()
     expect(routerReplace).toHaveBeenCalledWith({ name: 'login' })
+  })
+
+  it.each(['associationAdmin', 'propManager'] as const)('opens the messages preview for %s', async (role) => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
+    routeState.query.tab = 'messages'
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ user: { ...currentUserResponse.user, role } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(AdminView)
+    await vi.waitFor(() => expect(wrapper.find('#messages-heading').exists()).toBe(true))
+    expect(wrapper.get('nav button[aria-current="page"]').text()).toBe('Beskeder')
+    expect(wrapper.text()).toContain('forhåndsvisning med eksempeldata')
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it.each(['create', 'detail'] as const)('shows the shared header and logs out from the prop %s page', async (mode) => {
@@ -961,6 +976,11 @@ describe('AdminView', () => {
       .find((button) => button.text() === 'Lån')
       ?.trigger('click')
     expect(routerPush).toHaveBeenCalledWith({ name: 'admin', query: { tab: 'loans' } })
+
+    await wrapper.findAll('nav button')
+      .find((button) => button.text() === 'Beskeder')
+      ?.trigger('click')
+    expect(routerPush).toHaveBeenCalledWith({ name: 'admin', query: { tab: 'messages' } })
 
     await wrapper.findAll('button')
       .find((button) => button.text().includes('Tilbage til egne rekvisitter'))

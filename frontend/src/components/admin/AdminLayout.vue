@@ -117,6 +117,19 @@ async function logout(): Promise<void> {
               Projekter
             </button>
           </li>
+          <li v-if="profile?.role === 'associationAdmin' || profile?.role === 'propManager'">
+            <button
+              class="inline-flex h-[54px] items-center border-b-2 px-0.5 text-base"
+              :class="activeTab === 'messages'
+                ? 'border-brand font-bold text-brand'
+                : 'border-transparent text-gray-medium hover:text-brand'"
+              :aria-current="activeTab === 'messages' ? 'page' : undefined"
+              type="button"
+              @click="emit('selectTab', 'messages')"
+            >
+              Beskeder
+            </button>
+          </li>
         </ul>
       </nav>
 
