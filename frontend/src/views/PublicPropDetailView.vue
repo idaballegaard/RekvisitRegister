@@ -309,6 +309,7 @@ onMounted(loadDetails)
                   :image-id="displayedImageId"
                   :alt="`Billede ${imageIndex + 1} af ${prop.name}`"
                   fit="contain"
+                  fit-within-frame
                   source="search"
                 />
                 <span aria-hidden="true" class="absolute top-3 right-3 flex items-center gap-2 rounded bg-black/75 px-3 py-2 text-sm font-semibold text-white">

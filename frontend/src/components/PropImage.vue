@@ -10,9 +10,10 @@ const props = withDefaults(
     imageId: string
     alt: string
     fit?: 'contain' | 'cover'
+    fitWithinFrame?: boolean
     source?: 'association' | 'search' | 'loan'
   }>(),
-  { fit: 'contain', source: 'association' },
+  { fit: 'contain', fitWithinFrame: false, source: 'association' },
 )
 const router = useRouter()
 const imageUrl = ref('')
@@ -51,8 +52,18 @@ onBeforeUnmount(() => {
     v-if="imageUrl"
     :src="imageUrl"
     :alt="alt"
-    class="h-full w-full"
-    :class="fit === 'cover' ? 'object-cover' : 'object-contain'"
+    :class="fitWithinFrame
+      ? 'absolute inset-0'
+      : fit === 'cover' ? 'h-full w-full object-cover' : 'h-full w-full object-contain'"
+    :style="fitWithinFrame
+      ? {
+          width: '100%',
+          height: '100%',
+          objectFit: 'contain',
+          objectPosition: 'center',
+          backgroundColor: '#f4f2ef',
+        }
+      : undefined"
   />
   <span v-else-if="errorMessage" class="p-3 text-center text-sm text-brand" role="alert">
     {{ errorMessage }}
