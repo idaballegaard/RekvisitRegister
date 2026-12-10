@@ -1248,6 +1248,8 @@ describe('AdminView', () => {
     const wrapper = mount(PropDetailView, { global: { stubs: { PropImage: true } } })
     await vi.waitFor(() => expect(wrapper.find('prop-image-stub').exists()).toBe(true))
     expect(wrapper.getComponent(PropImage).props('imageId')).toBe(imageIds[0])
+    expect(wrapper.getComponent(PropImage).props('fitWithinFrame')).toBe(true)
+    expect(wrapper.get('prop-image-stub').element.parentElement?.classList.contains('border-dashed')).toBe(false)
     expect(wrapper.text()).toContain('1 / 2')
     await wrapper.findAll('button').find((button) => button.text() === 'Næste')?.trigger('click')
     expect(wrapper.getComponent(PropImage).props('imageId')).toBe(imageIds[1])

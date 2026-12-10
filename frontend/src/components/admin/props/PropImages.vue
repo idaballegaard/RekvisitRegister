@@ -57,13 +57,15 @@ const { isSaving, createdPropId, selectedImages, selectImages, removeSelectedIma
     </div>
     <div v-else class="w-full max-w-[360px] justify-self-end">
       <div
-        class="grid aspect-square w-full place-items-center overflow-hidden rounded border border-dashed border-gray-light bg-[#fafafa] p-2 text-base text-gray-medium"
+        class="relative grid aspect-square w-full place-items-center overflow-hidden rounded bg-[#f4f2ef] text-base text-gray-medium"
+        :class="{ 'border border-dashed border-gray-light': !currentImageId }"
       >
         <PropImage
           v-if="currentImageId"
           :prop-id="prop.id"
           :image-id="currentImageId"
           :alt="`Billede af ${prop.name}`"
+          fit-within-frame
         />
         <span v-else role="img" :aria-label="`Billedområde for ${prop.name}`">
           Billede vises her
