@@ -82,6 +82,33 @@ export const openApiDocument = {
         },
       },
     },
+    '/props/recent': {
+      get: {
+        summary: 'Hent de nyeste rekvisitter til forsiden',
+        description: 'Højst otte rekvisitter, der er tilgængelige for udlån, sorteret efter oprettelsestid. For ældre rekvisitter uden oprettelsestid bruges tidspunktet fra MongoDB-id’et. Listen filtrerer ikke efter ledighed i en bestemt periode.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Rekvisitter med samme offentlige kortoplysninger som søgeresultater.',
+            content: { 'application/json': { schema: {
+              type: 'object', required: ['results'], properties: {
+                results: { type: 'array', maxItems: 8, items: {
+                  type: 'object', required: ['id', 'name', 'description', 'imageIds', 'association'],
+                  properties: {
+                    id: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' },
+                    imageIds: { type: 'array', items: { type: 'string' } },
+                    association: { type: 'object', required: ['id', 'name'], properties: { id: { type: 'string' }, name: { type: 'string' } } },
+                  },
+                } },
+              },
+            } } },
+          },
+          '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
+          '403': { description: 'Brugeren har ikke adgang til rekvisitsøgning.' },
+          '500': { description: 'Rekvisitterne kunne ikke hentes.' },
+        },
+      },
+    },
     '/props/search': {
       get: {
         summary: 'Søg i rekvisitter på tværs af foreninger',
@@ -845,6 +872,8 @@ export const openApiDocument = {
                           id: { type: 'string', description: 'Lånets MongoDB-id.' },
                           type: { type: 'string', enum: ['loan', 'lending'], description: 'loan er lån, lending er udlån.' },
                           propName: { type: 'string' },
+                          propId: { type: 'string', pattern: '^[a-f0-9]{24}$', description: 'Rekvisit-id, når detaljesiden er tilgængelig for den aktuelle forening.' },
+                          imageId: { type: 'string', pattern: '^[a-f0-9]{24}$', description: 'Første aktuelle rekvisitbillede, hvis det findes.' },
                           associationName: { type: 'string', description: 'Modpartens foreningsnavn.' },
                           projectId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Projekt-id, kun for lånerforeningens projektkoblede lån.' },
                           projectName: { type: 'string', description: 'Aktuelt projektnavn, kun for lånerforeningens projektkoblede lån.' },
@@ -862,6 +891,23 @@ export const openApiDocument = {
           '401': { description: 'Login mangler, er ugyldigt eller udløbet.' },
           '403': { description: 'Brugeren har ikke adgang til låneoversigten.' },
           '500': { description: 'Lånene eller deres tilknyttede rekvisitter og foreninger kunne ikke læses.' },
+        },
+      },
+    },
+    '/associations/current/loans/{loanId}/images/{imageId}': {
+      get: {
+        summary: 'Hent et billede af en rekvisit tilknyttet et lån',
+        description: 'Kun brugere med adgang til lån i ejer- eller lånerforeningen kan hente billeder tilknyttet lånets rekvisit.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'loanId', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'imageId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Rekvisitbilledet.', content: { 'image/webp': { schema: { type: 'string', format: 'binary' } } } },
+          '401': { description: 'Login mangler, er ugyldigt eller udløbet.' },
+          '403': { description: 'Brugeren har ikke adgang til lån.' },
+          '404': { description: 'Lånet eller billedet blev ikke fundet.' },
         },
       },
     },
@@ -887,6 +933,8 @@ export const openApiDocument = {
                         id: { type: 'string' },
                         type: { type: 'string', enum: ['loan', 'lending'] },
                         propName: { type: 'string' },
+                        propId: { type: 'string', pattern: '^[a-f0-9]{24}$', description: 'Rekvisit-id, når detaljesiden er tilgængelig for den aktuelle forening.' },
+                        imageId: { type: 'string', pattern: '^[a-f0-9]{24}$', description: 'Første aktuelle rekvisitbillede, hvis det findes.' },
                         associationName: { type: 'string', description: 'Modpartens foreningsnavn.' },
                         projectId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$', description: 'Projekt-id, kun for lånerforeningens projektkoblede lån.' },
                         projectName: { type: 'string', description: 'Aktuelt projektnavn, kun for lånerforeningens projektkoblede lån.' },

@@ -15,7 +15,7 @@ import {
 } from '../controllers/association.controller.ts'
 import { requireAuthentication, requirePermission } from '../middleware/auth.middleware.ts'
 import { PERMISSIONS } from '../models/user.model.ts'
-import { deleteImage, getImage, getSearchImage, imageErrorHandler, uploadImage } from '../controllers/prop-image.controller.ts'
+import { deleteImage, getImage, getLoanImage, getSearchImage, imageErrorHandler, uploadImage } from '../controllers/prop-image.controller.ts'
 import {
   deleteCurrentPropReservation,
   getCurrentPropReservations,
@@ -27,7 +27,7 @@ import {
   postCurrentAssociationUserInvitation,
 } from '../controllers/association-user.controller.ts'
 import { getCurrentAssociationLoan, getCurrentAssociationLoans, patchCurrentAssociationLoan, postPublicPropLoanRequest } from '../controllers/loan.controller.ts'
-import { getPublicPropSearchResults } from '../controllers/public-prop-search.controller.ts'
+import { getPublicPropSearchResults, getRecentPublicPropResults } from '../controllers/public-prop-search.controller.ts'
 import { getPublicPropDetailById } from '../controllers/public-prop-detail.controller.ts'
 import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, patchCurrentAssociationProject, postCurrentAssociationProject } from '../controllers/project.controller.ts'
 import { deleteCurrentProjectProp, getCurrentProjectProps, postCurrentProjectProp, postProjectPropReservation } from '../controllers/project-prop.controller.ts'
@@ -52,6 +52,12 @@ const publicPropLoanRequestRateLimit = rateLimit({
   },
 })
 
+associationRouter.get(
+  '/props/recent',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  getRecentPublicPropResults,
+)
 associationRouter.get(
   '/props/search',
   requireAuthentication,
@@ -152,6 +158,13 @@ associationRouter.get(
   requireAuthentication,
   requirePermission(PERMISSIONS.VIEW_LOANS),
   getCurrentAssociationLoan,
+)
+associationRouter.get(
+  '/associations/current/loans/:loanId/images/:imageId',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.VIEW_LOANS),
+  getLoanImage,
+  imageErrorHandler,
 )
 associationRouter.patch(
   '/associations/current/loans/:loanId',

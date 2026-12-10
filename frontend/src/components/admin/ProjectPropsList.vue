@@ -6,7 +6,9 @@ import { getProjectProps, removeProjectProp, type ProjectProp } from '../../serv
 import PropCard from '../PropCard.vue'
 import RemoveProjectPropDialog from './RemoveProjectPropDialog.vue'
 import ProjectReservationControl from './ProjectReservationControl.vue'
+import ProjectStatusTooltip from './ProjectStatusTooltip.vue'
 import { formatProjectDateRange } from '../../composables/admin/projectDate'
+import { loanStatusClasses } from '../../composables/admin/loanStatus'
 import type { ProjectLoan } from '../../services/project-prop.service'
 
 const props = defineProps<{ projectId: string, status: 'Aktivt' | 'Afsluttet', associationName?: string, startDate: string, endDate: string }>()
@@ -28,14 +30,13 @@ const loanLabels: Record<ProjectLoan['status'], string> = {
   'Annulleret': 'Annulleret',
   'Afleveret': 'Afleveret',
 }
-const loanStatusClasses: Record<ProjectLoan['status'], string> = {
-  'Afventer svar': 'bg-amber-50 text-amber-900',
-  'Godkendt': 'bg-green-50 text-green-800',
-  'Afvist': 'bg-red-50 text-red-800',
-  'Annulleret': 'bg-red-50 text-red-800',
-  'Afleveret': 'bg-gray-100 text-gray-700',
+const loanDescriptions: Record<ProjectLoan['status'], string> = {
+  'Afventer svar': 'En låneanmodning er sendt til ejerforeningen og afventer svar.',
+  'Godkendt': 'Ejerforeningen har godkendt lånet i den viste låneperiode.',
+  'Afvist': 'Ejerforeningen har afvist låneanmodningen.',
+  'Annulleret': 'Låneanmodningen eller lånet er blevet annulleret.',
+  'Afleveret': 'Lånet er registreret som afleveret.',
 }
-
 async function handleError(value: unknown, fallback: string): Promise<string> {
   if (value instanceof UnauthorizedError) {
     await router.replace({ name: 'login' })
@@ -114,7 +115,7 @@ onMounted(loadList)
 <template>
   <section class="mt-8 border-t border-[#e2e0e0] pt-8" aria-labelledby="project-list-heading">
     <h3 id="project-list-heading" ref="heading" tabindex="-1" class="text-xl font-bold">Rekvisitliste</h3>
-    <p class="mt-3 max-w-[700px] text-[14px] leading-6 text-gray-medium"><template v-if="status === 'Aktivt'">Gå til Egne rekvisitter, åbn en rekvisit, og vælg dette projekt for at tilføje den til listen.</template><template v-else>Der kan ikke tilføjes rekvisitter herfra til afsluttede projekter.</template> Rekvisitter på listen er ikke reserveret, før du reserverer dem til projektet.</p>
+    <p class="mt-3 max-w-[700px] text-base text-gray-medium"><template v-if="status === 'Aktivt'">Gå til Egne rekvisitter, åbn en rekvisit, og vælg dette projekt for at tilføje den til listen.</template><template v-else>Der kan ikke tilføjes rekvisitter herfra til afsluttede projekter.</template> Rekvisitter på listen er ikke reserveret, før du reserverer dem til projektet.</p>
     <p v-if="success" class="mt-4 text-green-800" role="status">{{ success }}</p>
     <p v-if="isLoading" class="mt-4 text-gray-medium" role="status">Henter rekvisitliste…</p>
     <div v-else-if="error" class="mt-4 text-brand" role="alert">
@@ -123,14 +124,14 @@ onMounted(loadList)
     </div>
     <p v-else-if="!list.length" class="mt-4 text-gray-medium">Der er endnu ingen rekvisitter på projektlisten.</p>
     <div v-else class="mt-8">
-      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_9rem] gap-4 border-b border-[#e2e0e0] pb-3 text-[12px] leading-4 text-gray-medium md:grid">
+      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] gap-4 bg-dropdown-hover px-3 py-3 text-xs leading-5 text-gray-medium md:grid">
         <span>Rekvisit</span>
         <span>Periode</span>
         <span>Status</span>
         <span class="text-right">Handlinger</span>
       </div>
       <ul class="divide-y divide-[#e2e0e0]" aria-label="Projektets rekvisitter">
-      <li v-for="prop in list" :key="prop.propId" class="min-w-0 py-5 first:pt-0 md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_9rem] md:items-center md:gap-x-4 md:gap-y-3 md:first:pt-5">
+      <li v-for="prop in list" :key="prop.propId" class="min-w-0 py-5 first:pt-0 md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] md:items-center md:gap-x-4 md:gap-y-3 md:px-3 md:first:pt-5">
         <PropCard
           :prop-id="prop.propId"
           :name="prop.name"
@@ -148,30 +149,31 @@ onMounted(loadList)
           :can-reserve="status === 'Aktivt'" list-layout @refresh="refreshReservation">
           <template #actions>
             <button type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
-              class="justify-self-end text-right text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              class="action-button justify-self-end text-right text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
           </template>
         </ProjectReservationControl>
         <div v-else-if="prop.external" class="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 md:contents">
-          <div class="min-w-0 text-[14px] leading-5">
-            <p class="text-[12px] leading-4 text-gray-medium">Låneperiode</p>
+          <div class="min-w-0 text-compact">
+            <p class="text-xs leading-5 text-gray-medium">Låneperiode</p>
             <p v-if="prop.loan">{{ formatProjectDateRange(prop.loan.startDate, prop.loan.endDate) }}</p>
             <p v-else>Ikke tilgængelig</p>
           </div>
           <div class="col-start-1 row-start-2 md:col-auto md:row-auto">
-            <p v-if="prop.loan" role="status" class="inline-block rounded px-3 py-2 text-[12px] leading-4 font-semibold"
-              :class="loanStatusClasses[prop.loan.status]">
-              {{ loanLabels[prop.loan.status] }}
-            </p>
-            <p v-else class="text-[12px] leading-4 text-gray-medium">Lånets status er ikke tilgængelig.</p>
-            <p v-if="prop.loan?.multipleActive" class="mt-1 text-[12px] leading-4 text-brand">Flere aktive lån er tilknyttet. Se Lån.</p>
+            <ProjectStatusTooltip v-if="prop.loan"
+              :label="loanLabels[prop.loan.status]"
+              :description="loanDescriptions[prop.loan.status]"
+              :color-classes="loanStatusClasses[prop.loan.status]"
+            />
+            <p v-else class="text-xs leading-5 text-gray-medium">Lånets status er ikke tilgængelig.</p>
+            <p v-if="prop.loan?.multipleActive" class="mt-1 text-xs leading-5 text-brand">Flere aktive lån er tilknyttet. Se Lån.</p>
           </div>
           <button type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
-            class="col-start-2 row-span-2 row-start-1 ml-auto text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:col-auto md:row-auto"
+            class="action-button col-start-2 row-span-2 row-start-1 ml-auto text-right text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:col-auto md:row-auto"
             @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
         </div>
         <button v-else type="button" :aria-label="`Fjern ${prop.name} fra rekvisitlisten`"
-          class="mt-4 block ml-auto text-[12px] leading-4 text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:col-start-4 md:mt-0"
+          class="action-button mt-4 block ml-auto text-right text-brand underline hover:text-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:col-start-4 md:mt-0"
           @click="confirmRemoval(prop, $event)">Fjern fra listen</button>
       </li>
       </ul>

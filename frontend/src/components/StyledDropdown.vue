@@ -122,7 +122,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
       ref="button"
       class="flex w-full items-center justify-between gap-3 rounded-md border bg-white px-4 text-left font-normal transition-colors hover:border-brand focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-[#f4f2ef] disabled:text-gray-medium"
       :class="[
-        size === 'medium' ? 'h-[50px]' : 'h-11',
+        size === 'medium' ? 'h-[50px]' : 'h-control',
         isOpen ? 'border-brand ring-1 ring-brand' : isInvalid ? 'border-brand' : 'border-gray-light',
       ]"
       type="button"
@@ -182,7 +182,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocumentPoin
         class="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-base font-normal transition-colors"
         :class="[
           option.disabled ? 'cursor-not-allowed text-gray-medium' : 'cursor-pointer',
-          index === activeIndex ? 'bg-[#f4f2ef] text-brand' : 'text-gray-dark hover:bg-[#f8f7f5]',
+          index === activeIndex ? 'bg-dropdown-hover text-brand' : 'text-gray-dark hover:bg-dropdown-hover',
           option.value === modelValue ? 'font-semibold' : '',
         ]"
         role="option"

@@ -82,13 +82,13 @@ export async function findOverlappingPendingLoan(
 }
 
 export async function findLoanReferences(propIds: ObjectId[], associationIds: ObjectId[]): Promise<{
-  props: WithId<Pick<PropDocument, 'name' | 'associationId'>>[]
+  props: WithId<Pick<PropDocument, 'name' | 'associationId' | 'imageIds' | 'availability'>>[]
   associations: WithId<Pick<AssociationDocument, 'name'>>[]
 }> {
   const database = getDatabase()
   const [props, associations] = await Promise.all([
     database.collection<PropDocument>('prop').find({ _id: { $in: propIds } })
-      .project<WithId<Pick<PropDocument, 'name' | 'associationId'>>>({ name: 1, associationId: 1 }).toArray(),
+      .project<WithId<Pick<PropDocument, 'name' | 'associationId' | 'imageIds' | 'availability'>>>({ name: 1, associationId: 1, imageIds: 1, availability: 1 }).toArray(),
     database.collection<AssociationDocument>('associations').find({ _id: { $in: associationIds } })
       .project<WithId<Pick<AssociationDocument, 'name'>>>({ name: 1 }).toArray(),
   ])

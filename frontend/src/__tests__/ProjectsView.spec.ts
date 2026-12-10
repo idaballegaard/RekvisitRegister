@@ -172,12 +172,28 @@ describe('project overview', () => {
     expect(wrapper.text()).toContain('1.3.2027 – 15.4.2027')
     expect(wrapper.text()).not.toContain('Tidligere')
     expect(wrapper.findAll('button').find((button) => button.text().includes('Opret projekt'))?.attributes('disabled')).toBeUndefined()
-    expect(wrapper.get('li').findAll('button').map((button) => button.text())).toEqual(['Se projekt →'])
+    expect(wrapper.get('li').findAll('button').map((button) => button.text())).toEqual(['Forår', 'Se projekt →'])
     const finished = wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')
     expect(finished).toBeDefined()
     await finished!.trigger('click')
     expect(wrapper.text()).toContain('Tidligere')
     expect(wrapper.text()).not.toContain('Forår')
+  })
+
+  it.each(['Aktivt', 'Afsluttet'] as const)('opens a %s project by its name', async (status) => {
+    const project = { id: 'a'.repeat(24), name: 'Forestilling', description: '', startDate: '2027-03-01', endDate: '2027-04-15', status }
+    load.mockResolvedValue([project])
+    detail.mockResolvedValue(project)
+    const wrapper = mount(ProjectsView)
+    await flushPromises()
+    if (status === 'Afsluttet') await wrapper.findAll('button').find((button) => button.text() === 'Afsluttede projekter')!.trigger('click')
+    const nameButton = wrapper.get('li h3 button')
+    expect(nameButton.text()).toBe('Forestilling')
+    expect(nameButton.classes()).toEqual(expect.arrayContaining(['hover:text-brand', 'focus-visible:outline-brand']))
+    await nameButton.trigger('click')
+    await flushPromises()
+    expect(detail).toHaveBeenCalledWith(project.id)
+    expect(wrapper.get('section[aria-label="Projektoplysninger"]').text()).toContain('Forestilling')
   })
 
   it('marks active projects with a past end date without marking completed projects', async () => {

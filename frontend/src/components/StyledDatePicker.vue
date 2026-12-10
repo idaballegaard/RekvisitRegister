@@ -201,7 +201,7 @@ onBeforeUnmount(() => {
       :aria-describedby="error ? `${id}-error` : undefined"
       :required="required"
       class="w-full rounded-md border border-gray-light bg-white pr-11 pl-3 text-base font-normal hover:border-brand focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-70"
-      :class="size === 'medium' ? 'h-[50px]' : 'h-11'"
+      :class="size === 'medium' ? 'h-[50px]' : 'h-control'"
       @input="onInput"
       @blur.capture="validateInput"
       @keydown.capture="onKeydown"
@@ -214,7 +214,7 @@ onBeforeUnmount(() => {
       :aria-expanded="isOpen"
       :aria-controls="`${id}-calendar`"
       class="absolute top-0 right-0 grid w-11 place-items-center text-gray-medium hover:text-brand focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed"
-      :class="size === 'medium' ? 'h-[50px]' : 'h-11'"
+      :class="size === 'medium' ? 'h-[50px]' : 'h-control'"
       @click="picker?.toggle()"
     >
       <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">

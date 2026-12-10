@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { currentUserRole } from '../services/auth.service'
+import { clearAuthSession, currentUserRole } from '../services/auth.service'
 
 const route = useRoute()
+const router = useRouter()
 const menuOpen = ref(false)
+const profileMenuOpen = ref(false)
 const navigation = ref<HTMLElement | null>(null)
 const menuButton = ref<HTMLButtonElement | null>(null)
+const profileMenu = ref<HTMLElement | null>(null)
+const profileButton = ref<HTMLButtonElement | null>(null)
 let mobileQuery: MediaQueryList | undefined
 const activeSection = computed(() => {
   if (route.name === 'home' || route.name === 'search-prop-detail') return 'home'
@@ -22,24 +26,47 @@ function closeMenu(): void {
   menuOpen.value = false
 }
 
+function closeProfileMenu(): void {
+  profileMenuOpen.value = false
+}
+
+async function logout(): Promise<void> {
+  clearAuthSession()
+  closeMenu()
+  closeProfileMenu()
+  await router.replace({ name: 'login' })
+}
+
 function onKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && menuOpen.value) {
-    closeMenu()
-    void nextTick(() => menuButton.value?.focus())
+  if (event.key === 'Escape') {
+    if (profileMenuOpen.value) {
+      closeProfileMenu()
+      void nextTick(() => profileButton.value?.focus())
+    } else if (menuOpen.value) {
+      closeMenu()
+      void nextTick(() => menuButton.value?.focus())
+    }
   }
 }
 
 function onPointerDown(event: PointerEvent): void {
-  if (menuOpen.value && event.target instanceof Node && !navigation.value?.contains(event.target)) {
-    closeMenu()
+  if (event.target instanceof Node) {
+    if (menuOpen.value && !navigation.value?.contains(event.target)) closeMenu()
+    if (profileMenuOpen.value && !profileMenu.value?.contains(event.target)) closeProfileMenu()
   }
 }
 
 function onViewportChange(event: MediaQueryListEvent): void {
-  if (!event.matches) closeMenu()
+  if (!event.matches) {
+    closeMenu()
+    closeProfileMenu()
+  }
 }
 
-watch(() => route.fullPath, closeMenu)
+watch(() => route.fullPath, () => {
+  closeMenu()
+  closeProfileMenu()
+})
 onMounted(() => {
   document.addEventListener('keydown', onKeydown)
   document.addEventListener('pointerdown', onPointerDown)
@@ -88,7 +115,7 @@ onBeforeUnmount(() => {
           :to="{ name: 'home' }"
           :aria-current="activeSection === 'home' ? 'page' : undefined"
           class="inline-flex min-h-[56px] items-center border-b-[3px] text-lg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand max-[700px]:min-h-11 max-[700px]:px-3"
-          :class="activeSection === 'home'
+          :class="activeSection === 'home' && !profileMenuOpen
             ? 'border-brand font-bold text-brand'
             : 'border-transparent text-gray-medium hover:text-brand'"
           @click="closeMenu"
@@ -99,7 +126,7 @@ onBeforeUnmount(() => {
           :to="{ name: 'associations' }"
           :aria-current="activeSection === 'associations' ? 'page' : undefined"
           class="inline-flex min-h-[56px] items-center border-b-[3px] text-lg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand max-[700px]:min-h-11 max-[700px]:px-3"
-          :class="activeSection === 'associations'
+          :class="activeSection === 'associations' && !profileMenuOpen
             ? 'border-brand font-bold text-brand'
             : 'border-transparent text-gray-medium hover:text-brand'"
           @click="closeMenu"
@@ -111,28 +138,56 @@ onBeforeUnmount(() => {
           :to="{ name: 'admin' }"
           :aria-current="activeSection === 'admin' ? 'page' : undefined"
           class="inline-flex min-h-[56px] items-center border-b-[3px] text-lg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand max-[700px]:min-h-11 max-[700px]:px-3"
-          :class="activeSection === 'admin'
+          :class="activeSection === 'admin' && !profileMenuOpen
             ? 'border-brand font-bold text-brand'
             : 'border-transparent text-gray-medium hover:text-brand'"
           @click="closeMenu"
         >
           Adminpanel
         </RouterLink>
-        <RouterLink
-          :to="{ name: 'profile' }"
-          :aria-current="activeSection === 'profile' ? 'page' : undefined"
-          class="inline-flex min-h-[56px] items-center gap-2 border-b-[3px] text-lg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand max-[700px]:min-h-11 max-[700px]:px-3"
-          :class="activeSection === 'profile'
-            ? 'border-brand font-bold text-brand'
-            : 'border-transparent text-gray-medium hover:text-brand'"
-          @click="closeMenu"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-            <circle cx="12" cy="8" r="3.5" />
-            <path d="M5 20v-1a7 7 0 0 1 14 0v1" />
-          </svg>
-          Profil
-        </RouterLink>
+        <div ref="profileMenu" class="relative">
+          <button
+            ref="profileButton"
+            type="button"
+            :aria-current="activeSection === 'profile' ? 'page' : undefined"
+            aria-haspopup="menu"
+            :aria-expanded="profileMenuOpen"
+            aria-controls="profile-menu"
+            class="inline-flex min-h-[56px] items-center gap-2 border-b-[3px] text-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand max-[700px]:min-h-11 max-[700px]:px-3"
+            :class="activeSection === 'profile' || profileMenuOpen
+              ? 'border-brand font-bold text-brand'
+              : 'border-transparent text-gray-medium hover:text-brand'"
+            @click="profileMenuOpen = !profileMenuOpen"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <circle cx="12" cy="8" r="3.5" />
+              <path d="M5 20v-1a7 7 0 0 1 14 0v1" />
+            </svg>
+            Profil
+          </button>
+          <div
+            v-if="profileMenuOpen"
+            id="profile-menu"
+            role="group"
+            aria-label="Profilvalg"
+            class="absolute top-full right-0 z-50 mt-1 flex min-w-40 flex-col rounded border border-[#e2e0e0] bg-white p-1 shadow-lg max-[700px]:static max-[700px]:mt-0 max-[700px]:border-0 max-[700px]:shadow-none"
+          >
+            <RouterLink
+              :to="{ name: 'profile' }"
+              class="rounded px-3 py-2 text-base text-gray-dark no-underline hover:bg-dropdown-hover hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+              @click="closeProfileMenu"
+            >
+              Se profil
+            </RouterLink>
+            <button
+              type="button"
+              class="rounded border-0 bg-transparent px-3 py-2 text-left text-base text-gray-dark hover:bg-dropdown-hover hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+              @click="logout"
+            >
+              Log ud
+            </button>
+          </div>
+        </div>
       </div>
     </nav>
   </header>

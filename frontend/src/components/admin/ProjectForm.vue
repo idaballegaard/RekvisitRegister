@@ -75,10 +75,10 @@ onMounted(() => {
 
 <template>
   <section class="py-10" aria-labelledby="create-project-heading">
-    <button type="button" :disabled="isSaving" class="mb-8 font-semibold text-brand hover:underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('cancel', uncertain)">
+    <button type="button" :disabled="isSaving" class="back-button mb-8 hover:underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('cancel', uncertain)">
       {{ projectId ? '← Tilbage til projekt' : '← Tilbage til projekter' }}
     </button>
-    <h2 id="create-project-heading" ref="heading" tabindex="-1" class="text-2xl font-bold text-brand">
+    <h2 id="create-project-heading" ref="heading" tabindex="-1" class="text-xl font-bold text-brand">
       {{ projectId ? 'Redigér projekt' : 'Opret projekt' }}
     </h2>
     <p class="mt-3 text-gray-medium">Udfyld oplysningerne om foreningens projekt.</p>
@@ -93,7 +93,7 @@ onMounted(() => {
         <div class="grid gap-2">
           <label for="project-name" class="text-base text-gray-medium">Navn</label>
           <input id="project-name" v-model="form.name" required maxlength="120"
-            class="h-11 rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand" />
+            class="h-control rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand" />
         </div>
         <div class="grid gap-2">
           <label for="project-description" class="text-base text-gray-medium">Beskrivelse</label>
@@ -113,10 +113,10 @@ onMounted(() => {
       </fieldset>
       <p v-if="errorMessage" class="text-brand" role="alert">{{ errorMessage }}</p>
       <div class="flex flex-wrap gap-3">
-        <button type="submit" :disabled="isSaving || uncertain" class="rounded bg-brand px-5 py-3 font-semibold text-white hover:bg-[#7d0202] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+        <button type="submit" :disabled="isSaving || uncertain" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
           {{ isSaving ? (projectId ? 'Gemmer…' : 'Opretter…') : (projectId ? 'Gem ændringer' : 'Opret projekt') }}
         </button>
-        <button type="button" :disabled="isSaving" class="rounded border border-brand px-5 py-3 font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('cancel', uncertain)">
+        <button type="button" :disabled="isSaving" class="action-button rounded border border-brand font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('cancel', uncertain)">
           Annuller
         </button>
       </div>

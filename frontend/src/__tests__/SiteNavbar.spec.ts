@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
@@ -66,7 +66,7 @@ describe('site navigation', () => {
     const { wrapper } = await mountAt(path)
     const nav = wrapper.get('[aria-label="Hovednavigation"]')
     expect(nav.get('[aria-current="page"]').text()).toBe(active)
-    expect(nav.get('a[href="/profile"]').text()).toBe('Profil')
+    expect(nav.get('button[aria-controls="profile-menu"]').text()).toContain('Profil')
     expect(nav.get('a[href="/admin"]').text()).toBe('Adminpanel')
     expect(nav.get('a[href="/"]').text()).toBe('Rekvisitter')
     expect(nav.get('a[href="/associations"]').text()).toBe('Teaterforeninger')
@@ -80,7 +80,7 @@ describe('site navigation', () => {
     await setRole(role)
     const { wrapper } = await mountAt('/profile')
     expect(wrapper.find('a[href="/admin"]').exists()).toBe(visible)
-    expect(wrapper.get('a[href="/profile"]').text()).toBe('Profil')
+    expect(wrapper.get('button[aria-controls="profile-menu"]').text()).toContain('Profil')
   })
 
   it('opens and closes the mobile menu and restores focus on Escape', async () => {
@@ -95,6 +95,42 @@ describe('site navigation', () => {
     await wrapper.vm.$nextTick()
     expect(button.attributes('aria-expanded')).toBe('false')
     wrapper.unmount()
+  })
+
+  it('shows profile and logout options in the profile dropdown', async () => {
+    await setRole('associationAdmin')
+    const { wrapper, router } = await mountAt('/associations')
+    const profileButton = wrapper.get('button[aria-controls="profile-menu"]')
+    expect(profileButton.attributes('aria-expanded')).toBe('false')
+
+    await profileButton.trigger('click')
+    expect(profileButton.attributes('aria-expanded')).toBe('true')
+    expect(profileButton.classes()).toContain('border-brand')
+    expect(wrapper.get('a[href="/"]').classes()).toContain('border-transparent')
+    expect(wrapper.get('a[href="/associations"]').classes()).toContain('border-transparent')
+    expect(wrapper.get('a[href="/admin"]').classes()).toContain('border-transparent')
+    expect(wrapper.get('[aria-label="Profilvalg"] a').text()).toBe('Se profil')
+    expect(wrapper.get('[aria-label="Profilvalg"] button').text()).toBe('Log ud')
+
+    await wrapper.get('[aria-label="Profilvalg"] a').trigger('click')
+    await flushPromises()
+    await wrapper.vm.$nextTick()
+    expect(router.currentRoute.value.name).toBe('profile')
+    expect(wrapper.find('[aria-label="Profilvalg"]').exists()).toBe(false)
+  })
+
+  it('logs out from the profile dropdown and redirects to login', async () => {
+    await setRole('associationAdmin')
+    const { wrapper, router } = await mountAt('/')
+    await wrapper.get('button[aria-controls="profile-menu"]').trigger('click')
+
+    await wrapper.get('[aria-label="Profilvalg"] button').trigger('click')
+    await flushPromises()
+    await wrapper.vm.$nextTick()
+
+    expect(sessionStorage.getItem('rekvisit-register.access-token')).toBeNull()
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(wrapper.find('[aria-label="Hovednavigation"]').exists()).toBe(false)
   })
 
   it('clears the role on logout and does not restore it from an earlier response', async () => {

@@ -94,19 +94,25 @@ describe('project prop list', () => {
   })
 
   it.each([
-    ['Afventer svar', 'Lån anmodet', 'bg-amber-50', 'text-amber-900'],
-    ['Godkendt', 'Lånt', 'bg-green-50', 'text-green-800'],
-    ['Afvist', 'Afvist', 'bg-red-50', 'text-red-800'],
-    ['Annulleret', 'Annulleret', 'bg-red-50', 'text-red-800'],
-    ['Afleveret', 'Afleveret', 'bg-gray-100', 'text-gray-700'],
-  ])('shows loan status %s as %s even for deleted props', async (status, label, background, textColor) => {
+    ['Afventer svar', 'Lån anmodet', 'bg-yellow-100', 'text-yellow-800', 'afventer svar'],
+    ['Godkendt', 'Lånt', 'bg-green-100', 'text-green-800', 'har godkendt lånet'],
+    ['Afvist', 'Afvist', 'bg-red-100', 'text-red-800', 'har afvist låneanmodningen'],
+    ['Annulleret', 'Annulleret', 'bg-gray-100', 'text-gray-800', 'blevet annulleret'],
+    ['Afleveret', 'Afleveret', 'bg-blue-100', 'text-blue-800', 'registreret som afleveret'],
+  ])('shows loan status %s as %s even for deleted props', async (status, label, background, textColor, description) => {
     load.mockResolvedValue([{ propId, name: 'Stol', deleted: true, external: true, associationName: 'Ejer',
       loan: { id: 'd'.repeat(24), status, startDate: '2027-05-01', endDate: '2027-05-15' } }])
     const wrapper = mount(ProjectPropsList, { props: { projectId, status: 'Aktivt', ...dates } })
     await flushPromises()
-    const badge = wrapper.get('[role="status"]')
+    const badge = wrapper.get('[role="status"] button')
     expect(badge.text()).toBe(label)
     expect(badge.classes()).toEqual(expect.arrayContaining([background, textColor]))
+    expect(badge.classes()).toEqual(expect.arrayContaining(['rounded', 'px-3', 'py-2', 'text-xs', 'leading-5', 'font-semibold']))
+    await badge.trigger('focus')
+    expect(wrapper.get('[role="tooltip"]').text()).toContain(description)
+    expect(badge.attributes('aria-describedby')).toBe(wrapper.get('[role="tooltip"]').attributes('id'))
+    await badge.trigger('keydown.esc')
+    expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Slettet rekvisit')
     wrapper.unmount()
   })

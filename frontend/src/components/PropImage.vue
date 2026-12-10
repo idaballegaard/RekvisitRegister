@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getPropImage, getSearchPropImage } from '../services/association.service'
+import { getLoanPropImage, getPropImage, getSearchPropImage } from '../services/association.service'
 import { UnauthorizedError } from '../services/auth.service'
 
 const props = withDefaults(
@@ -10,9 +10,10 @@ const props = withDefaults(
     imageId: string
     alt: string
     fit?: 'contain' | 'cover'
-    source?: 'association' | 'search'
+    fitWithinFrame?: boolean
+    source?: 'association' | 'search' | 'loan'
   }>(),
-  { fit: 'contain', source: 'association' },
+  { fit: 'contain', fitWithinFrame: false, source: 'association' },
 )
 const router = useRouter()
 const imageUrl = ref('')
@@ -28,7 +29,7 @@ watch(() => [props.propId, props.imageId, props.source] as const, async ([propId
   try {
     const image = source === 'search'
       ? await getSearchPropImage(propId, imageId)
-      : await getPropImage(propId, imageId)
+      : source === 'loan' ? await getLoanPropImage(propId, imageId) : await getPropImage(propId, imageId)
     if (current !== generation) return
     imageUrl.value = URL.createObjectURL(image)
   } catch (error) {
@@ -51,8 +52,18 @@ onBeforeUnmount(() => {
     v-if="imageUrl"
     :src="imageUrl"
     :alt="alt"
-    class="h-full w-full"
-    :class="fit === 'cover' ? 'object-cover' : 'object-contain'"
+    :class="fitWithinFrame
+      ? 'absolute inset-0'
+      : fit === 'cover' ? 'h-full w-full object-cover' : 'h-full w-full object-contain'"
+    :style="fitWithinFrame
+      ? {
+          width: '100%',
+          height: '100%',
+          objectFit: 'contain',
+          objectPosition: 'center',
+          backgroundColor: '#f4f2ef',
+        }
+      : undefined"
   />
   <span v-else-if="errorMessage" class="p-3 text-center text-sm text-brand" role="alert">
     {{ errorMessage }}

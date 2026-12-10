@@ -21,6 +21,7 @@ export interface PropDocument {
   condition: string
   historicalPeriod: string
   imageIds?: string[]
+  createdAt?: Date
   reservationRevision?: number
   projectListRevision?: number
 }
@@ -41,6 +42,6 @@ export interface AssociationProp {
   imageIds?: string[]
 }
 
-export type UpdateAssociationPropInput = Omit<PropDocument, 'associationId' | 'storageLocationId' | 'imageIds'> & {
+export type UpdateAssociationPropInput = Omit<PropDocument, 'associationId' | 'storageLocationId' | 'imageIds' | 'createdAt'> & {
   storageLocationId: string
 }

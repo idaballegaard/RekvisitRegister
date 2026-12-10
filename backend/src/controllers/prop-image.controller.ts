@@ -6,6 +6,7 @@ import {
   ImageLimitError,
   ImageNotFoundError,
   readPropImage,
+  readLoanPropImage,
   readSearchPropImage,
   uploadPropImage,
 } from '../services/prop-image.service.ts'
@@ -49,6 +50,23 @@ export const getSearchImage: RequestHandler = async (request, response, next) =>
   try {
     const image = await readSearchPropImage(
       routeParam(request.params.propId),
+      routeParam(request.params.imageId),
+    )
+    response.set({
+      'Content-Type': 'image/webp',
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-store',
+    }).send(image)
+  } catch (error) {
+    next(error)
+  }
+}
+
+export const getLoanImage: RequestHandler = async (request, response, next) => {
+  try {
+    const image = await readLoanPropImage(
+      getAuthenticatedUser(request).associationId,
+      routeParam(request.params.loanId),
       routeParam(request.params.imageId),
     )
     response.set({

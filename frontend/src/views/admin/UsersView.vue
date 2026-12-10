@@ -20,7 +20,7 @@ const {
     aria-labelledby="users-heading"
   >
     <div class="mb-7">
-      <h2 id="users-heading" class="text-2xl font-bold text-brand">Brugere</h2>
+      <h2 id="users-heading" class="text-xl font-bold text-brand">Brugere</h2>
       <p class="mt-2 text-base text-gray-medium">
         Se foreningens brugere, og invitér nye brugere til at oprette deres adgangskode.
       </p>
@@ -37,7 +37,7 @@ const {
         <input
           id="user-first-name"
           v-model.trim="userInvitationForm.firstName"
-          class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
           maxlength="120"
           autocomplete="given-name"
           required
@@ -48,7 +48,7 @@ const {
         <input
           id="user-last-name"
           v-model.trim="userInvitationForm.lastName"
-          class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
           maxlength="120"
           autocomplete="family-name"
           required
@@ -59,7 +59,7 @@ const {
         <input
           id="user-user-name"
           v-model.trim="userInvitationForm.userName"
-          class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
           minlength="3"
           maxlength="32"
           autocomplete="off"
@@ -72,7 +72,7 @@ const {
           id="user-email"
           v-model.trim="userInvitationForm.email"
           type="email"
-          class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+          class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
           maxlength="254"
           autocomplete="email"
           required
@@ -108,7 +108,7 @@ const {
         {{ userInvitationSuccessMessage }}
       </p>
       <button
-        class="h-11 w-fit rounded-[4px] bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2"
+        class="action-button rounded-[4px] bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2"
         type="submit"
         :disabled="isInvitingUser"
       >

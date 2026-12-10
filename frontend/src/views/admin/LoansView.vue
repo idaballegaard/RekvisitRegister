@@ -12,19 +12,13 @@ import {
 import { UnauthorizedError } from '../../services/auth.service'
 import { getCurrentAssociationProjects, type AssociationProject } from '../../services/project.service'
 import { formatProjectDate } from '../../composables/admin/projectDate'
+import { loanStatusClasses } from '../../composables/admin/loanStatus'
 import StyledDropdown from '../../components/StyledDropdown.vue'
+import PropImage from '../../components/PropImage.vue'
 
 type LoanType = 'Lån' | 'Udlån'
 
 defineProps<{ canManageDecisions: boolean }>()
-
-const statusClasses: Record<AssociationLoan['status'], string> = {
-  'Afventer svar': 'bg-yellow-100 text-yellow-800',
-  'Godkendt': 'bg-green-100 text-green-800',
-  'Afvist': 'bg-red-100 text-red-800',
-  'Afleveret': 'bg-blue-100 text-blue-800',
-  'Annulleret': 'bg-gray-100 text-gray-800',
-}
 
 const router = useRouter()
 const loans = ref<AssociationLoan[]>([])
@@ -168,7 +162,7 @@ onMounted(loadLoans)
 <template>
   <section class="py-10" aria-labelledby="loans-heading">
     <template v-if="selectedLoanId">
-      <button type="button" :disabled="isDeciding" class="mb-8 text-base font-semibold text-brand hover:underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="backToLoans">
+      <button type="button" :disabled="isDeciding" class="back-button mb-8 text-base hover:underline disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="backToLoans">
         ← Tilbage til {{ selectedType.toLowerCase() }}
       </button>
       <h2 id="loans-heading" class="text-xl font-bold text-brand">Lånedetaljer</h2>
@@ -184,7 +178,7 @@ onMounted(loadLoans)
           <div class="grid gap-1 border-b border-[#e2e0e0] py-4 sm:grid-cols-3">
             <dt class="text-gray-medium">Status</dt>
             <dd class="sm:col-span-2">
-              <span class="inline-block rounded px-2 py-1 text-sm" :class="statusClasses[selectedLoan.status]">
+              <span class="inline-block rounded px-2 py-1 text-sm" :class="loanStatusClasses[selectedLoan.status]">
                 {{ selectedLoan.status }}
               </span>
             </dd>
@@ -212,16 +206,16 @@ onMounted(loadLoans)
           <button type="button" class="mt-2 underline" @click="openLoan(selectedLoan.id)">Opdatér lånet</button>
         </div>
         <div v-if="canManageDecisions && selectedLoan.type === 'lending' && selectedLoan.status === 'Afventer svar'" class="mt-6 flex flex-wrap gap-3">
-          <button type="button" :disabled="isDeciding" class="rounded bg-brand px-5 py-2.5 font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Godkendt')">
+          <button type="button" :disabled="isDeciding" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Godkendt')">
             {{ isDeciding ? 'Behandler…' : 'Godkend' }}
           </button>
-          <button type="button" :disabled="isDeciding" class="rounded border border-brand px-5 py-2.5 font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afvist')">Afvis</button>
+          <button type="button" :disabled="isDeciding" class="action-button rounded border border-brand font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afvist')">Afvis</button>
         </div>
         <div v-if="selectedLoan.type === 'loan' && (selectedLoan.status === 'Afventer svar' || selectedLoan.status === 'Godkendt')" class="mt-6 flex flex-wrap gap-3">
-          <button v-if="canManageDecisions && selectedLoan.status === 'Godkendt'" type="button" :disabled="isDeciding" class="rounded bg-brand px-5 py-2.5 font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afleveret')">
+          <button v-if="canManageDecisions && selectedLoan.status === 'Godkendt'" type="button" :disabled="isDeciding" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afleveret')">
             {{ isDeciding ? 'Behandler…' : 'Markér som afleveret' }}
           </button>
-          <button type="button" :disabled="isDeciding" class="rounded border border-brand px-5 py-2.5 font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Annulleret')">Annullér lån</button>
+          <button type="button" :disabled="isDeciding" class="action-button rounded border border-brand font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Annulleret')">Annullér lån</button>
         </div>
       </div>
     </template>
@@ -277,46 +271,49 @@ onMounted(loadLoans)
     <p v-else-if="visibleLoans.length === 0" class="py-6 text-base text-gray-medium">
       {{ selectedType === 'Lån' ? (selectedProject === 'all' ? 'Foreningen har ingen lån.' : 'Der er ingen lån for det valgte filter.') : 'Foreningen har ingen udlån.' }}
     </p>
-    <div v-else class="overflow-x-auto">
-      <table class="w-full min-w-[580px] border-collapse text-left text-base">
-        <caption class="sr-only">Foreningens {{ selectedType.toLowerCase() }}</caption>
-        <thead class="bg-[#f8f7f7] text-sm font-normal text-gray-medium">
-          <tr>
-            <th scope="col" class="w-[40%] px-3 py-3 font-normal">Rekvisit / forening</th>
-            <th scope="col" class="w-[25%] px-3 py-3 font-normal">Periode</th>
-            <th scope="col" class="w-[22%] px-3 py-3 font-normal">Status</th>
-            <th scope="col" class="relative px-3 py-3 font-normal"><span class="sr-only">Handling</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="loan in visibleLoans" :key="loan.id" class="border-b border-[#e2e0e0]">
-            <td class="px-3 py-4">
-              <span class="block">{{ loan.propName }}</span>
-              <span class="mt-1 block text-sm text-gray-medium">{{ loan.associationName }}</span>
-              <span v-if="loan.type === 'loan' && loan.projectName" class="mt-1 block break-words text-sm text-gray-medium">Projekt: {{ loan.projectName }}</span>
-            </td>
-            <td class="px-3 py-4">{{ formatDate(loan.startDate) }} – {{ formatDate(loan.endDate) }}</td>
-            <td class="px-3 py-4">
-              <span
-                class="inline-block rounded px-2 py-1 text-sm"
-                :class="statusClasses[loan.status]"
-              >
-                {{ loan.status }}
-              </span>
-            </td>
-            <td class="px-3 py-4">
-              <button
-                type="button"
-                :aria-label="`Se lån for ${loan.propName}`"
-                class="cursor-pointer text-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-                @click="openLoan(loan.id)"
-              >
-                Se lån
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div v-else>
+      <div aria-hidden="true" class="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] gap-4 bg-dropdown-hover px-3 py-3 text-xs leading-5 text-gray-medium md:grid">
+        <span>Rekvisit / forening</span>
+        <span>Periode</span>
+        <span>Status</span>
+        <span class="text-right">Handlinger</span>
+      </div>
+      <ul class="divide-y divide-[#e2e0e0]" :aria-label="`Foreningens ${selectedType.toLowerCase()}`">
+        <li v-for="loan in visibleLoans" :key="loan.id" class="min-w-0 py-5 md:grid md:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_13rem] md:items-center md:gap-4 md:px-3">
+          <component :is="loan.propId ? 'button' : 'div'" :type="loan.propId ? 'button' : undefined"
+            :aria-label="loan.propId ? `Åbn rekvisit ${loan.propName}` : undefined"
+            class="flex min-w-0 w-full items-start gap-4 text-left"
+            :class="loan.propId ? 'cursor-pointer rounded hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand' : ''"
+            @click="loan.propId && router.push({ name: loan.type === 'lending' ? 'admin-prop-detail' : 'search-prop-detail', params: { propId: loan.propId } })">
+            <div class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded bg-[#f4f2ef]"
+              :role="loan.imageId ? undefined : 'img'" :aria-label="loan.imageId ? undefined : `Intet billede af ${loan.propName}`">
+              <PropImage v-if="loan.imageId" :prop-id="loan.id" :image-id="loan.imageId" :alt="`Billede af ${loan.propName}`" fit="cover" source="loan" />
+              <svg v-else class="size-4 text-[#a39789]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+                <circle cx="8.5" cy="9" r="1.5" />
+                <path d="m20.5 15-5-5L6 19.5" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <p class="break-words text-compact font-bold">{{ loan.propName }}</p>
+              <p class="mt-1 break-words text-xs leading-5 text-gray-medium italic">{{ loan.associationName }}</p>
+              <p v-if="loan.type === 'loan' && loan.projectName" class="mt-1 break-words text-xs leading-5 text-gray-medium">Projekt: {{ loan.projectName }}</p>
+            </div>
+          </component>
+          <div class="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 md:contents">
+            <div class="min-w-0 text-compact">
+              <p class="text-xs leading-5 text-gray-medium md:sr-only">Periode</p>
+              <p>{{ formatDate(loan.startDate) }} – {{ formatDate(loan.endDate) }}</p>
+            </div>
+            <div class="col-start-1 row-start-2 md:col-auto md:row-auto">
+              <span class="inline-block rounded px-3 py-2 text-xs leading-5 font-semibold" :class="loanStatusClasses[loan.status]">{{ loan.status }}</span>
+            </div>
+            <button type="button" :aria-label="`Se lån for ${loan.propName}`"
+              class="col-start-2 row-span-2 row-start-1 ml-auto text-right text-base text-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:col-auto md:row-auto"
+              @click="openLoan(loan.id)">Se lån</button>
+          </div>
+        </li>
+      </ul>
     </div>
     </template>
   </section>

@@ -1,8 +1,17 @@
 import type { RequestHandler } from 'express'
 import {
   InvalidPublicPropSearchError,
+  getRecentPublicProps,
   searchPublicProps,
 } from '../services/public-prop-search.service.ts'
+
+export const getRecentPublicPropResults: RequestHandler = async (_request, response, next) => {
+  try {
+    response.json({ results: await getRecentPublicProps() })
+  } catch (error) {
+    next(error)
+  }
+}
 
 export const getPublicPropSearchResults: RequestHandler = async (request, response, next) => {
   try {

@@ -20,7 +20,7 @@ async function logout(): Promise<void> {
 </script>
 
 <template>
-  <div class="admin-surface bg-white font-sans text-gray-dark">
+  <div class="bg-white font-sans text-gray-dark">
     <main class="mx-auto w-full max-w-[1440px] px-5 pt-[68px] pb-8 sm:px-8 max-[700px]:pt-6">
       <header class="border-b border-[#e2e0e0] pb-[22px]">
         <div class="flex items-start justify-between gap-6">
@@ -28,7 +28,7 @@ async function logout(): Promise<void> {
             <p class="mb-2 text-base font-bold tracking-[0.16em] text-brand uppercase">
               {{ associationName ?? profile?.associationName ?? 'Forening' }}
             </p>
-            <h1 class="text-4xl leading-[1.15] font-bold max-[540px]:text-3xl">
+            <h1 class="text-3xl leading-tight font-bold max-[540px]:text-2xl">
               {{ !propPage && profile?.role === 'propManager' ? 'Rekvisitoversigt' : 'Adminpanel' }}
             </h1>
             <p class="mt-3 text-lg text-gray-medium">
@@ -124,7 +124,7 @@ async function logout(): Promise<void> {
 
       <footer class="flex justify-end border-t border-[#e2e0e0] pt-4" :class="{ 'mt-8': propPage }">
         <button
-          class="flex h-11 shrink-0 items-center gap-4 rounded-[4px] border-0 bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          class="action-button flex shrink-0 items-center gap-4 rounded-[4px] border-0 bg-brand text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           type="button"
           aria-label="Log ud"
           @click="logout"

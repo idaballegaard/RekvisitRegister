@@ -1,11 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearAuthSession } from '../services/auth.service'
-import { getSearchPropImage, searchPublicProps } from '../services/association.service'
+import { getRecentPublicProps, getSearchPropImage, searchPublicProps } from '../services/association.service'
 
 describe('searchPublicProps', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     clearAuthSession()
+  })
+
+  it('requests recent props and validates the response', async () => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ results: [] })))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(getRecentPublicProps()).resolves.toEqual([])
+    expect(fetchMock).toHaveBeenCalledWith('/api/props/recent', { headers: { Authorization: 'Bearer test-token' } })
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ results: [{ id: 'invalid' }] })))
+    await expect(getRecentPublicProps()).rejects.toThrow('Serveren returnerede ugyldige søgeresultater.')
   })
 
   it('sends search filters with the access token and validates results', async () => {

@@ -3,6 +3,12 @@ import { hasAccessToken } from '../services/auth.service'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, savedPosition) {
+    if (to.name === 'home') {
+      return from.name === 'search-prop-detail' && savedPosition ? savedPosition : { top: 0 }
+    }
+    return savedPosition ?? false
+  },
   routes: [
     {
       path: '/',

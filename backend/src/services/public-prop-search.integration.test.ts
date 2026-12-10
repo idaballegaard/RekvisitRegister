@@ -14,6 +14,7 @@ import type { LoanDocument } from '../models/loan.model.ts'
 import type { PropDocument } from '../models/prop.model.ts'
 import type { ReservationDocument } from '../models/reservation.model.ts'
 import associationRouter from '../routes/association.routes.ts'
+import { createProp as saveProp, updatePropByIdForAssociation } from '../repositories/prop.repository.ts'
 import { createAccessToken } from './access-token.service.ts'
 
 const originalEnvironment = new Map(
@@ -253,6 +254,45 @@ test('public search requires authentication', async () => {
   assert.deepEqual(await response.json(), { error: 'Login er påkrævet' })
 })
 
+test('recent props are limited, ordered by creation time and exclude unavailable or orphaned props', async () => {
+  const ids = Array.from({ length: 10 }, () => new ObjectId())
+  const legacyId = ObjectId.createFromTime(Math.floor(new Date('2030-01-05T00:00:00Z').getTime() / 1000))
+  const unavailableId = new ObjectId()
+  const orphanId = new ObjectId()
+  const allIds = [...ids, legacyId, unavailableId, orphanId]
+  try {
+    await getDatabase().collection('prop').insertMany([
+      ...ids.map((id, index) => createProp(id, associationId, { createdAt: new Date(`2030-01-${String(index + 1).padStart(2, '0')}T12:00:00Z`) })),
+      createProp(legacyId, associationId),
+      createProp(unavailableId, associationId, { availability: false, createdAt: new Date('2100-01-01') }),
+      createProp(orphanId, new ObjectId(), { createdAt: new Date('2100-01-01') }),
+    ])
+    const response = await fetch(`${baseUrl}/props/recent`, { headers: { Authorization: 'Bearer ' + accessToken } })
+    assert.equal(response.status, 200)
+    const body = await response.json() as { results: Array<Record<string, unknown>> }
+    assert.deepEqual(body.results.map((prop) => prop.id), [ids[9], ids[8], ids[7], ids[6], ids[5], ids[4], legacyId, ids[3]].map((id) => id!.toHexString()))
+    assert.deepEqual(Object.keys(body.results[0]!).sort(), ['association', 'description', 'id', 'imageIds', 'name'])
+    assert.equal((await fetch(`${baseUrl}/props/recent`)).status, 401)
+  } finally {
+    await getDatabase().collection('prop').deleteMany({ _id: { $in: allIds } })
+  }
+})
+
+test('new props record creation time and retain it on update', async () => {
+  const { _id, ...input } = createProp(new ObjectId(), associationId)
+  const before = Date.now()
+  const saved = await saveProp(input)
+  try {
+    assert.ok(saved.createdAt instanceof Date)
+    assert.ok(saved.createdAt.getTime() >= before && saved.createdAt.getTime() <= Date.now())
+    await updatePropByIdForAssociation(saved._id, associationId, { ...input, name: 'Updated' })
+    const updated = await getDatabase().collection<PropDocument>('prop').findOne({ _id: saved._id })
+    assert.equal(updated?.createdAt?.getTime(), saved.createdAt.getTime())
+  } finally {
+    await getDatabase().collection('prop').deleteOne({ _id: saved._id })
+  }
+})
+
 test('search users can fetch images only for available props that own them', async () => {
   const imageResponse = await fetch(
     `${baseUrl}/props/${propIds.available.toHexString()}/images/${availableImageId}`,
@@ -285,4 +325,71 @@ test('search users can fetch images only for available props that own them', asy
     `${baseUrl}/props/${propIds.available.toHexString()}/images/${availableImageId}`,
   )
   assert.equal(unauthenticatedResponse.status, 401)
+})
+
+test('loan images are available only to authorized loan parties even for unavailable props', async () => {
+  const loanId = new ObjectId()
+  await getDatabase().collection<LoanDocument>('loan').insertOne({
+    _id: loanId,
+    propId: propIds.disabled,
+    ownerAssociationId: associationId,
+    borrowerAssociationId: otherAssociationId,
+    startDate: new Date('2027-01-12T00:00:00.000Z'),
+    endDate: new Date('2027-01-15T00:00:00.000Z'),
+    status: 'Godkendt',
+  })
+  const tokenFor = (id: ObjectId) => createAccessToken({
+    userId: new ObjectId().toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
+    role: 'associationAdmin', associationId: id.toHexString(),
+  })
+  const [owner, borrower, outsider] = await Promise.all([
+    tokenFor(associationId), tokenFor(otherAssociationId), tokenFor(new ObjectId()),
+  ])
+  const path = `${baseUrl}/associations/current/loans/${loanId}/images/${disabledImageId}`
+  try {
+    for (const token of [owner, borrower]) {
+      const headers = { Authorization: 'Bearer ' + token }
+      const response = await fetch(path, { headers })
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('cache-control'), 'private, no-store')
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from('disabled image'))
+      const list = await fetch(`${baseUrl}/associations/current/loans`, { headers })
+      const body = await list.json() as { loans: Array<{ id: string, imageId?: string, propId?: string }> }
+      assert.equal(body.loans.find((loan) => loan.id === loanId.toHexString())?.imageId, disabledImageId)
+      assert.equal(body.loans.find((loan) => loan.id === loanId.toHexString())?.propId,
+        token === owner ? propIds.disabled.toHexString() : undefined)
+      const detail = await fetch(`${baseUrl}/associations/current/loans/${loanId}`, { headers })
+      const detailBody = await detail.json() as { loan: { imageId?: string, propId?: string } }
+      assert.equal(detailBody.loan.imageId, disabledImageId)
+      assert.equal(detailBody.loan.propId, token === owner ? propIds.disabled.toHexString() : undefined)
+    }
+    await getDatabase().collection('prop').updateOne({ _id: propIds.disabled }, { $set: { availability: true } })
+    const availableDetail = await fetch(`${baseUrl}/associations/current/loans/${loanId}`, { headers: { Authorization: 'Bearer ' + borrower } })
+    assert.equal((await availableDetail.json() as { loan: { propId?: string } }).loan.propId, propIds.disabled.toHexString())
+    const availableList = await fetch(`${baseUrl}/associations/current/loans`, { headers: { Authorization: 'Bearer ' + borrower } })
+    assert.equal((await availableList.json() as { loans: Array<{ id: string, propId?: string }> }).loans.find((loan) => loan.id === loanId.toHexString())?.propId, propIds.disabled.toHexString())
+    assert.equal((await fetch(path)).status, 401)
+    assert.equal((await fetch(path, { headers: { Authorization: 'Bearer ' + accessToken } })).status, 403)
+    assert.equal((await fetch(path, { headers: { Authorization: 'Bearer ' + outsider } })).status, 404)
+    assert.equal((await fetch(`${baseUrl}/associations/current/loans/${loanId}/images/${availableImageId}`, {
+      headers: { Authorization: 'Bearer ' + owner },
+    })).status, 404)
+    await getDatabase().collection('prop').updateOne({ _id: propIds.disabled }, { $set: { imageIds: ['invalid'] } })
+    const invalidList = await fetch(`${baseUrl}/associations/current/loans`, { headers: { Authorization: 'Bearer ' + owner } })
+    assert.equal(invalidList.status, 500)
+    assert.match((await invalidList.json() as { error: string }).error, /ugyldige billedoplysninger/)
+    await getDatabase().collection('loan').updateOne({ _id: loanId }, {
+      $set: { propId: new ObjectId(), deletedPropName: 'Slettet rekvisit', status: 'Afleveret' },
+    })
+    const deleted = await fetch(`${baseUrl}/associations/current/loans/${loanId}`, { headers: { Authorization: 'Bearer ' + owner } })
+    const deletedBody = await deleted.json() as { loan: { propName: string, imageId?: string, propId?: string } }
+    assert.equal(deleted.status, 200)
+    assert.equal(deletedBody.loan.propName, 'Slettet rekvisit')
+    assert.equal(deletedBody.loan.imageId, undefined)
+    assert.equal(deletedBody.loan.propId, undefined)
+    assert.equal((await fetch(path, { headers: { Authorization: 'Bearer ' + owner } })).status, 404)
+  } finally {
+    await getDatabase().collection('prop').updateOne({ _id: propIds.disabled }, { $set: { imageIds: [disabledImageId], availability: false } })
+    await getDatabase().collection('loan').deleteOne({ _id: loanId })
+  }
 })

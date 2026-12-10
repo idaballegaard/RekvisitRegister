@@ -207,6 +207,13 @@ async function mapAssociationLoans(
       || !prop.associationId.equals(loan.ownerAssociationId))) {
       throw new AssociationLoansError('En rekvisit eller forening tilknyttet et lån kunne ikke findes.')
     }
+    if (prop?.imageIds !== undefined && (!Array.isArray(prop.imageIds)
+      || !prop.imageIds.every((imageId) => typeof imageId === 'string' && /^[a-f\d]{24}$/.test(imageId)))) {
+      throw new AssociationLoansError('En rekvisit tilknyttet et lån har ugyldige billedoplysninger.')
+    }
+    if (prop && !isOwner && typeof prop.availability !== 'boolean') {
+      throw new AssociationLoansError('En rekvisit tilknyttet et lån har ugyldig tilgængelighed.')
+    }
     const propName = prop ? prop.name : loan.deletedPropName
     if ((!prop && !['Afvist', 'Afleveret', 'Annulleret'].includes(loan.status))
       || typeof propName !== 'string' || !propName.trim()
@@ -218,6 +225,8 @@ async function mapAssociationLoans(
       id: loan._id.toHexString(),
       type: isOwner ? 'lending' : 'loan',
       propName,
+      ...(prop && (isOwner || prop.availability) ? { propId: prop._id.toHexString() } : {}),
+      ...(prop?.imageIds?.[0] ? { imageId: prop.imageIds[0] } : {}),
       associationName: otherAssociation.name,
       ...(project ? { projectId: project._id.toHexString(), projectName: project.name } : {}),
       startDate: loan.startDate.toISOString().slice(0, 10),

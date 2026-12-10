@@ -45,7 +45,7 @@ onMounted(() => {
 
 <template>
   <section ref="section" tabindex="-1" class="py-10" aria-label="Projektoplysninger">
-    <button type="button" class="mb-8 font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('back')">
+    <button type="button" class="back-button mb-8 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('back')">
       ← Tilbage til projekter
     </button>
     <p v-if="successMessage" class="mt-5" role="status">{{ successMessage }}</p>
@@ -58,23 +58,23 @@ onMounted(() => {
       <div class="flex flex-wrap items-center justify-between gap-4">
         <h2 class="min-w-0 break-words text-2xl font-bold">{{ project.name }}</h2>
         <div class="ml-auto flex flex-wrap justify-end gap-3">
-          <button type="button" class="h-10 rounded border border-brand px-4 text-sm font-semibold text-brand hover:bg-[#f5eded] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('edit', project.id)">Redigér projekt</button>
-          <button v-if="project.status === 'Aktivt'" type="button" class="h-10 rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('complete', project, $event)">Afslut projekt</button>
-          <button v-else type="button" class="h-10 rounded bg-brand px-4 text-sm font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('reactivate', project, $event)">Genaktivér projekt</button>
+          <button type="button" class="action-button rounded border border-brand font-semibold text-brand hover:bg-[#f5eded] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('edit', project.id)">Redigér projekt</button>
+          <button v-if="project.status === 'Aktivt'" type="button" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('complete', project, $event)">Afslut projekt</button>
+          <button v-else type="button" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="emit('reactivate', project, $event)">Genaktivér projekt</button>
         </div>
       </div>
       <dl class="mt-6 grid grid-cols-[minmax(0,200px)_minmax(0,1fr)] gap-x-6 gap-y-5">
         <div>
-          <dt class="text-[12px] leading-4 text-gray-medium">Projektperiode</dt>
-          <dd class="mt-1 text-[14px] leading-5">{{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }}</dd>
+          <dt class="text-base text-gray-medium">Projektperiode</dt>
+          <dd class="mt-1 text-base">{{ formatProjectDate(project.startDate) }} – {{ formatProjectDate(project.endDate) }}</dd>
         </div>
         <div>
-          <dt class="text-[12px] leading-4 text-gray-medium">Status</dt>
-          <dd class="mt-1 text-[14px] leading-5">{{ project.status }}</dd>
+          <dt class="text-base text-gray-medium">Status</dt>
+          <dd class="mt-1 text-base">{{ project.status }}</dd>
         </div>
         <div class="col-span-2 min-w-0">
-          <dt class="text-[12px] leading-4 text-gray-medium">Beskrivelse</dt>
-          <dd class="mt-1 whitespace-pre-wrap break-words text-[14px] leading-5">{{ project.description.trim() ? project.description : 'Ingen beskrivelse' }}</dd>
+          <dt class="text-base text-gray-medium">Beskrivelse</dt>
+          <dd class="mt-1 whitespace-pre-wrap break-words text-base">{{ project.description.trim() ? project.description : 'Ingen beskrivelse' }}</dd>
         </div>
       </dl>
       <ProjectPropsList :project-id="project.id" :status="project.status" :association-name="associationName" :start-date="project.startDate" :end-date="project.endDate" />

@@ -34,7 +34,7 @@ onMounted(load)
 <template>
   <main class="mx-auto w-full max-w-[1440px] px-5 pt-14 pb-16 font-sans sm:px-8 max-[700px]:pt-9">
     <header>
-      <h1 class="text-3xl leading-tight font-bold max-[540px]:text-2xl">Teaterforeninger</h1>
+      <h1 class="page-title">Teaterforeninger</h1>
       <p class="mt-4 text-lg text-gray-medium">Find kontaktoplysninger på foreningerne, og tag kontakt, hvis du har spørgsmål om deres rekvisitter.</p>
     </header>
 
@@ -45,7 +45,7 @@ onMounted(load)
     </div>
     <section v-else class="mt-12" aria-labelledby="association-list-heading">
       <div class="flex items-baseline justify-between gap-4 border-b border-[#e2e0e0] pb-4">
-        <h2 id="association-list-heading" class="text-lg font-bold">Foreninger på platformen</h2>
+        <h2 id="association-list-heading" class="text-xl font-bold">Foreninger på platformen</h2>
         <span class="text-sm text-gray-medium">{{ associations.length }} {{ associations.length === 1 ? 'forening' : 'foreninger' }}</span>
       </div>
       <p v-if="!associations.length" class="py-8 text-gray-medium">Der er endnu ingen foreninger på platformen.</p>

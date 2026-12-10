@@ -26,7 +26,7 @@ const {
         aria-labelledby="contacts-heading"
       >
         <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h2 id="contacts-heading" class="text-2xl font-bold text-brand">
+          <h2 id="contacts-heading" class="text-xl font-bold text-brand">
             Kontaktoplysninger
           </h2>
           <button
@@ -46,7 +46,7 @@ const {
             <input
               id="association-name"
               v-model.trim="editForm.name"
-              class="h-11 w-full rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+              class="h-control w-full rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
               name="associationName"
               maxlength="120"
               required
@@ -63,7 +63,7 @@ const {
               v-else
               id="association-contact-name"
               v-model.trim="editForm.contactPersonName"
-              class="h-11 w-full rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+              class="h-control w-full rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
               name="contactName"
               maxlength="120"
               required
@@ -87,7 +87,7 @@ const {
               v-else
               id="association-contact-email"
               v-model.trim="editForm.contactPersonEmail"
-              class="h-11 w-full rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+              class="h-control w-full rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
               name="contactEmail"
               type="email"
               maxlength="254"
@@ -112,7 +112,7 @@ const {
               v-else
               id="association-contact-phone"
               v-model.trim="editForm.contactPersonPhone"
-              class="h-11 w-full rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
+              class="h-control w-full rounded border border-gray-light px-3 text-base focus-visible:outline-2 focus-visible:outline-brand"
               name="contactPhone"
               type="tel"
               maxlength="50"
@@ -125,14 +125,14 @@ const {
       </section>
       <div v-if="isEditing" class="flex flex-wrap items-center gap-3 pt-5">
         <button
-          class="h-11 rounded-[4px] border-0 bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+          class="action-button rounded-[4px] border-0 bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
           type="submit"
           :disabled="isSaving"
         >
           {{ isSaving ? 'Gemmer…' : 'Gem ændringer' }}
         </button>
         <button
-          class="h-10 rounded border border-gray-light px-4 text-base"
+          class="action-button rounded border border-gray-light"
           type="button"
           :disabled="isSaving"
           @click="cancelEditing"
@@ -151,7 +151,7 @@ const {
     <section class="py-8" aria-labelledby="warehouses-heading">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-5">
         <div>
-          <h2 id="warehouses-heading" class="text-2xl font-bold text-brand">
+          <h2 id="warehouses-heading" class="text-xl font-bold text-brand">
             Lageradresser
           </h2>
           <p class="mt-2 text-sm text-gray-medium">
@@ -160,7 +160,7 @@ const {
         </div>
         <button
           v-if="profile.role === 'associationAdmin' && !isAddingLocation && !editingLocationId"
-          class="h-11 shrink-0 rounded-[4px] border-0 bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+          class="action-button shrink-0 rounded-[4px] border-0 bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           @click="startAddingLocation"
         >
@@ -178,7 +178,7 @@ const {
           <input
             id="storage-address"
             v-model.trim="locationForm.address"
-            class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+            class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
             name="address"
             maxlength="200"
             autocomplete="street-address"
@@ -190,7 +190,7 @@ const {
           <input
             id="storage-postal-code"
             v-model.trim="locationForm.postalCode"
-            class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+            class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
             name="postalCode"
             maxlength="20"
             autocomplete="postal-code"
@@ -202,7 +202,7 @@ const {
           <input
             id="storage-city"
             v-model.trim="locationForm.city"
-            class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+            class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
             name="city"
             maxlength="100"
             autocomplete="address-level2"
@@ -211,14 +211,14 @@ const {
         </label>
         <div class="flex flex-wrap gap-3 sm:col-span-3">
           <button
-            class="h-11 rounded-[4px] border-0 bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+            class="action-button rounded-[4px] border-0 bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
             type="submit"
             :disabled="isSavingLocation"
           >
             {{ isSavingLocation ? 'Gemmer…' : 'Gem lageradresse' }}
           </button>
           <button
-            class="h-11 rounded border border-gray-light px-4 text-base disabled:opacity-60"
+            class="action-button rounded border border-gray-light disabled:opacity-60"
             type="button"
             :disabled="isSavingLocation"
             @click="cancelAddingLocation"
@@ -268,7 +268,7 @@ const {
               Adresse
               <input
                 v-model.trim="locationForm.address"
-                class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+                class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
                 name="editAddress"
                 maxlength="200"
                 required
@@ -278,7 +278,7 @@ const {
               Postnummer
               <input
                 v-model.trim="locationForm.postalCode"
-                class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+                class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
                 name="editPostalCode"
                 maxlength="20"
                 required
@@ -288,7 +288,7 @@ const {
               By
               <input
                 v-model.trim="locationForm.city"
-                class="h-11 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+                class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
                 name="editCity"
                 maxlength="100"
                 required
@@ -296,14 +296,14 @@ const {
             </label>
             <div class="flex flex-wrap gap-3 sm:col-span-3">
               <button
-                class="h-11 rounded-[4px] border-0 bg-brand px-5 text-base font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
+                class="action-button rounded-[4px] border-0 bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-60"
                 type="submit"
                 :disabled="isUpdatingLocation"
               >
                 {{ isUpdatingLocation ? 'Gemmer…' : 'Gem adresse' }}
               </button>
               <button
-                class="h-11 rounded border border-gray-light px-4 text-base disabled:opacity-60"
+                class="action-button rounded border border-gray-light disabled:opacity-60"
                 type="button"
                 :disabled="isUpdatingLocation"
                 @click="cancelEditingLocation"
