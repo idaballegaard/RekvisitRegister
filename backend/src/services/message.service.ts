@@ -1,0 +1,112 @@
+import { ObjectId, type WithId } from 'mongodb'
+import { getDatabase } from '../config/database.ts'
+import type { MessageDocument } from '../models/message.model.ts'
+import { ROLES, type UserDocument } from '../models/user.model.ts'
+import type { AssociationDocument } from '../models/association.model.ts'
+
+export class MessageInputError extends Error {}
+export class MessageNotFoundError extends Error {}
+
+const idPattern = /^[a-f\d]{24}$/i
+const eligibleRoles = [ROLES.ASSOCIATION_ADMIN, ROLES.PROP_MANAGER]
+
+function objectId(id: string): ObjectId {
+  if (!idPattern.test(id)) throw new MessageNotFoundError('Beskeden blev ikke fundet.')
+  return new ObjectId(id)
+}
+
+async function people(ids: ObjectId[]) {
+  const users = await getDatabase().collection<UserDocument>('users').find(
+    { _id: { $in: ids } },
+    { projection: { firstName: 1, lastName: 1, role: 1, associationId: 1 } },
+  ).toArray()
+  const associations = await getDatabase().collection<AssociationDocument>('associations')
+    .find({ _id: { $in: users.map((user) => user.associationId) } }, { projection: { name: 1 } }).toArray()
+  return new Map(users.map((user) => {
+    const association = associations.find((item) => item._id.equals(user.associationId))
+    if (!association) throw new Error('Beskedbrugerens forening blev ikke fundet.')
+    return [user._id.toHexString(), {
+      id: user._id.toHexString(), name: `${user.firstName} ${user.lastName}`,
+      association: association.name, role: user.role,
+    }]
+  }))
+}
+
+async function serialize(messages: WithId<MessageDocument>[]) {
+  const persons = await people(messages.flatMap((message) => [message.senderId, message.recipientId]))
+  return messages.map((message) => {
+    const sender = persons.get(message.senderId.toHexString())
+    const recipient = persons.get(message.recipientId.toHexString())
+    if (!sender || !recipient) throw new Error('Beskedens afsender eller modtager blev ikke fundet.')
+    return {
+      id: message._id.toHexString(), sender, recipient, subject: message.subject,
+      body: message.body, createdAt: message.createdAt.toISOString(),
+      readAt: message.readAt?.toISOString() ?? null, type: message.type,
+      loanId: message.loanId?.toHexString() ?? null,
+      inReplyToId: message.inReplyToId?.toHexString() ?? null,
+    }
+  })
+}
+
+export async function listMessageRecipients(userId: string) {
+  const users = await getDatabase().collection<UserDocument>('users')
+    .find({ _id: { $ne: objectId(userId) }, role: { $in: eligibleRoles }, emailVerifiedAt: { $type: 'date' } }, { projection: { _id: 1 } })
+    .toArray()
+  const persons = await people(users.map((user) => user._id))
+  return [...persons.values()].sort((a, b) => a.name.localeCompare(b.name, 'da'))
+}
+
+export async function listMessages(userId: string, folder: unknown) {
+  if (folder !== 'inbox' && folder !== 'sent') throw new MessageInputError('Vælg indbakke eller sendte beskeder.')
+  const id = objectId(userId)
+  const messages = await getDatabase().collection<MessageDocument>('messages')
+    .find(folder === 'inbox' ? { recipientId: id } : { senderId: id })
+    .sort({ createdAt: -1, _id: -1 }).toArray()
+  return serialize(messages)
+}
+
+export async function readMessage(userId: string, messageId: string) {
+  const id = objectId(userId)
+  const collection = getDatabase().collection<MessageDocument>('messages')
+  const filter = { _id: objectId(messageId), $or: [{ senderId: id }, { recipientId: id }] }
+  const message = await collection.findOne(filter)
+  if (!message) throw new MessageNotFoundError('Beskeden blev ikke fundet.')
+  if (message.recipientId.equals(id) && message.readAt === null) {
+    await collection.updateOne({ _id: message._id, recipientId: id, readAt: null }, { $set: { readAt: new Date() } })
+    const updated = await collection.findOne(filter)
+    if (!updated) throw new MessageNotFoundError('Beskeden blev ikke fundet.')
+    return (await serialize([updated]))[0]
+  }
+  return (await serialize([message]))[0]
+}
+
+export async function sendMessage(userId: string, input: unknown) {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new MessageInputError('Angiv en gyldig besked.')
+  const value = input as Record<string, unknown>
+  if (typeof value.recipientId !== 'string' || !idPattern.test(value.recipientId) || value.recipientId.toLowerCase() === userId.toLowerCase()) {
+    throw new MessageInputError('Vælg en gyldig modtager.')
+  }
+  if (typeof value.subject !== 'string' || !value.subject.trim() || value.subject.trim().length > 120) throw new MessageInputError('Angiv et emne på højst 120 tegn.')
+  if (typeof value.body !== 'string' || !value.body.trim() || value.body.length > 5000) throw new MessageInputError('Angiv en besked på højst 5000 tegn.')
+  if (value.inReplyToId !== undefined && (typeof value.inReplyToId !== 'string' || !idPattern.test(value.inReplyToId))) throw new MessageInputError('Den besvarede besked er ugyldig.')
+  const senderId = objectId(userId)
+  const recipientId = new ObjectId(value.recipientId)
+  const recipient = await getDatabase().collection<UserDocument>('users').findOne({
+    _id: recipientId, role: { $in: eligibleRoles }, emailVerifiedAt: { $type: 'date' },
+  }, { projection: { _id: 1 } })
+  if (!recipient) throw new MessageInputError('Modtageren er ikke tilgængelig.')
+  let inReplyToId: ObjectId | null = null
+  if (typeof value.inReplyToId === 'string') {
+    inReplyToId = new ObjectId(value.inReplyToId)
+    const original = await getDatabase().collection<MessageDocument>('messages').findOne({
+      _id: inReplyToId, recipientId: senderId, senderId: recipientId,
+    })
+    if (!original) throw new MessageInputError('Beskeden kan ikke besvares til denne modtager.')
+  }
+  const document: MessageDocument = {
+    senderId, recipientId, subject: value.subject.trim(), body: value.body.trim(),
+    createdAt: new Date(), readAt: null, type: 'message', loanId: null, inReplyToId,
+  }
+  const result = await getDatabase().collection<MessageDocument>('messages').insertOne(document)
+  return (await serialize([{ ...document, _id: result.insertedId }]))[0]
+}

@@ -258,6 +258,8 @@ describe('AdminView', () => {
       fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ users: [] }), { status: 200 }))
     } else if (tab === 'loans') {
       fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ loans: [] }), { status: 200 }))
+    } else if (tab === 'messages') {
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ messages: [] }), { status: 200 }))
     }
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(AdminView)
@@ -269,18 +271,19 @@ describe('AdminView', () => {
     expect(routerReplace).toHaveBeenCalledWith({ name: 'login' })
   })
 
-  it.each(['associationAdmin', 'propManager'] as const)('opens the messages preview for %s', async (role) => {
+  it.each(['associationAdmin', 'propManager'] as const)('opens messages for %s', async (role) => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = 'messages'
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ user: { ...currentUserResponse.user, role } }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ messages: [] }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(AdminView)
     await vi.waitFor(() => expect(wrapper.find('#messages-heading').exists()).toBe(true))
     expect(wrapper.get('nav button[aria-current="page"]').text()).toBe('Beskeder')
-    expect(wrapper.text()).toContain('forhåndsvisning med eksempeldata')
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Ingen beskeder i denne mappe.'))
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it.each(['create', 'detail'] as const)('shows the shared header and logs out from the prop %s page', async (mode) => {

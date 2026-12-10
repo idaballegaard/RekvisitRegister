@@ -74,6 +74,14 @@ export async function connectToDatabase(): Promise<Db> {
       { propId: 1, status: 1, startDate: 1, endDate: 1 },
       { name: 'loans_by_prop_status_and_period' },
     )
+    await database.collection('messages').createIndex(
+      { recipientId: 1, createdAt: -1, _id: -1 },
+      { name: 'messages_by_recipient_and_date' },
+    )
+    await database.collection('messages').createIndex(
+      { senderId: 1, createdAt: -1, _id: -1 },
+      { name: 'messages_by_sender_and_date' },
+    )
     await database.collection('projectProps').createIndex(
       { projectId: 1, propId: 1 },
       { unique: true, name: 'unique_project_prop' },

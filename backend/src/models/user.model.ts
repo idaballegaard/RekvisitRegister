@@ -20,6 +20,7 @@ export const PERMISSIONS = {
   CREATE_PROJECTS: 'createProjects',
   UPDATE_PROJECTS: 'updateProjects',
   CANCEL_LOANS: 'cancelLoans',
+  USE_MESSAGES: 'useMessages',
 } as const
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
@@ -36,6 +37,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     PERMISSIONS.CREATE_PROJECTS,
     PERMISSIONS.UPDATE_PROJECTS,
     PERMISSIONS.CANCEL_LOANS,
+    PERMISSIONS.USE_MESSAGES,
   ],
   [ROLES.SEARCH_USER]: [PERMISSIONS.SEARCH_PROPS, PERMISSIONS.REQUEST_LOANS],
 }

@@ -7,6 +7,64 @@ export const openApiDocument = {
   },
   servers: [{ url: '/', description: 'Samme server som Swagger UI' }],
   paths: {
+    '/messages/recipients': {
+      get: {
+        summary: 'Hent mulige personlige beskedmodtagere',
+        description: 'Returnerer verificerede foreningsansvarlige og rekvisitansvarlige undtagen den aktuelle bruger.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Listen over modtagere med id, navn, forening og rolle.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+    },
+    '/messages': {
+      get: {
+        summary: 'Hent personlige indgående eller sendte beskeder',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'folder', in: 'query', required: true, schema: { type: 'string', enum: ['inbox', 'sent'] } }],
+        responses: {
+          '200': { description: 'Personlige beskeder sorteret med den nyeste først. Læsning af listen ændrer ikke læsestatus.' },
+          '400': { description: 'Ugyldig mappe.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+      post: {
+        summary: 'Send en personlig besked',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['recipientId', 'subject', 'body'],
+          properties: {
+            recipientId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            subject: { type: 'string', maxLength: 120 },
+            body: { type: 'string', maxLength: 5000 },
+            inReplyToId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+          },
+        } } } },
+        responses: {
+          '201': { description: 'Beskeden er oprettet.' },
+          '400': { description: 'Beskeden eller modtageren er ugyldig.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+    },
+    '/messages/{messageId}': {
+      get: {
+        summary: 'Åbn en personlig besked',
+        description: 'Kun afsender og modtager har adgang. En ulæst besked markeres som læst, når modtageren åbner den.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'messageId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Beskedens oplysninger.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+          '404': { description: 'Beskeden findes ikke eller er ikke tilgængelig.' },
+        },
+      },
+    },
     '/associations': {
       get: {
         summary: 'Hent foreningernes id og navn til søgefilteret',

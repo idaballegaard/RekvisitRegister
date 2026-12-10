@@ -31,8 +31,13 @@ import { getPublicPropSearchResults, getRecentPublicPropResults } from '../contr
 import { getPublicPropDetailById } from '../controllers/public-prop-detail.controller.ts'
 import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, patchCurrentAssociationProject, postCurrentAssociationProject } from '../controllers/project.controller.ts'
 import { deleteCurrentProjectProp, getCurrentProjectProps, postCurrentProjectProp, postProjectPropReservation } from '../controllers/project-prop.controller.ts'
+import { getMessage, getMessageRecipients, getMessages, postMessage } from '../controllers/message.controller.ts'
 
 const associationRouter = Router()
+associationRouter.get('/messages/recipients', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getMessageRecipients)
+associationRouter.get('/messages', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getMessages)
+associationRouter.post('/messages', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), postMessage)
+associationRouter.get('/messages/:messageId', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getMessage)
 const publicPropSearchRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 60,

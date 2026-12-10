@@ -135,3 +135,22 @@ genkodet WebP uden billedmetadata. Upload og sletning kræver en foreningsansvar
 eller rekvisitansvarlig;
 hentning kræver login og adgang til rekvisitter i samme forening. Det første billede
 vises på rekvisitkortet.
+
+## Personlige beskeder
+
+Foreningsansvarlige og rekvisitansvarlige kan sende personlige beskeder til andre
+verificerede brugere med en af de to roller. Beskeder gemmes i MongoDB-collectionen
+`messages` og kan kun hentes af afsenderen og modtageren. En besked markeres som
+læst, når modtageren åbner den. Emner må højst være 120 tegn og beskedtekster
+højst 5000 tegn. Låneafvisninger er endnu ikke forbundet med beskedsystemet.
+
+API'ets beskedruter er beskrevet i udviklingsmiljøets `/api-docs`. De relevante
+integrations- og frontendtests kan køres med:
+
+```sh
+cd backend && node --test src/services/message.integration.test.ts
+cd ../frontend && npm run test:unit -- --run src/__tests__/MessagesView.spec.ts
+npx playwright test --config=playwright.integration.config.ts integration/messages.spec.ts
+```
+
+Den sidste test bruger en isoleret MongoDB Memory-server og ændrer ikke Atlas-databasen.
