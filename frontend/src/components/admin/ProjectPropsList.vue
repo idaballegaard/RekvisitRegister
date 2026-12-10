@@ -6,6 +6,7 @@ import { getProjectProps, removeProjectProp, type ProjectProp } from '../../serv
 import PropCard from '../PropCard.vue'
 import RemoveProjectPropDialog from './RemoveProjectPropDialog.vue'
 import ProjectReservationControl from './ProjectReservationControl.vue'
+import ProjectStatusTooltip from './ProjectStatusTooltip.vue'
 import { formatProjectDateRange } from '../../composables/admin/projectDate'
 import { loanStatusClasses } from '../../composables/admin/loanStatus'
 import type { ProjectLoan } from '../../services/project-prop.service'
@@ -28,6 +29,13 @@ const loanLabels: Record<ProjectLoan['status'], string> = {
   'Afvist': 'Afvist',
   'Annulleret': 'Annulleret',
   'Afleveret': 'Afleveret',
+}
+const loanDescriptions: Record<ProjectLoan['status'], string> = {
+  'Afventer svar': 'En låneanmodning er sendt til ejerforeningen og afventer svar.',
+  'Godkendt': 'Ejerforeningen har godkendt lånet i den viste låneperiode.',
+  'Afvist': 'Ejerforeningen har afvist låneanmodningen.',
+  'Annulleret': 'Låneanmodningen eller lånet er blevet annulleret.',
+  'Afleveret': 'Lånet er registreret som afleveret.',
 }
 async function handleError(value: unknown, fallback: string): Promise<string> {
   if (value instanceof UnauthorizedError) {
@@ -152,10 +160,11 @@ onMounted(loadList)
             <p v-else>Ikke tilgængelig</p>
           </div>
           <div class="col-start-1 row-start-2 md:col-auto md:row-auto">
-            <p v-if="prop.loan" role="status" class="inline-block rounded px-3 py-2 text-xs leading-5 font-semibold"
-              :class="loanStatusClasses[prop.loan.status]">
-              {{ loanLabels[prop.loan.status] }}
-            </p>
+            <ProjectStatusTooltip v-if="prop.loan"
+              :label="loanLabels[prop.loan.status]"
+              :description="loanDescriptions[prop.loan.status]"
+              :color-classes="loanStatusClasses[prop.loan.status]"
+            />
             <p v-else class="text-xs leading-5 text-gray-medium">Lånets status er ikke tilgængelig.</p>
             <p v-if="prop.loan?.multipleActive" class="mt-1 text-xs leading-5 text-brand">Flere aktive lån er tilknyttet. Se Lån.</p>
           </div>

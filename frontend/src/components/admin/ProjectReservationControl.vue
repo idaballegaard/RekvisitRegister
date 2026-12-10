@@ -5,6 +5,7 @@ import { formatProjectDate, formatProjectDateRange } from '../../composables/adm
 import { UnauthorizedError } from '../../services/auth.service'
 import { deleteCurrentPropReservation } from '../../services/association.service'
 import { reserveProjectProp, type ProjectReservation } from '../../services/project-prop.service'
+import ProjectStatusTooltip from './ProjectStatusTooltip.vue'
 
 const props = withDefaults(defineProps<{ projectId: string, propId: string, propName?: string, startDate: string, endDate: string, reservation?: ProjectReservation, listLayout?: boolean, canReserve?: boolean }>(), {
   listLayout: false,
@@ -88,8 +89,14 @@ async function reserve(): Promise<void> {
       <p class="text-xs leading-5 text-gray-medium md:sr-only">Projektperiode</p>
       <p>{{ formatProjectDateRange(reservation?.startDate ?? startDate, reservation?.endDate ?? endDate) }}</p>
     </div>
-    <p v-if="reservation" class="col-start-1 row-start-2 justify-self-start rounded bg-green-100 px-3 py-2 text-xs leading-5 font-semibold text-green-800 md:col-auto md:row-auto" role="status">Reserveret til projektet</p>
-    <p v-else class="col-start-1 row-start-2 justify-self-start rounded bg-blue-100 px-3 py-2 text-xs leading-5 font-semibold text-blue-800 md:col-auto md:row-auto">Gemt til planlægning</p>
+    <ProjectStatusTooltip
+      class="col-start-1 row-start-2 justify-self-start md:col-auto md:row-auto"
+      :label="reservation ? 'Reserveret til projektet' : 'Gemt til planlægning'"
+      :description="reservation
+        ? 'Rekvisitten er reserveret til projektet i den viste periode.'
+        : 'Rekvisitten er gemt på projektets liste, men er endnu ikke reserveret.'"
+      :color-classes="reservation ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'"
+    />
     <div class="col-start-2 row-span-2 row-start-1 flex flex-col items-end gap-3 md:col-auto md:row-auto">
       <button v-if="!reservation && canReserve" type="button" :disabled="saving || mustRefresh"
         class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50" @click="reserve">

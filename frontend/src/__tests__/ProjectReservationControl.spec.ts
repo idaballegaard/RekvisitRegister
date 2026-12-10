@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import ProjectReservationControl from '../components/admin/ProjectReservationControl.vue'
+import ProjectStatusTooltip from '../components/admin/ProjectStatusTooltip.vue'
 import { formatProjectDateRange } from '../composables/admin/projectDate'
 import { UnauthorizedError } from '../services/auth.service'
 
@@ -100,7 +101,11 @@ describe('project reservation', () => {
     expect(wrapper.text()).toContain('1. mar.')
     expect(wrapper.text()).toContain('15. apr. 2027')
     expect(wrapper.text()).toContain('Gemt til planlægning')
-    expect(wrapper.findAll('p').find((p) => p.text() === 'Gemt til planlægning')!.classes()).toEqual(expect.arrayContaining(['bg-blue-100', 'text-blue-800', 'rounded', 'px-3', 'py-2', 'text-xs', 'leading-5', 'font-semibold']))
+    const badge = wrapper.get('[role="status"] button')
+    expect(badge.classes()).toEqual(expect.arrayContaining(['bg-blue-100', 'text-blue-800', 'rounded', 'px-3', 'py-2', 'text-xs', 'leading-5', 'font-semibold']))
+    await badge.trigger('focus')
+    expect(wrapper.get('[role="tooltip"]').text()).toContain('endnu ikke reserveret')
+    await badge.trigger('blur')
     expect(wrapper.text()).toContain('Fjern fra listen')
     await wrapper.findAll('button').find((button) => button.text() === 'Reservér til projektet')!.trigger('click')
     await flushPromises()
@@ -108,15 +113,20 @@ describe('project reservation', () => {
     expect(wrapper.emitted('refresh')).toHaveLength(1)
   })
 
-  it('shows a reserved list item using the reservation dates', () => {
+  it('shows a reserved list item using the reservation dates', async () => {
     const wrapper = mount(ProjectReservationControl, {
       props: { ...props, listLayout: true, reservation: { id: 'c'.repeat(24), startDate: '2027-05-01', endDate: '2027-05-15' } },
     })
     expect(wrapper.get('[role="status"]').text()).toBe('Reserveret til projektet')
-    expect(wrapper.get('[role="status"]').classes()).toEqual(expect.arrayContaining(['bg-green-100', 'text-green-800', 'rounded', 'px-3', 'py-2', 'text-xs', 'leading-5', 'font-semibold']))
+    const badge = wrapper.get('[role="status"] button')
+    expect(badge.classes()).toEqual(expect.arrayContaining(['bg-green-100', 'text-green-800', 'rounded', 'px-3', 'py-2', 'text-xs', 'leading-5', 'font-semibold']))
+    await wrapper.getComponent(ProjectStatusTooltip).trigger('mouseenter')
+    expect(wrapper.get('[role="tooltip"]').text()).toContain('reserveret til projektet i den viste periode')
+    await wrapper.getComponent(ProjectStatusTooltip).trigger('mouseleave')
+    expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('maj 2027')
     expect(wrapper.text()).not.toContain('mar.')
-    expect(wrapper.get('button').attributes('aria-label')).toBe('Fjern reservation')
+    expect(wrapper.find('button[aria-label="Fjern reservation"]').exists()).toBe(true)
   })
 
   it('requires refresh after an uncertain or conflicting request', async () => {
@@ -134,11 +144,12 @@ describe('project reservation', () => {
   it('keeps errors and refresh available in the list layout', async () => {
     reserve.mockRejectedValue(new Error('Reservationen kunne ikke bekræftes.'))
     const wrapper = mount(ProjectReservationControl, { props: { ...props, listLayout: true } })
-    await wrapper.get('button').trigger('click')
+    const reserveButton = wrapper.findAll('button').find((button) => button.text() === 'Reservér til projektet')!
+    await reserveButton.trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('kunne ikke bekræftes')
-    expect(wrapper.findAll('button')[0]!.attributes('disabled')).toBeDefined()
-    await wrapper.findAll('button')[1]!.trigger('click')
+    expect(reserveButton.attributes('disabled')).toBeDefined()
+    await wrapper.findAll('button').find((button) => button.text() === 'Opdatér projektlisten')!.trigger('click')
     expect(wrapper.emitted('refresh')).toHaveLength(1)
   })
 
