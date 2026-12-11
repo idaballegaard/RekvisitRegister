@@ -131,6 +131,7 @@ export interface AssociationLoan {
 export interface AssociationLoanDetail extends AssociationLoan {
   borrowerMessage: string | null
   rejectionReason: string | null
+  requesterName: string | null
 }
 
 export type LoanDecision = 'Godkendt' | 'Afvist' | 'Afleveret' | 'Annulleret'
@@ -415,11 +416,13 @@ export async function getCurrentAssociationLoan(loanId: string): Promise<Associa
     || (body.loan.borrowerMessage !== null && typeof body.loan.borrowerMessage !== 'string')
     || !('rejectionReason' in body.loan)
     || (body.loan.rejectionReason !== null && typeof body.loan.rejectionReason !== 'string')
+    || !('requesterName' in body.loan)
+    || (body.loan.requesterName !== null && (typeof body.loan.requesterName !== 'string' || !body.loan.requesterName.trim()))
     || body.loan.id.toLowerCase() !== loanId.toLowerCase()) {
     throw new Error('Lånet kunne ikke indlæses. Kontakt teknisk support.')
   }
 
-  return { ...body.loan, borrowerMessage: body.loan.borrowerMessage, rejectionReason: body.loan.rejectionReason }
+  return { ...body.loan, borrowerMessage: body.loan.borrowerMessage, rejectionReason: body.loan.rejectionReason, requesterName: body.loan.requesterName }
 }
 
 export async function decideCurrentAssociationLoan(loanId: string, decision: LoanDecision, rejectionReason?: string): Promise<{ notificationSent?: boolean }> {

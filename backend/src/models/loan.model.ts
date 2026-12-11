@@ -41,4 +41,5 @@ export interface AssociationLoan {
 export interface AssociationLoanDetail extends AssociationLoan {
   borrowerMessage: string | null
   rejectionReason: string | null
+  requesterName: string | null
 }

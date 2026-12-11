@@ -1004,14 +1004,14 @@ describe('auth endpoints with MongoDB', () => {
     assert.deepEqual(await ownerDetail.json(), { loan: {
       id: loanId.toHexString(), type: 'lending', propName: 'Lånestol', propId: propId.toHexString(),
       associationName: 'Borrower theatre', startDate: '2026-12-01', endDate: '2026-12-10',
-      status: 'Afventer svar', borrowerMessage: 'Private message', rejectionReason: null,
+      status: 'Afventer svar', borrowerMessage: 'Private message', rejectionReason: null, requesterName: null,
     } })
     const borrowerDetail = await fetchDetail(await makeToken(borrowerId, ROLES.ASSOCIATION_ADMIN))
     assert.equal(borrowerDetail.status, 200)
     assert.deepEqual(await borrowerDetail.json(), { loan: {
       id: loanId.toHexString(), type: 'loan', propName: 'Lånestol', propId: propId.toHexString(),
       associationName: 'Owner theatre', startDate: '2026-12-01', endDate: '2026-12-10',
-      status: 'Afventer svar', borrowerMessage: 'Private message', rejectionReason: null,
+      status: 'Afventer svar', borrowerMessage: 'Private message', rejectionReason: null, requesterName: null,
     } })
     assert.equal((await fetchDetail(await makeToken(outsiderId, ROLES.ASSOCIATION_ADMIN))).status, 404)
     assert.equal((await fetchDetail(ownerToken, new ObjectId().toHexString())).status, 404)

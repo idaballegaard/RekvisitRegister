@@ -1019,7 +1019,7 @@ export const openApiDocument = {
         parameters: [{ name: 'loanId', in: 'path', required: true, schema: { type: 'string' } }],
         responses: {
           '200': {
-            description: 'Lånets detaljer inklusiv lånerens eventuelle besked og en eventuel afvisningsforklaring.',
+            description: 'Lånets detaljer inklusiv anmoderens navn, lånerens eventuelle besked og en eventuel afvisningsforklaring.',
             content: {
               'application/json': {
                 schema: {
@@ -1028,7 +1028,7 @@ export const openApiDocument = {
                   properties: {
                     loan: {
                       type: 'object',
-                      required: ['id', 'type', 'propName', 'associationName', 'startDate', 'endDate', 'status', 'borrowerMessage', 'rejectionReason'],
+                      required: ['id', 'type', 'propName', 'associationName', 'startDate', 'endDate', 'status', 'borrowerMessage', 'rejectionReason', 'requesterName'],
                       properties: {
                         id: { type: 'string' },
                         type: { type: 'string', enum: ['loan', 'lending'] },
@@ -1043,6 +1043,7 @@ export const openApiDocument = {
                         status: { type: 'string', enum: ['Afventer svar', 'Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] },
                         borrowerMessage: { type: 'string', nullable: true },
                         rejectionReason: { type: 'string', nullable: true },
+                        requesterName: { type: 'string', nullable: true, description: 'Anmoderens aktuelle navn, hvis brugeren findes i lånerforeningen; ellers null.' },
                       },
                     },
                   },

@@ -9,7 +9,10 @@ const { list, read, recipients, send, UncertainError } = vi.hoisted(() => ({
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
 vi.mock('../services/message.service', () => ({
   getConversations: async (folder: string) => (await list(folder)).map((item: typeof message) => ({ id: item.id, latest: item, unreadCount: item.readAt ? 0 : 1 })),
-  getConversation: async (id: string) => [await read(id)],
+  getConversation: async (id: string) => {
+    const result = await read(id)
+    return Array.isArray(result) ? result : [result]
+  },
   getMessageRecipients: recipients, sendMessage: send,
   MessageSendUncertainError: UncertainError,
 }))
@@ -98,6 +101,43 @@ describe('messages', () => {
     expect(list).toHaveBeenLastCalledWith('sent')
     expect(wrapper.text()).toContain('Beskeden er sendt.')
     expect(wrapper.get('[aria-label="Sendte beskeder"]').element.parentElement?.classList.contains('hidden')).toBe(false)
+  })
+
+  it('keeps the complete conversation above the reply while composing', async () => {
+    const earlier = { ...message, type: 'loanRejection', subject: 'Låneanmodning afvist', body: 'Din låneanmodning er blevet afvist.\n\nForklaring:\nOptaget', loanId: 'd'.repeat(24) }
+    const sent = { ...message, id: 'e'.repeat(24), sender: recipient, recipient: sender, subject: 'Sv: Låneanmodning afvist', body: 'Mit svar' }
+    const received = { ...message, id: 'f'.repeat(24), subject: 'Sv: Låneanmodning afvist', body: 'Seneste svar' }
+    read.mockResolvedValue([earlier, sent, received])
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id }, global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    await wrapper.get('li button').trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text() === 'Svar på besked')!.trigger('click')
+    await flushPromises()
+    const articles = wrapper.findAll('article')
+    expect(articles).toHaveLength(3)
+    expect(articles.map((article) => article.get('p.whitespace-pre-wrap').text())).toEqual([
+      earlier.body, sent.body, received.body,
+    ])
+    expect(articles[0]!.get('span.text-brand').text()).toBe('Din låneanmodning er blevet afvist.')
+    expect(articles[2]!.element.compareDocumentPosition(wrapper.get('form').element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(wrapper.get<HTMLInputElement>('#message-subject').element.value).toBe('Sv: Låneanmodning afvist')
+    await wrapper.get('#message-body').setValue('Et nyt svar')
+    expect(wrapper.get('article:last-of-type').text()).toContain('Seneste svar')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(send).toHaveBeenCalledWith({ recipientId: sender.id, subject: 'Sv: Låneanmodning afvist', body: 'Et nyt svar', inReplyToId: received.id })
+  })
+
+  it('does not show a previously selected conversation when composing a new message', async () => {
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
+    await flushPromises()
+    await wrapper.get('li button').trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find((button) => button.text() === '+ Ny besked')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findAll('article')).toHaveLength(0)
+    expect(wrapper.get('h3:not(.sr-only)').text()).toBe('Ny besked')
   })
 
   it('shows loading errors rather than an empty inbox', async () => {

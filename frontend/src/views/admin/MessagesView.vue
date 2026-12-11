@@ -207,8 +207,8 @@ onMounted(load)
         <ul v-else :aria-label="mailbox === 'inbox' ? 'Beskeder i indbakken' : 'Sendte beskeder'" class="divide-y divide-[#e2e0e0]">
           <li v-for="conversation in messages" :key="conversation.id">
             <button type="button" :disabled="saving" class="w-full border-l-2 px-4 py-5 text-left hover:bg-dropdown-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand disabled:opacity-50"
-              :class="selectedId === conversation.id && !composing ? 'border-brand bg-[#f8f3f3]' : 'border-transparent'"
-              :aria-current="selectedId === conversation.id && !composing ? 'true' : undefined"
+              :class="selectedId === conversation.id && (!composing || replying) ? 'border-brand bg-[#f8f3f3]' : 'border-transparent'"
+              :aria-current="selectedId === conversation.id && (!composing || replying) ? 'true' : undefined"
               @click="openMessage(conversation)">
               <span class="flex items-start justify-between gap-3">
                 <span class="min-w-0 break-words text-compact font-bold">{{ conversation.latest.subject }}</span>
@@ -224,9 +224,30 @@ onMounted(load)
       </div>
 
       <div :class="(!mobileDetail && !composing) ? 'hidden md:block' : ''" class="min-w-0 p-5 sm:p-8">
+        <button v-if="composing || selectedMessages.length" type="button" class="back-button mb-6 hover:underline focus-visible:outline-2 focus-visible:outline-brand" :class="{ 'md:hidden': !composing }" :disabled="saving" @click="backToList">← Tilbage til beskeder</button>
+        <template v-if="selectedMessages.length && (!composing || replying)">
+          <h3 ref="detailHeading" tabindex="-1" class="break-words text-xl font-bold">{{ selectedMessages[0]?.subject }}</h3>
+          <article v-for="message in selectedMessages" :key="message.id" class="mt-6 border-b border-[#e2e0e0] pb-6" :aria-label="`Besked fra ${message.sender.name}`">
+            <h4 v-if="message.subject !== selectedMessages[0]?.subject" class="break-words font-semibold">{{ message.subject }}</h4>
+            <dl class="mt-6 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-3 border-b border-[#e2e0e0] pb-6 text-sm">
+              <dt class="text-gray-medium">Fra</dt>
+              <dd class="min-w-0 break-words"><span class="font-semibold">{{ message.sender.name }}</span><br /><span class="text-gray-medium">{{ message.sender.association }} · {{ roleNames[message.sender.role] }}</span></dd>
+              <dt class="text-gray-medium">Til</dt>
+              <dd class="min-w-0 break-words">{{ message.recipient.name }} · {{ message.recipient.association }}</dd>
+              <dt class="text-gray-medium">Dato</dt>
+              <dd>{{ formatDate(message.createdAt) }}</dd>
+            </dl>
+            <p class="mt-6 whitespace-pre-wrap break-words text-base leading-7"><span v-if="rejectionIntroduction(message)" class="text-brand">{{ rejectionIntroduction(message) }}</span>{{ message.body.slice(rejectionIntroduction(message).length) }}</p>
+          </article>
+          <div v-if="!composing" class="mt-6 flex flex-wrap items-center gap-4">
+            <button v-if="latestReceived" type="button" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="openCompose(latestReceived)">Svar på besked</button>
+            <template v-for="message in selectedMessages" :key="message.id">
+              <RouterLink v-if="message.type === 'loanRejection' && message.loanId" :to="{ name: 'admin', query: { tab: 'loans', loan: message.loanId } }" class="text-brand underline">Se lånet</RouterLink>
+            </template>
+          </div>
+        </template>
         <template v-if="composing">
-          <button type="button" class="back-button mb-6 hover:underline focus-visible:outline-2 focus-visible:outline-brand" @click="backToList">← Tilbage til beskeder</button>
-          <h3 ref="formHeading" tabindex="-1" class="text-xl font-bold">{{ replying ? 'Svar på besked' : 'Ny besked' }}</h3>
+          <h3 ref="formHeading" tabindex="-1" class="text-xl font-bold" :class="{ 'mt-6': replying }">{{ replying ? 'Svar på besked' : 'Ny besked' }}</h3>
           <form class="mt-6 grid max-w-2xl gap-5" @submit.prevent="submit">
             <div class="grid gap-2">
               <label for="message-recipient" class="text-sm text-gray-medium">Modtager</label>
@@ -246,29 +267,7 @@ onMounted(load)
             </div>
           </form>
         </template>
-        <template v-else-if="selectedMessages.length">
-          <button type="button" class="back-button mb-6 hover:underline focus-visible:outline-2 focus-visible:outline-brand md:hidden" @click="backToList">← Tilbage til beskeder</button>
-          <h3 ref="detailHeading" tabindex="-1" class="break-words text-xl font-bold">{{ selectedMessages[0]?.subject }}</h3>
-          <article v-for="message in selectedMessages" :key="message.id" class="mt-6 border-b border-[#e2e0e0] pb-6" :aria-label="`Besked fra ${message.sender.name}`">
-          <h4 v-if="message.subject !== selectedMessages[0]?.subject" class="break-words font-semibold">{{ message.subject }}</h4>
-          <dl class="mt-6 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-3 border-b border-[#e2e0e0] pb-6 text-sm">
-            <dt class="text-gray-medium">Fra</dt>
-            <dd class="min-w-0 break-words"><span class="font-semibold">{{ message.sender.name }}</span><br /><span class="text-gray-medium">{{ message.sender.association }} · {{ roleNames[message.sender.role] }}</span></dd>
-            <dt class="text-gray-medium">Til</dt>
-            <dd class="min-w-0 break-words">{{ message.recipient.name }} · {{ message.recipient.association }}</dd>
-            <dt class="text-gray-medium">Dato</dt>
-            <dd>{{ formatDate(message.createdAt) }}</dd>
-          </dl>
-          <p class="mt-6 whitespace-pre-wrap break-words text-base leading-7"><span v-if="rejectionIntroduction(message)" class="text-brand">{{ rejectionIntroduction(message) }}</span>{{ message.body.slice(rejectionIntroduction(message).length) }}</p>
-          </article>
-          <div class="mt-6 flex flex-wrap items-center gap-4">
-            <button v-if="latestReceived" type="button" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="openCompose(latestReceived)">Svar på besked</button>
-            <template v-for="message in selectedMessages" :key="message.id">
-              <RouterLink v-if="message.type === 'loanRejection' && message.loanId" :to="{ name: 'admin', query: { tab: 'loans', loan: message.loanId } }" class="text-brand underline">Se lånet</RouterLink>
-            </template>
-          </div>
-        </template>
-        <p v-else class="text-gray-medium">Vælg en besked for at læse den.</p>
+        <p v-else-if="!selectedMessages.length" class="text-gray-medium">Vælg en besked for at læse den.</p>
       </div>
     </div>
   </section>

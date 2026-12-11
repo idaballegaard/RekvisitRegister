@@ -80,6 +80,12 @@ test('loan rejection is atomic, personal and handles unavailable requesters', as
     request(`/associations/current/loans/${id}`, user, { method: 'PATCH', body: JSON.stringify({ status: 'Afvist', ...extra }) })
 
   const id = await createLoan(recipient)
+  for (const user of [sender, recipient, colleague]) {
+    const response = await request(`/associations/current/loans/${id}`, user)
+    assert.equal(response.status, 200)
+    assert.equal((await response.json() as { loan: { requesterName: string | null } }).loan.requesterName, 'Test 1')
+  }
+  assert.equal((await request(`/associations/current/loans/${id}`, search)).status, 403)
   assert.equal((await decide(id, search)).status, 403)
   assert.equal((await decide(id, colleague)).status, 404)
   assert.equal((await decide(id, sender, { rejectionReason: 'x'.repeat(2001) })).status, 400)
@@ -108,12 +114,14 @@ test('loan rejection is atomic, personal and handles unavailable requesters', as
   assert.equal((await db.collection('messages').findOne({ loanId: withoutReason }))!.body, 'Din låneanmodning er blevet afvist uden en forklaring.')
   for (const requester of [undefined, new ObjectId(), sender, search]) {
     const old = await createLoan(requester)
+    assert.equal((await (await request(`/associations/current/loans/${old}`, sender)).json() as { loan: { requesterName: string | null } }).loan.requesterName, null)
     assert.deepEqual(await (await decide(old, sender, { rejectionReason: 'Desværre' })).json(), { status: 'Afvist', notificationSent: false })
     assert.equal((await db.collection('loan').findOne({ _id: old }))!.rejectionReason, 'Desværre')
     assert.equal(await db.collection('messages').countDocuments({ loanId: old }), 0)
   }
   await db.collection('users').updateOne({ _id: recipient }, { $set: { associationId: outsider } })
   const moved = await createLoan(recipient)
+  assert.equal((await (await request(`/associations/current/loans/${moved}`, sender)).json() as { loan: { requesterName: string | null } }).loan.requesterName, null)
   assert.deepEqual(await (await decide(moved)).json(), { status: 'Afvist', notificationSent: false })
   await db.collection('users').updateOne({ _id: recipient }, { $set: { associationId: borrower }, $unset: { emailVerifiedAt: '' } })
   const unverified = await createLoan(recipient)
@@ -128,6 +136,7 @@ test('loan rejection is atomic, personal and handles unavailable requesters', as
   await db.collection('users').updateOne({ _id: recipient }, { $set: { role: 'propManager' } })
   const invalid = await createLoan()
   await db.collection('loan').updateOne({ _id: invalid }, { $set: { requestedByUserId: 'invalid' } })
+  assert.equal((await request(`/associations/current/loans/${invalid}`, sender)).status, 500)
   assert.equal((await decide(invalid)).status, 500)
   assert.equal((await db.collection('loan').findOne({ _id: invalid }))!.status, 'Afventer svar')
   const missingSender = await createLoan(recipient)

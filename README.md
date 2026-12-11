@@ -50,7 +50,7 @@ Kør derefter `npm --prefix backend run bootstrap:admin` én gang. Scriptet opre
 
 Brugerens dokument indeholder `firstName`, `lastName`, `userName`, `email`, `passwordHash`, `role` og `associationId`. E-mail kan ses og opdateres på profilsiden. Adgangskoden skal være gemt som bcrypt-hash; en adgangskode indsat som almindelig tekst kan ikke bruges til login. De interne roller er `associationAdmin`, `propManager` og `searchUser`. Rolle-rettighederne er defineret i `backend/src/models/user.model.ts`.
 
-Søgebrugere kan søge i registret og se rekvisitdetaljer og foreningsoversigten, men kan ikke oprette låneanmodninger eller tilgå adminpanelet. Nye låneanmodninger gemmer brugerens id i `requestedByUserId`. Eksisterende lån uden feltet ændres ikke.
+Søgebrugere kan søge i registret og se rekvisitdetaljer og foreningsoversigten, men kan ikke oprette låneanmodninger eller tilgå adminpanelet. Nye låneanmodninger gemmer brugerens id i `requestedByUserId`. Lånedetaljerne viser anmoderens aktuelle navn, hvis kontoen stadig findes i lånerforeningen. For ældre lån eller utilgængelige konti vises navnet som ikke tilgængeligt; eksisterende lån ændres ikke.
 
 ### Foreningsansvarlig til en eksisterende forening
 

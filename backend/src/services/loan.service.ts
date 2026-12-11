@@ -1,5 +1,5 @@
 import { ObjectId, type WithId } from 'mongodb'
-import { withTransaction } from '../config/database.ts'
+import { getDatabase, withTransaction } from '../config/database.ts'
 import { LOAN_STATUSES, type AssociationLoan, type AssociationLoanDetail, type LoanDocument } from '../models/loan.model.ts'
 import type { ProjectDocument } from '../models/project.model.ts'
 import type { ProjectPropDocument } from '../models/project-prop.model.ts'
@@ -263,9 +263,26 @@ export async function getAssociationLoan(associationId: string, loanId: string):
   if (loan.rejectionReason !== undefined && typeof loan.rejectionReason !== 'string') {
     throw new AssociationLoansError('Lånets afvisningsforklaring indeholder ugyldige oplysninger.')
   }
+  if (loan.requestedByUserId !== undefined && !(loan.requestedByUserId instanceof ObjectId)) {
+    throw new AssociationLoansError('Lånets anmoder er ugyldig.')
+  }
+  let requesterName: string | null = null
+  if (loan.requestedByUserId) {
+    const requester = await getDatabase().collection<UserDocument>('users').findOne(
+      { _id: loan.requestedByUserId, associationId: loan.borrowerAssociationId },
+      { projection: { firstName: 1, lastName: 1 } },
+    )
+    if (requester) {
+      if (typeof requester.firstName !== 'string' || !requester.firstName.trim()
+        || typeof requester.lastName !== 'string' || !requester.lastName.trim()) {
+        throw new AssociationLoansError('Låneanmoderens navn indeholder ugyldige oplysninger.')
+      }
+      requesterName = `${requester.firstName.trim()} ${requester.lastName.trim()}`
+    }
+  }
   const [detail] = await mapAssociationLoans([loan], id)
   if (!detail) throw new AssociationLoansError('Lånet kunne ikke indlæses.')
-  return { ...detail, borrowerMessage: loan.borrowerMessage ?? null, rejectionReason: loan.rejectionReason ?? null }
+  return { ...detail, borrowerMessage: loan.borrowerMessage ?? null, rejectionReason: loan.rejectionReason ?? null, requesterName }
 }
 
 export async function decideAssociationLoan(

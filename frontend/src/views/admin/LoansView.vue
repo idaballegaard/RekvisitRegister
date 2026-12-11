@@ -205,6 +205,10 @@ watch(() => props.initialLoanId, (loanId, previousId) => {
             <dd class="sm:col-span-2">{{ selectedLoan.associationName }}</dd>
           </div>
           <div class="grid gap-1 border-b border-[#e2e0e0] py-4 sm:grid-cols-3">
+            <dt class="text-gray-medium">Oprettet af</dt>
+            <dd class="break-words sm:col-span-2">{{ selectedLoan.requesterName ?? 'Ikke tilgængelig' }}</dd>
+          </div>
+          <div class="grid gap-1 border-b border-[#e2e0e0] py-4 sm:grid-cols-3">
             <dt class="text-gray-medium">Periode</dt>
             <dd class="sm:col-span-2">{{ formatDate(selectedLoan.startDate) }} – {{ formatDate(selectedLoan.endDate) }}</dd>
           </div>
