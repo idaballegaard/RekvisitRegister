@@ -26,6 +26,10 @@ vi.mock('vue-router', () => ({
 vi.mock('../components/admin/props/PropProjectList.vue', () => ({
   default: { template: '<div />' },
 }))
+vi.mock('../services/message.service', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../services/message.service')>(),
+  getUnreadMessageCount: vi.fn().mockResolvedValue(0),
+}))
 
 const currentUserResponse = {
   user: {
@@ -259,7 +263,7 @@ describe('AdminView', () => {
     } else if (tab === 'loans') {
       fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ loans: [] }), { status: 200 }))
     } else if (tab === 'messages') {
-      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ messages: [] }), { status: 200 }))
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ conversations: [] }), { status: 200 }))
     }
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(AdminView)
@@ -277,7 +281,7 @@ describe('AdminView', () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ user: { ...currentUserResponse.user, role } }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ messages: [] }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ conversations: [] }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(AdminView)
     await vi.waitFor(() => expect(wrapper.find('#messages-heading').exists()).toBe(true))

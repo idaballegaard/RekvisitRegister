@@ -56,6 +56,95 @@ export async function listMessageRecipients(userId: string) {
   return [...persons.values()].sort((a, b) => a.name.localeCompare(b.name, 'da'))
 }
 
+export async function countUnreadMessages(userId: string): Promise<number> {
+  return getDatabase().collection<MessageDocument>('messages')
+    .countDocuments({ recipientId: objectId(userId), readAt: null })
+}
+
+async function findConversations(userId: ObjectId): Promise<WithId<MessageDocument>[][]> {
+  const messages = await getDatabase().collection<MessageDocument>('messages')
+    .find({ $or: [{ senderId: userId }, { recipientId: userId }] })
+    .sort({ createdAt: 1, _id: 1 }).toArray()
+  const byId = new Map(messages.map((message) => [message._id.toHexString(), message]))
+  const parent = new Map(messages.map((message) => [message._id.toHexString(), message._id.toHexString()]))
+  const root = (id: string): string => {
+    let current = id
+    while (parent.get(current) !== current) {
+      const next = parent.get(current)
+      if (!next) throw new Error('Beskedens samtale indeholder ugyldige oplysninger.')
+      current = next
+    }
+    return current
+  }
+  for (const message of messages) {
+    if (message.inReplyToId === null) continue
+    if (!(message.inReplyToId instanceof ObjectId)) throw new Error('Beskedens svarreference er ugyldig.')
+    const previous = byId.get(message.inReplyToId.toHexString())
+    if (!previous || !previous.senderId.equals(message.recipientId) || !previous.recipientId.equals(message.senderId)) {
+      throw new Error('Beskedens svarreference kunne ikke findes eller har ugyldige deltagere.')
+    }
+    const a = root(message._id.toHexString())
+    const b = root(previous._id.toHexString())
+    if (a === b) throw new Error('Beskedens samtale indeholder en cirkulær svarreference.')
+    parent.set(a, b)
+  }
+  const groups = new Map<string, WithId<MessageDocument>[]>()
+  for (const message of messages) {
+    const id = root(message._id.toHexString())
+    const group = groups.get(id) ?? []
+    group.push(message)
+    groups.set(id, group)
+  }
+  return [...groups.values()]
+}
+
+export async function listConversations(userId: string, folder: unknown) {
+  if (folder !== 'inbox' && folder !== 'sent') throw new MessageInputError('Vælg indbakke eller sendte beskeder.')
+  const id = objectId(userId)
+  const groups = (await findConversations(id)).filter((group) => group.some((message) =>
+    folder === 'inbox' ? message.recipientId.equals(id) : message.senderId.equals(id)))
+  groups.sort((a, b) => {
+    const first = a[a.length - 1]!, second = b[b.length - 1]!
+    return second.createdAt.getTime() - first.createdAt.getTime() || second._id.toHexString().localeCompare(first._id.toHexString())
+  })
+  const previews = groups.map((group) => {
+    const latest = [...group].reverse().find((message) =>
+      folder === 'inbox' ? message.recipientId.equals(id) : message.senderId.equals(id))
+    if (!latest) throw new Error('Samtalens besked i den valgte mappe blev ikke fundet.')
+    return { group, latest }
+  })
+  const serialized = await serialize(previews.map(({ latest }) => latest))
+  const byId = new Map(serialized.map((message) => [message.id, message]))
+  return previews.map(({ group, latest }) => {
+    return {
+      id: group.find((message) => message.inReplyToId === null)!._id.toHexString(),
+      latest: byId.get(latest._id.toHexString())!,
+      unreadCount: group.filter((message) => message.recipientId.equals(id) && message.readAt === null).length,
+    }
+  })
+}
+
+export async function readConversation(userId: string, messageId: string) {
+  const id = objectId(userId)
+  const requestedId = objectId(messageId)
+  const groups = await findConversations(id)
+  const group = groups.find((items) => items.some((message) => message._id.equals(requestedId)))
+  if (!group) throw new MessageNotFoundError('Samtalen blev ikke fundet.')
+  const collection = getDatabase().collection<MessageDocument>('messages')
+  const unreadIds = group.filter((message) => message.recipientId.equals(id) && message.readAt === null).map((message) => message._id)
+  if (unreadIds.length) {
+    await collection.updateMany({ _id: { $in: unreadIds }, recipientId: id, readAt: null }, { $set: { readAt: new Date() } })
+    const updated = await collection.find({ _id: { $in: unreadIds }, recipientId: id }).toArray()
+    const byId = new Map(updated.map((message) => [message._id.toHexString(), message]))
+    for (let i = 0; i < group.length; i++) {
+      const message = group[i]!
+      const replacement = byId.get(message._id.toHexString())
+      if (replacement) group[i] = replacement
+    }
+  }
+  return serialize(group)
+}
+
 export async function listMessages(userId: string, folder: unknown) {
   if (folder !== 'inbox' && folder !== 'sent') throw new MessageInputError('Vælg indbakke eller sendte beskeder.')
   const id = objectId(userId)

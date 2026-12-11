@@ -1,6 +1,6 @@
 import type { RequestHandler } from 'express'
 import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
-import { listMessageRecipients, listMessages, MessageInputError, MessageNotFoundError, readMessage, sendMessage } from '../services/message.service.ts'
+import { countUnreadMessages, listConversations, listMessageRecipients, listMessages, MessageInputError, MessageNotFoundError, readConversation, readMessage, sendMessage } from '../services/message.service.ts'
 
 function handleError(error: unknown, response: Parameters<RequestHandler>[1], next: Parameters<RequestHandler>[2]): void {
   if (error instanceof MessageInputError) {
@@ -15,6 +15,24 @@ function handleError(error: unknown, response: Parameters<RequestHandler>[1], ne
 export const getMessageRecipients: RequestHandler = async (request, response, next) => {
   try {
     response.set('Cache-Control', 'private, no-store').json({ recipients: await listMessageRecipients(getAuthenticatedUser(request).userId) })
+  } catch (error) { handleError(error, response, next) }
+}
+
+export const getUnreadMessageCount: RequestHandler = async (request, response, next) => {
+  try {
+    response.set('Cache-Control', 'private, no-store').json({ count: await countUnreadMessages(getAuthenticatedUser(request).userId) })
+  } catch (error) { handleError(error, response, next) }
+}
+
+export const getConversations: RequestHandler = async (request, response, next) => {
+  try {
+    response.set('Cache-Control', 'private, no-store').json({ conversations: await listConversations(getAuthenticatedUser(request).userId, request.query.folder) })
+  } catch (error) { handleError(error, response, next) }
+}
+
+export const getConversation: RequestHandler = async (request, response, next) => {
+  try {
+    response.set('Cache-Control', 'private, no-store').json({ messages: await readConversation(getAuthenticatedUser(request).userId, String(request.params.messageId)) })
   } catch (error) { handleError(error, response, next) }
 }
 

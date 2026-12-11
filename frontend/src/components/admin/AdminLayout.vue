@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { AdminTab } from '../../composables/admin/adminTypes'
 import { roleNames } from '../../composables/admin/roleNames'
-import { clearAuthSession, type CurrentUserProfile } from '../../services/auth.service'
+import { refreshUnreadMessagesKey } from '../../composables/admin/unreadMessages'
+import { clearAuthSession, UnauthorizedError, type CurrentUserProfile } from '../../services/auth.service'
+import { getUnreadMessageCount } from '../../services/message.service'
 
-defineProps<{
+const props = defineProps<{
   profile: CurrentUserProfile | null
   associationName?: string
   activeTab: AdminTab
@@ -12,6 +15,52 @@ defineProps<{
 }>()
 const emit = defineEmits<{ selectTab: [tab: AdminTab] }>()
 const router = useRouter()
+const unreadCount = ref<number | null>(null)
+const unreadError = ref('')
+let requestVersion = 0
+let timer: ReturnType<typeof setInterval> | undefined
+let disposed = false
+
+async function refreshUnread(): Promise<void> {
+  if (!props.profile || props.profile.role === 'searchUser') return
+  const version = ++requestVersion
+  try {
+    const count = await getUnreadMessageCount()
+    if (!disposed && version === requestVersion) {
+      unreadCount.value = count
+      unreadError.value = ''
+    }
+  } catch (error) {
+    if (disposed || version !== requestVersion) return
+    unreadCount.value = null
+    if (error instanceof UnauthorizedError) {
+      await router.replace({ name: 'login' })
+      return
+    }
+    unreadError.value = 'Antallet af ulæste beskeder kunne ikke hentes.'
+  }
+}
+provide(refreshUnreadMessagesKey, () => { void refreshUnread() })
+watch(() => props.profile?.userId, () => {
+  requestVersion++
+  unreadCount.value = null
+  unreadError.value = ''
+  if (props.profile) void refreshUnread()
+}, { immediate: true })
+
+function refreshWhenVisible(): void {
+  if (document.visibilityState === 'visible') void refreshUnread()
+}
+onMounted(() => {
+  timer = setInterval(refreshWhenVisible, 30_000)
+  document.addEventListener('visibilitychange', refreshWhenVisible)
+})
+onBeforeUnmount(() => {
+  disposed = true
+  requestVersion++
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', refreshWhenVisible)
+})
 
 async function logout(): Promise<void> {
   clearAuthSession()
@@ -124,14 +173,20 @@ async function logout(): Promise<void> {
                 ? 'border-brand font-bold text-brand'
                 : 'border-transparent text-gray-medium hover:text-brand'"
               :aria-current="activeTab === 'messages' ? 'page' : undefined"
+              :aria-label="unreadCount ? `Beskeder, ${unreadCount} ${unreadCount === 1 ? 'ulæst besked' : 'ulæste beskeder'}` : undefined"
               type="button"
               @click="emit('selectTab', 'messages')"
             >
               Beskeder
+              <span v-if="unreadCount" class="ml-2 inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-xs leading-5 font-bold text-white" aria-hidden="true">{{ unreadCount }}</span>
             </button>
           </li>
         </ul>
       </nav>
+      <p v-if="unreadError" class="mt-3 text-sm text-brand" role="status">
+        {{ unreadError }}
+        <button type="button" class="underline" @click="refreshUnread">Prøv igen</button>
+      </p>
 
       <slot />
 

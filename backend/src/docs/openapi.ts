@@ -7,6 +7,48 @@ export const openApiDocument = {
   },
   servers: [{ url: '/', description: 'Samme server som Swagger UI' }],
   paths: {
+    '/messages/conversations': {
+      get: {
+        summary: 'Hent personlige samtaler',
+        description: 'Grupperer beskeder via deres svarreferencer, ikke efter emne. Kun samtaler med beskeder i den valgte mappe vises.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'folder', in: 'query', required: true, schema: { type: 'string', enum: ['inbox', 'sent'] } }],
+        responses: {
+          '200': { description: 'Samtaler med rod-id, seneste besked i den valgte mappe og antal ulæste indgående beskeder.' },
+          '400': { description: 'Ugyldig mappe.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+    },
+    '/messages/conversations/{messageId}': {
+      get: {
+        summary: 'Åbn en personlig samtale',
+        description: 'Returnerer samtalens beskeder i kronologisk rækkefølge og markerer brugerens ulæste indgående beskeder som læst.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'messageId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Samtalens beskeder.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+          '404': { description: 'Samtalen findes ikke eller er ikke tilgængelig.' },
+        },
+      },
+    },
+    '/messages/unread-count': {
+      get: {
+        summary: 'Hent antal ulæste personlige beskeder',
+        description: 'Tæller kun den indloggede brugers ulæste indgående beskeder.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Antal ulæste beskeder.', content: { 'application/json': { schema: {
+            type: 'object', required: ['count'], properties: { count: { type: 'integer', minimum: 0 } },
+          } } } },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+    },
     '/messages/recipients': {
       get: {
         summary: 'Hent mulige personlige beskedmodtagere',

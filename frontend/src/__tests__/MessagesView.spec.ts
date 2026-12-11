@@ -8,7 +8,9 @@ const { list, read, recipients, send, UncertainError } = vi.hoisted(() => ({
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
 vi.mock('../services/message.service', () => ({
-  getMessages: list, getMessage: read, getMessageRecipients: recipients, sendMessage: send,
+  getConversations: async (folder: string) => (await list(folder)).map((item: typeof message) => ({ id: item.id, latest: item, unreadCount: item.readAt ? 0 : 1 })),
+  getConversation: async (id: string) => [await read(id)],
+  getMessageRecipients: recipients, sendMessage: send,
   MessageSendUncertainError: UncertainError,
 }))
 const sender = { id: 'a'.repeat(24), name: 'Anna', association: 'Teater', role: 'propManager' }
@@ -24,7 +26,7 @@ describe('messages', () => {
   })
 
   it('loads inbox, opens messages and switches to sent', async () => {
-    const wrapper = mount(MessagesView)
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
     await flushPromises()
     expect(list).toHaveBeenCalledWith('inbox')
     expect(wrapper.text()).toContain('Ulæst')
@@ -38,8 +40,50 @@ describe('messages', () => {
     expect(list).toHaveBeenLastCalledWith('sent')
   })
 
+  it.each([
+    ['Din låneanmodning er blevet afvist.\n\nForklaring:\nOptaget', 'Din låneanmodning er blevet afvist.'],
+    ['Din låneanmodning er blevet afvist uden en forklaring.', 'Din låneanmodning er blevet afvist uden en forklaring.'],
+  ])('highlights only the rejection notice', async (body, introduction) => {
+    const rejection = { ...message, type: 'loanRejection', loanId: 'd'.repeat(24), body }
+    list.mockResolvedValue([rejection])
+    read.mockResolvedValue(rejection)
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id }, global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    await wrapper.get('li button').trigger('click')
+    await flushPromises()
+    const paragraph = wrapper.get('p.whitespace-pre-wrap')
+    expect(paragraph.get('span.text-brand').text()).toBe(introduction)
+    expect(paragraph.element.textContent).toBe(body)
+  })
+
+  it('does not highlight or change ordinary and unrecognized messages', async () => {
+    for (const type of ['message', 'loanRejection']) {
+      const body = 'Din låneanmodning er blevet afvist.\n\nEn personlig tekst'
+      const item = { ...message, type, body }
+      list.mockResolvedValue([item])
+      read.mockResolvedValue(item)
+      const wrapper = mount(MessagesView, { props: { userId: recipient.id }, global: { stubs: { RouterLink: true } } })
+      await flushPromises()
+      await wrapper.get('li button').trigger('click')
+      await flushPromises()
+      const paragraph = wrapper.get('p.whitespace-pre-wrap')
+      expect(paragraph.element.textContent).toBe(body)
+      expect(paragraph.find('span.text-brand').exists()).toBe(type === 'loanRejection')
+      wrapper.unmount()
+    }
+    const legacy = { ...message, type: 'loanRejection', body: 'En ældre afvisning' }
+    list.mockResolvedValue([legacy])
+    read.mockResolvedValue(legacy)
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id }, global: { stubs: { RouterLink: true } } })
+    await flushPromises()
+    await wrapper.get('li button').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('p.whitespace-pre-wrap').text()).toBe(legacy.body)
+    expect(wrapper.find('p.whitespace-pre-wrap span.text-brand').exists()).toBe(false)
+  })
+
   it('sends a reply with the original id', async () => {
-    const wrapper = mount(MessagesView)
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
     await flushPromises()
     await wrapper.get('li button').trigger('click')
     await flushPromises()
@@ -58,7 +102,7 @@ describe('messages', () => {
 
   it('shows loading errors rather than an empty inbox', async () => {
     list.mockRejectedValue(new Error('Netværksfejl'))
-    const wrapper = mount(MessagesView)
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('Netværksfejl')
     expect(wrapper.text()).not.toContain('Ingen beskeder i denne mappe.')
@@ -66,7 +110,7 @@ describe('messages', () => {
 
   it('prevents resending when delivery is uncertain', async () => {
     send.mockRejectedValue(new UncertainError('Kontrollér Sendte, før du prøver igen.'))
-    const wrapper = mount(MessagesView)
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
     await flushPromises()
     await wrapper.findAll('button').find((button) => button.text() === '+ Ny besked')!.trigger('click')
     await flushPromises()
@@ -84,7 +128,7 @@ describe('messages', () => {
 
   it('allows retrying when recipients cannot be loaded', async () => {
     recipients.mockRejectedValueOnce(new Error('Netværksfejl'))
-    const wrapper = mount(MessagesView)
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
     await flushPromises()
     await wrapper.findAll('button').find((button) => button.text() === '+ Ny besked')!.trigger('click')
     await flushPromises()

@@ -19,6 +19,11 @@ export interface Message {
   loanId: string | null
   inReplyToId: string | null
 }
+export interface Conversation {
+  id: string
+  latest: Message
+  unreadCount: number
+}
 
 export class MessageSendUncertainError extends Error {
   constructor() {
@@ -88,9 +93,39 @@ export async function getMessageRecipients(): Promise<MessagePerson[]> {
   return result.recipients
 }
 
+export async function getUnreadMessageCount(): Promise<number> {
+  const result = await request('/unread-count')
+  if (!result || typeof result !== 'object' || !('count' in result)
+    || typeof result.count !== 'number' || !Number.isSafeInteger(result.count) || result.count < 0) {
+    throw new Error('Serveren returnerede et ugyldigt antal ulæste beskeder.')
+  }
+  return result.count
+}
+
 export async function getMessages(folder: 'inbox' | 'sent'): Promise<Message[]> {
   const result = await request(`?folder=${folder}`)
   if (!result || typeof result !== 'object' || !('messages' in result) || !Array.isArray(result.messages) || !result.messages.every(isMessage)) throw new Error('Serveren returnerede ugyldige beskeder.')
+  return result.messages
+}
+
+export async function getConversations(folder: 'inbox' | 'sent'): Promise<Conversation[]> {
+  const result = await request(`/conversations?folder=${folder}`)
+  if (!result || typeof result !== 'object' || !('conversations' in result) || !Array.isArray(result.conversations)
+    || !result.conversations.every((item: unknown) => typeof item === 'object' && item !== null
+      && 'id' in item && typeof item.id === 'string' && /^[a-f\d]{24}$/i.test(item.id)
+      && 'latest' in item && isMessage(item.latest)
+      && 'unreadCount' in item && typeof item.unreadCount === 'number' && Number.isSafeInteger(item.unreadCount) && item.unreadCount >= 0)) {
+    throw new Error('Serveren returnerede ugyldige samtaler.')
+  }
+  return result.conversations
+}
+
+export async function getConversation(id: string): Promise<Message[]> {
+  const result = await request(`/conversations/${encodeURIComponent(id)}`)
+  if (!result || typeof result !== 'object' || !('messages' in result) || !Array.isArray(result.messages)
+    || result.messages.length === 0 || !result.messages.every(isMessage)) {
+    throw new Error('Serveren returnerede en ugyldig samtale.')
+  }
   return result.messages
 }
 

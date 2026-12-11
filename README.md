@@ -145,7 +145,15 @@ brugere med en af de to roller på tværs af foreninger, også hvis e-mailadress
 ikke er bekræftet. Beskeder gemmes i MongoDB-collectionen
 `messages` og kan kun hentes af afsenderen og modtageren. En besked markeres som
 læst, når modtageren åbner den. Emner må højst være 120 tegn og beskedtekster
-højst 5000 tegn. Ved afvisning af en låneanmodning kan ejerforeningen skrive en
+højst 5000 tegn. Fanen Beskeder viser antallet af ulæste indgående beskeder;
+antallet opdateres ved læsning, når siden bliver aktiv og hvert 30. sekund,
+mens adminpanelet er åbent. Ingen markering vises, når antallet er nul.
+Svar samles med den oprindelige besked i en samtale i både Indbakke og Sendte.
+Separate beskeder med samme emne samles ikke. Når en samtale åbnes, markeres
+brugerens ulæste indgående beskeder i samtalen som læst.
+I oversigten viser Indbakke den senest modtagne besked i hver samtale, mens
+Sendte viser den senest sendte. Den åbne samtale vises fortsat kronologisk.
+Ved afvisning af en låneanmodning kan ejerforeningen skrive en
 valgfri forklaring på højst 2000 tegn. Forklaringen vises på lånet for brugere
 med adgang til det. Anmoderen får en personlig besked med et link til lånet,
 hvis kontoen stadig har adgang til beskeder og tilhører

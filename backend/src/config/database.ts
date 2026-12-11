@@ -79,6 +79,10 @@ export async function connectToDatabase(): Promise<Db> {
       { name: 'messages_by_recipient_and_date' },
     )
     await database.collection('messages').createIndex(
+      { recipientId: 1, readAt: 1 },
+      { name: 'messages_by_recipient_and_read_status' },
+    )
+    await database.collection('messages').createIndex(
       { senderId: 1, createdAt: -1, _id: -1 },
       { name: 'messages_by_sender_and_date' },
     )

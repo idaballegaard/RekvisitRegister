@@ -65,22 +65,41 @@ test('messages are personal, readable only by participants and only recipients m
   })
   assert.equal((await fetch(`${base}/messages?folder=inbox`)).status, 401)
   assert.equal((await request('/messages?folder=inbox', search)).status, 403)
+  assert.equal((await fetch(`${base}/messages/unread-count`)).status, 401)
+  assert.equal((await request('/messages/unread-count', search)).status, 403)
+  const count = async (user: ObjectId) => {
+    const response = await request('/messages/unread-count', user)
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/)
+    return (await response.json() as { count: number }).count
+  }
+  assert.equal(await count(b), 0)
   const recipients = await (await request('/messages/recipients', a)).json() as { recipients: Array<{ id: string }> }
   assert.deepEqual(recipients.recipients.map((item) => item.id).sort(), [b.toHexString(), c.toHexString()].sort())
   const sent = await request('/messages', a, { method: 'POST', body: JSON.stringify({ recipientId: b.toHexString(), subject: 'Hej', body: 'En besked' }) })
   assert.equal(sent.status, 201)
   const { message } = await sent.json() as { message: { id: string, readAt: string | null } }
   assert.equal(message.readAt, null)
+  assert.equal(await count(b), 1)
+  assert.equal(await count(a), 0)
+  assert.equal(await count(c), 0)
   const unauthorized = await request(`/messages/${message.id}`, c)
   assert.equal(unauthorized.status, 404)
   assert.equal((await request(`/messages/${new ObjectId().toHexString()}`, c)).status, 404)
   assert.equal((await request(`/messages/${message.id}`, search)).status, 403)
   assert.deepEqual((await (await request('/messages?folder=inbox', c)).json() as { messages: unknown[] }).messages, [])
   assert.equal((await (await request(`/messages/${message.id}`, a)).json() as { message: { readAt: null } }).message.readAt, null)
+  assert.equal(await count(b), 1)
+  const secondResponse = await request('/messages', a, { method: 'POST', body: JSON.stringify({ recipientId: b.toHexString(), subject: 'En til', body: 'Hej igen' }) })
+  const second = await secondResponse.json() as { message: { id: string } }
+  assert.equal(await count(b), 2)
   const read = await (await request(`/messages/${message.id}`, b)).json() as { message: { readAt: string } }
   assert.ok(read.message.readAt)
+  assert.equal(await count(b), 1)
+  await request(`/messages/${second.message.id}`, b)
+  assert.equal(await count(b), 0)
   assert.equal((await (await request(`/messages/${message.id}`, b)).json() as { message: { readAt: string } }).message.readAt, read.message.readAt)
-  assert.equal((await (await request('/messages?folder=sent', a)).json() as { messages: unknown[] }).messages.length, 1)
+  assert.equal((await (await request('/messages?folder=sent', a)).json() as { messages: unknown[] }).messages.length, 2)
   const reply = await request('/messages', b, { method: 'POST', body: JSON.stringify({ recipientId: a.toHexString(), subject: 'Sv: Hej', body: 'Svar', inReplyToId: message.id }) })
   assert.equal(reply.status, 201)
   assert.equal((await request('/messages', c, { method: 'POST', body: JSON.stringify({ recipientId: a.toHexString(), subject: 'Sv', body: 'Svar', inReplyToId: message.id }) })).status, 400)
@@ -92,10 +111,48 @@ test('messages are personal, readable only by participants and only recipients m
   const updatedRecipients = await (await request('/messages/recipients', a)).json() as { recipients: Array<{ id: string }> }
   assert.deepEqual(updatedRecipients.recipients.map((item) => item.id).sort(), [b.toHexString(), c.toHexString()].sort())
   assert.equal((await request('/messages', a, { method: 'POST', body: JSON.stringify({ recipientId: c.toHexString(), subject: 'Hej', body: 'Hej' }) })).status, 201)
+  assert.equal(await count(c), 1)
   assert.equal((await (await request('/messages?folder=inbox', c)).json() as { messages: unknown[] }).messages.length, 1)
   await getDatabase().collection('users').updateOne({ _id: b }, { $unset: { emailVerifiedAt: '' } })
   const crossAssociation = await request('/messages', a, { method: 'POST', body: JSON.stringify({ recipientId: b.toHexString(), subject: 'Hej igen', body: 'Hej' }) })
   assert.equal(crossAssociation.status, 201)
   const bothUnverified = await (await request('/messages/recipients', a)).json() as { recipients: Array<{ id: string }> }
   assert.deepEqual(bothUnverified.recipients.map((item) => item.id).sort(), [b.toHexString(), c.toHexString()].sort())
+})
+
+test('conversations group linked replies, protect participants and mark only incoming messages read', async () => {
+  const request = (path: string, id: ObjectId, init: RequestInit = {}) => fetch(`${base}${path}`, {
+    ...init, headers: { Authorization: `Bearer ${tokens[id.toHexString()]}`, 'Content-Type': 'application/json' },
+  })
+  const send = async (from: ObjectId, to: ObjectId, body: string, inReplyToId?: string) => {
+    const response = await request('/messages', from, { method: 'POST', body: JSON.stringify({ recipientId: to.toHexString(), subject: 'Samme emne', body, ...(inReplyToId ? { inReplyToId } : {}) }) })
+    assert.equal(response.status, 201)
+    return (await response.json() as { message: { id: string } }).message.id
+  }
+  const initial = await send(a, b, 'Første')
+  const reply = await send(b, a, 'Svar', initial)
+  const next = await send(a, b, 'Svar igen', reply)
+  const branch = await send(a, b, 'Et andet svar', reply)
+  const unrelated = await send(a, b, 'Samme emne, anden samtale')
+  assert.equal((await request(`/messages/conversations/${initial}`, c)).status, 404)
+  assert.equal((await request('/messages/conversations?folder=inbox', search)).status, 403)
+  const inbox = await (await request('/messages/conversations?folder=inbox', b)).json() as { conversations: Array<{ id: string, unreadCount: number, latest: { id: string, body: string } }> }
+  const thread = inbox.conversations.find((item) => item.id === initial)
+  assert.equal(thread?.unreadCount, 3)
+  assert.equal(thread?.latest.id, branch)
+  assert.equal(thread?.latest.body, 'Et andet svar')
+  assert.ok(inbox.conversations.some((item) => item.id === unrelated))
+  const response = await request(`/messages/conversations/${reply}`, b)
+  assert.equal(response.status, 200)
+  const conversation = await response.json() as { messages: Array<{ id: string, readAt: string | null }> }
+  assert.deepEqual(conversation.messages.map((item) => item.id), [initial, reply, next, branch])
+  assert.ok(conversation.messages[0]?.readAt)
+  assert.equal(conversation.messages[1]?.readAt, null)
+  assert.ok(conversation.messages[2]?.readAt)
+  assert.ok(conversation.messages[3]?.readAt)
+  const after = await (await request('/messages/conversations?folder=inbox', b)).json() as { conversations: Array<{ id: string, unreadCount: number }> }
+  assert.equal(after.conversations.find((item) => item.id === initial)?.unreadCount, 0)
+  const sent = await (await request('/messages/conversations?folder=sent', b)).json() as { conversations: Array<{ id: string, latest: { id: string, body: string } }> }
+  assert.equal(sent.conversations.find((item) => item.id === initial)?.latest.id, reply)
+  assert.equal(sent.conversations.find((item) => item.id === initial)?.latest.body, 'Svar')
 })

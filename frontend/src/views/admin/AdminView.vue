@@ -122,7 +122,7 @@ onMounted(async () => {
     <LoansView v-if="profile && activeTab === 'loans'" :can-manage-decisions="profile.role === 'associationAdmin'"
       :initial-loan-id="typeof route.query.loan === 'string' ? route.query.loan : undefined" />
     <ProjectsView v-if="profile && activeTab === 'projects'" :association-name="profile.associationName" />
-    <MessagesView v-if="profile && activeTab === 'messages'" />
+    <MessagesView v-if="profile && activeTab === 'messages'" :user-id="profile.userId" />
 
     <UsersView
       v-if="profile?.role === 'associationAdmin' && activeTab === 'users'"
