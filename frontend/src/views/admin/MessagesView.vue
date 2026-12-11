@@ -245,6 +245,7 @@ onMounted(load)
             <dd>{{ formatDate(selectedMessage.createdAt) }}</dd>
           </dl>
           <p class="mt-6 whitespace-pre-wrap break-words text-base leading-7">{{ selectedMessage.body }}</p>
+          <RouterLink v-if="selectedMessage.type === 'loanRejection' && selectedMessage.loanId" :to="{ name: 'admin', query: { tab: 'loans', loan: selectedMessage.loanId } }" class="mt-4 inline-block text-brand underline">Se lånet</RouterLink>
           <button v-if="mailbox === 'inbox'" type="button" class="action-button mt-6 rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="openCompose(selectedMessage)">Svar på besked</button>
         </template>
         <p v-else class="text-gray-medium">Vælg en besked for at læse den.</p>

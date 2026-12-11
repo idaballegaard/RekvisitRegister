@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   decideCurrentAssociationLoan,
@@ -18,7 +18,7 @@ import PropImage from '../../components/PropImage.vue'
 
 type LoanType = 'Lån' | 'Udlån'
 
-defineProps<{ canManageDecisions: boolean }>()
+const props = defineProps<{ canManageDecisions: boolean, initialLoanId?: string }>()
 
 const router = useRouter()
 const loans = ref<AssociationLoan[]>([])
@@ -37,6 +37,8 @@ const detailError = ref('')
 const decisionError = ref('')
 const decisionSuccess = ref('')
 const isDeciding = ref(false)
+const isRejecting = ref(false)
+const rejectionReason = ref('')
 let detailRequest = 0
 const projectOptions = computed(() => {
   const labels = projects.value.map((project) => `${project.name} (${formatProjectDate(project.startDate)} – ${formatProjectDate(project.endDate)}, ${project.status.toLowerCase()})`)
@@ -94,6 +96,8 @@ async function loadLoans(): Promise<void> {
 }
 
 async function openLoan(loanId: string): Promise<void> {
+  isRejecting.value = false
+  rejectionReason.value = ''
   selectedLoanId.value = loanId
   selectedLoan.value = null
   detailError.value = ''
@@ -123,6 +127,11 @@ function backToLoans(): void {
   detailRequest++
   selectedLoanId.value = null
   selectedLoan.value = null
+  isRejecting.value = false
+  rejectionReason.value = ''
+  if (router.currentRoute?.value.query.loan) {
+    void router.replace({ query: { ...router.currentRoute.value.query, loan: undefined } })
+  }
 }
 
 async function decideLoan(decision: LoanDecision): Promise<void> {
@@ -132,12 +141,13 @@ async function decideLoan(decision: LoanDecision): Promise<void> {
   decisionError.value = ''
   decisionSuccess.value = ''
   try {
-    await decideCurrentAssociationLoan(loan.id, decision)
+    const result = await decideCurrentAssociationLoan(loan.id, decision, decision === 'Afvist' ? rejectionReason.value : undefined)
     loan.status = decision
+    if (decision === 'Afvist') loan.rejectionReason = rejectionReason.value.trim()
     loans.value = loans.value.map((entry) => entry.id === loan.id ? { ...entry, status: decision } : entry)
     decisionSuccess.value = decision === 'Godkendt'
       ? 'Lånet er godkendt.'
-      : decision === 'Afvist' ? 'Lånet er afvist.'
+      : decision === 'Afvist' ? (result.notificationSent ? 'Lånet er afvist, og anmoderen har fået en besked.' : 'Lånet er afvist. Der blev ikke sendt en personlig besked, fordi anmoderen ikke er tilgængelig.')
         : decision === 'Afleveret' ? 'Lånet er markeret som afleveret.' : 'Lånet er annulleret.'
   } catch (error) {
     if (error instanceof UnauthorizedError) {
@@ -156,7 +166,14 @@ function formatDate(date: string): string {
   }).format(new Date(`${date}T00:00:00.000Z`))
 }
 
-onMounted(loadLoans)
+onMounted(() => {
+  void loadLoans()
+  if (props.initialLoanId) void openLoan(props.initialLoanId)
+})
+watch(() => props.initialLoanId, (loanId, previousId) => {
+  if (loanId && loanId !== selectedLoanId.value) void openLoan(loanId)
+  else if (!loanId && previousId && selectedLoanId.value === previousId) backToLoans()
+})
 </script>
 
 <template>
@@ -199,6 +216,10 @@ onMounted(loadLoans)
             <dt class="text-gray-medium">Besked fra låner</dt>
             <dd class="whitespace-pre-wrap break-words sm:col-span-2">{{ selectedLoan.borrowerMessage?.trim() ? selectedLoan.borrowerMessage : 'Ingen besked' }}</dd>
           </div>
+          <div v-if="selectedLoan.status === 'Afvist'" class="grid gap-1 border-b border-[#e2e0e0] py-4 sm:grid-cols-3">
+            <dt class="text-gray-medium">Forklaring på afvisning</dt>
+            <dd class="whitespace-pre-wrap break-words sm:col-span-2">{{ selectedLoan.rejectionReason?.trim() || 'Ingen forklaring' }}</dd>
+          </div>
         </dl>
         <p v-if="decisionSuccess" class="mt-5 text-base" role="status">{{ decisionSuccess }}</p>
         <div v-if="decisionError" class="mt-5 text-brand" role="alert">
@@ -209,8 +230,17 @@ onMounted(loadLoans)
           <button type="button" :disabled="isDeciding" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Godkendt')">
             {{ isDeciding ? 'Behandler…' : 'Godkend' }}
           </button>
-          <button type="button" :disabled="isDeciding" class="action-button rounded border border-brand font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afvist')">Afvis</button>
+          <button type="button" :disabled="isDeciding" class="action-button rounded border border-brand font-semibold text-brand hover:bg-[#f5eded] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="isRejecting = true">Afvis</button>
         </div>
+        <form v-if="isRejecting && selectedLoan.status === 'Afventer svar'" class="mt-5 grid max-w-xl gap-3" @submit.prevent="decideLoan('Afvist')">
+          <label for="rejection-reason" class="font-semibold">Forklaring på afvisning <span class="font-normal text-gray-medium">(valgfrit)</span></label>
+          <textarea id="rejection-reason" v-model="rejectionReason" maxlength="2000" rows="4" :disabled="isDeciding" class="rounded border border-gray-light p-3 focus-visible:outline-2 focus-visible:outline-brand"></textarea>
+          <p class="text-sm text-gray-medium">Anmoderen får en personlig besked, hvis kontoen er tilgængelig. Forklaringen vises også på lånet.</p>
+          <div class="flex flex-wrap gap-3">
+            <button type="submit" :disabled="isDeciding" class="action-button rounded bg-brand font-semibold text-white disabled:opacity-50">Bekræft afvisning</button>
+            <button type="button" :disabled="isDeciding" class="action-button text-brand underline" @click="isRejecting = false">Annuller</button>
+          </div>
+        </form>
         <div v-if="selectedLoan.type === 'loan' && (selectedLoan.status === 'Afventer svar' || selectedLoan.status === 'Godkendt')" class="mt-6 flex flex-wrap gap-3">
           <button v-if="canManageDecisions && selectedLoan.status === 'Godkendt'" type="button" :disabled="isDeciding" class="action-button rounded bg-brand font-semibold text-white hover:bg-[#7d0202] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" @click="decideLoan('Afleveret')">
             {{ isDeciding ? 'Behandler…' : 'Markér som afleveret' }}

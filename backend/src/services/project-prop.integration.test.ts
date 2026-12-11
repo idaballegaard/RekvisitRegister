@@ -580,7 +580,7 @@ test('one project loan is active at a time and ended requests can be retried', a
       assert.equal(rejected.length, 1)
       assert.ok(rejected[0]?.reason instanceof LoanRequestConflictError)
       const first = fulfilled[0]!.value
-      await decideAssociationLoan(other.toHexString(), first.id, 'Afvist')
+      await decideAssociationLoan(other.toHexString(), first.id, 'Afvist', userId)
       const listed = async () => (await (await get(projectId, admin)).json() as { props: Array<{ loan: { id: string, status: string } }> }).props[0]!.loan
       assert.deepEqual(await listed(), { id: first.id, status: 'Afvist', startDate: first.startDate, endDate: first.endDate })
       const second = await request('2099-09-01')

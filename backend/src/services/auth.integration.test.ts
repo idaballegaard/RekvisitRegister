@@ -979,14 +979,14 @@ describe('auth endpoints with MongoDB', () => {
     const ownerResponse = await fetchLoans(await makeToken(ownerId, ROLES.ASSOCIATION_ADMIN))
     assert.equal(ownerResponse.status, 200)
     assert.deepEqual(await ownerResponse.json(), { loans: [{
-      id: loanId.toHexString(), type: 'lending', propName: 'Lånestol',
+      id: loanId.toHexString(), type: 'lending', propName: 'Lånestol', propId: propId.toHexString(),
       associationName: 'Borrower theatre', startDate: '2026-12-01', endDate: '2026-12-10',
       status: 'Afventer svar',
     }] })
     const borrowerResponse = await fetchLoans(await makeToken(borrowerId, ROLES.ASSOCIATION_ADMIN))
     assert.equal(borrowerResponse.status, 200)
     assert.deepEqual(await borrowerResponse.json(), { loans: [{
-      id: loanId.toHexString(), type: 'loan', propName: 'Lånestol',
+      id: loanId.toHexString(), type: 'loan', propName: 'Lånestol', propId: propId.toHexString(),
       associationName: 'Owner theatre', startDate: '2026-12-01', endDate: '2026-12-10',
       status: 'Afventer svar',
     }] })
@@ -1002,16 +1002,16 @@ describe('auth endpoints with MongoDB', () => {
     const ownerDetail = await fetchDetail(ownerToken)
     assert.equal(ownerDetail.status, 200)
     assert.deepEqual(await ownerDetail.json(), { loan: {
-      id: loanId.toHexString(), type: 'lending', propName: 'Lånestol',
+      id: loanId.toHexString(), type: 'lending', propName: 'Lånestol', propId: propId.toHexString(),
       associationName: 'Borrower theatre', startDate: '2026-12-01', endDate: '2026-12-10',
-      status: 'Afventer svar', borrowerMessage: 'Private message',
+      status: 'Afventer svar', borrowerMessage: 'Private message', rejectionReason: null,
     } })
     const borrowerDetail = await fetchDetail(await makeToken(borrowerId, ROLES.ASSOCIATION_ADMIN))
     assert.equal(borrowerDetail.status, 200)
     assert.deepEqual(await borrowerDetail.json(), { loan: {
-      id: loanId.toHexString(), type: 'loan', propName: 'Lånestol',
+      id: loanId.toHexString(), type: 'loan', propName: 'Lånestol', propId: propId.toHexString(),
       associationName: 'Owner theatre', startDate: '2026-12-01', endDate: '2026-12-10',
-      status: 'Afventer svar', borrowerMessage: 'Private message',
+      status: 'Afventer svar', borrowerMessage: 'Private message', rejectionReason: null,
     } })
     assert.equal((await fetchDetail(await makeToken(outsiderId, ROLES.ASSOCIATION_ADMIN))).status, 404)
     assert.equal((await fetchDetail(ownerToken, new ObjectId().toHexString())).status, 404)

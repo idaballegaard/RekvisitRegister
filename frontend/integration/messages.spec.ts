@@ -80,3 +80,48 @@ test('sends and reads private messages between two users', async ({ browser }) =
     await outsiderContext.close()
   }
 })
+
+test('rejects a loan and opens the linked loan from a personal message on mobile', async ({ browser }) => {
+  const ownerContext = await browser.newContext()
+  const borrowerContext = await browser.newContext({ viewport: { width: 320, height: 812 } })
+  try {
+    const owner = await ownerContext.newPage()
+    const borrower = await borrowerContext.newPage()
+    await login(borrower, 'journey.borrower')
+    const created = await borrower.evaluate(async (propId) => {
+      const response = await fetch(`/api/props/${propId}/loans`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessionStorage.getItem('rekvisit-register.access-token')}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ startDate: '2099-01-01', endDate: '2099-01-02' }),
+      })
+      return { status: response.status, body: await response.json() }
+    }, backend.propId)
+    expect(created.status).toBe(201)
+
+    await login(owner, 'journey.owner')
+    await owner.goto(`${baseUrl}/admin?tab=loans`)
+    await owner.getByRole('button', { name: 'Udlån', exact: true }).click()
+    await owner.getByRole('button', { name: 'Se lån for Rejsens træstol' }).click()
+    await owner.getByRole('button', { name: 'Afvis', exact: true }).click()
+    await owner.getByLabel('Forklaring på afvisning').fill('Rekvisitten er ikke tilgængelig.')
+    await owner.getByRole('button', { name: 'Bekræft afvisning' }).click()
+    await expect(owner.getByRole('status')).toContainText('anmoderen har fået en besked')
+
+    await borrower.reload()
+    const inbox = borrower.getByRole('list', { name: 'Beskeder i indbakken' })
+    await inbox.getByRole('button', { name: /Låneanmodning afvist/ }).click()
+    await expect(borrower.getByRole('paragraph').filter({ hasText: 'Rekvisitten er ikke tilgængelig.' })).toBeVisible()
+    await borrower.getByRole('link', { name: 'Se lånet' }).click()
+    await expect(borrower.getByRole('heading', { name: 'Lånedetaljer' })).toBeVisible()
+    await expect(borrower.getByText('Rekvisitten er ikke tilgængelig.')).toBeVisible()
+    await borrower.reload()
+    await expect(borrower.getByRole('heading', { name: 'Lånedetaljer' })).toBeVisible()
+    await expect(borrower.getByText('Rekvisitten er ikke tilgængelig.')).toBeVisible()
+    expect(await borrower.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    await borrower.goBack()
+    await expect(borrower.getByRole('heading', { name: 'Beskeder' })).toBeVisible()
+  } finally {
+    await ownerContext.close()
+    await borrowerContext.close()
+  }
+})

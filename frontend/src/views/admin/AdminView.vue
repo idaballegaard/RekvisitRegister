@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AdminLayout from '../../components/admin/AdminLayout.vue'
 import { roleNames } from '../../composables/admin/roleNames'
@@ -46,6 +46,7 @@ function openLoansTab(): void {
 }
 
 function selectTab(tab: AdminTab): void {
+  if (route.query.loan) void router.replace({ query: { ...route.query, loan: undefined } })
   if (tab === 'general') openGeneralTab()
   else if (tab === 'props') void openPropsTab()
   else if (tab === 'users') void openUsersTab()
@@ -53,6 +54,12 @@ function selectTab(tab: AdminTab): void {
   else if (tab === 'projects' && (profile.value?.role === 'associationAdmin' || profile.value?.role === 'propManager')) activeTab.value = 'projects'
   else if (tab === 'messages' && (profile.value?.role === 'associationAdmin' || profile.value?.role === 'propManager')) activeTab.value = 'messages'
 }
+
+watch(() => [route.query.tab, route.query.loan], ([tab, loan], [previousTab, previousLoan]) => {
+  if (!profile.value || !association.value) return
+  if (tab === 'loans' && (tab !== previousTab || (loan && loan !== previousLoan))) openLoansTab()
+  else if (tab === 'messages' && tab !== previousTab) activeTab.value = 'messages'
+})
 
 onMounted(async () => {
   try {
@@ -112,7 +119,8 @@ onMounted(async () => {
       :association="association"
     />
 
-    <LoansView v-if="profile && activeTab === 'loans'" :can-manage-decisions="profile.role === 'associationAdmin'" />
+    <LoansView v-if="profile && activeTab === 'loans'" :can-manage-decisions="profile.role === 'associationAdmin'"
+      :initial-loan-id="typeof route.query.loan === 'string' ? route.query.loan : undefined" />
     <ProjectsView v-if="profile && activeTab === 'projects'" :association-name="profile.associationName" />
     <MessagesView v-if="profile && activeTab === 'messages'" />
 

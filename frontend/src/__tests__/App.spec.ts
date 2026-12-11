@@ -1827,7 +1827,7 @@ describe('AdminView', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ loans }), { status: 200 }))
     for (const loan of loans) {
-      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...loan, borrowerMessage: null } }), { status: 200 }))
+      fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...loan, borrowerMessage: null, rejectionReason: null } }), { status: 200 }))
     }
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(AdminView)
@@ -1854,8 +1854,8 @@ describe('AdminView', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(currentUserResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ loans: [borrowed, lent] }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...borrowed, borrowerMessage: 'En besked' } }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...lent, borrowerMessage: null } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...borrowed, borrowerMessage: 'En besked', rejectionReason: null } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...lent, borrowerMessage: null, rejectionReason: null } }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     routeState.query.tab = 'loans'
     const wrapper = mount(AdminView)
@@ -1884,9 +1884,10 @@ describe('AdminView', () => {
   })
 
   it.each([
-    ['Godkend', 'Godkendt', 'Lånet er godkendt.'],
-    ['Afvis', 'Afvist', 'Lånet er afvist.'],
-  ] as const)('allows the owner to choose %s and updates the overview', async (action, status, message) => {
+    ['Godkend', 'Godkendt', 'Lånet er godkendt.', '', true],
+    ['Afvis', 'Afvist', 'anmoderen har fået en besked', 'Optaget', true],
+    ['Afvis', 'Afvist', 'Der blev ikke sendt en personlig besked', '', false],
+  ] as const)('allows the owner to choose %s and updates the overview', async (action, status, message, reason, notificationSent) => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = 'loans'
     const loan = { id: 'bbbbbbbbbbbbbbbbbbbbbbbb', type: 'lending', propName: 'Radio', associationName: 'Lånerforening', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Afventer svar' }
@@ -1894,8 +1895,8 @@ describe('AdminView', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(currentUserResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ loans: [loan] }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...loan, borrowerMessage: null } }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ status }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...loan, borrowerMessage: null, rejectionReason: null } }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ status, ...(status === 'Afvist' ? { notificationSent } : {}) }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(AdminView)
     await vi.waitFor(() => expect(wrapper.text()).toContain('Foreningen har ingen lån.'))
@@ -1903,11 +1904,15 @@ describe('AdminView', () => {
     await wrapper.get('ul[aria-label^="Foreningens "] button').trigger('click')
     await vi.waitFor(() => expect(wrapper.text()).toContain('Ingen besked'))
     await wrapper.findAll('button').find((button) => button.text() === action)?.trigger('click')
+    if (status === 'Afvist') {
+      await wrapper.get('#rejection-reason').setValue(reason)
+      await wrapper.get('form').trigger('submit')
+    }
     await vi.waitFor(() => expect(wrapper.text()).toContain(message))
     expect(fetchMock).toHaveBeenLastCalledWith(`/api/associations/current/loans/${loan.id}`, {
       method: 'PATCH',
       headers: { Authorization: 'Bearer current-test-token', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({ status, ...(status === 'Afvist' ? { rejectionReason: reason } : {}) }),
     })
     expect(wrapper.findAll('button').some((button) => button.text() === 'Godkend' || button.text() === 'Afvis')).toBe(false)
     await wrapper.findAll('button').find((button) => button.text().includes('Tilbage til udlån'))?.trigger('click')
@@ -1917,7 +1922,7 @@ describe('AdminView', () => {
   it('displays a decision conflict and reloads the actual status', async () => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = 'loans'
-    const loan = { id: 'bbbbbbbbbbbbbbbbbbbbbbbb', type: 'lending', propName: 'Radio', associationName: 'Låner', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Afventer svar', borrowerMessage: null }
+    const loan = { id: 'bbbbbbbbbbbbbbbbbbbbbbbb', type: 'lending', propName: 'Radio', associationName: 'Låner', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Afventer svar', borrowerMessage: null, rejectionReason: null }
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(currentUserResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
@@ -1943,7 +1948,7 @@ describe('AdminView', () => {
   it('lets the borrower mark an approved loan as returned and updates the overview', async () => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = 'loans'
-    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Godkendt', borrowerMessage: null }
+    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Godkendt', borrowerMessage: null, rejectionReason: null }
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(currentUserResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
@@ -1972,7 +1977,7 @@ describe('AdminView', () => {
   it('shows return errors and reloads the actual loan status', async () => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = 'loans'
-    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Godkendt', borrowerMessage: null }
+    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Godkendt', borrowerMessage: null, rejectionReason: null }
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(currentUserResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
@@ -1998,7 +2003,7 @@ describe('AdminView', () => {
     const statuses = ['Afventer svar', 'Afvist', 'Afleveret', 'Annulleret'] as const
     const loans = statuses.map((status, index) => ({
       id: `${index}`.repeat(24), type: 'loan', propName: `Rekvisit ${index}`, associationName: 'Ejer',
-      startDate: '2026-11-12', endDate: '2026-11-19', status, borrowerMessage: null,
+      startDate: '2026-11-12', endDate: '2026-11-19', status, borrowerMessage: null, rejectionReason: null,
     }))
     const lent = { ...loans[0]!, id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'lending', status: 'Godkendt' }
     const fetchMock = vi.fn()
@@ -2033,7 +2038,7 @@ describe('AdminView', () => {
   ] as const)('lets %s cancel a %s loan', async (role, status) => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = 'loans'
-    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status, borrowerMessage: null }
+    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status, borrowerMessage: null, rejectionReason: null }
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ user: { ...currentUserResponse.user, role } }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
@@ -2063,7 +2068,7 @@ describe('AdminView', () => {
   it('shows lending to prop managers without approval controls', async () => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = 'loans'
-    const loan = { id: 'bbbbbbbbbbbbbbbbbbbbbbbb', type: 'lending', propName: 'Radio', associationName: 'Låner', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Afventer svar', borrowerMessage: null }
+    const loan = { id: 'bbbbbbbbbbbbbbbbbbbbbbbb', type: 'lending', propName: 'Radio', associationName: 'Låner', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Afventer svar', borrowerMessage: null, rejectionReason: null }
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ user: { ...currentUserResponse.user, role: 'propManager' } }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
@@ -2080,7 +2085,7 @@ describe('AdminView', () => {
   it('shows a cancellation conflict and reloads the status', async () => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = 'loans'
-    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Godkendt', borrowerMessage: null }
+    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Godkendt', borrowerMessage: null, rejectionReason: null }
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(currentUserResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
@@ -2103,7 +2108,7 @@ describe('AdminView', () => {
   it('does not offer decisions for a borrower with a pending loan', async () => {
     sessionStorage.setItem('rekvisit-register.access-token', 'current-test-token')
     routeState.query.tab = 'loans'
-    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Afventer svar', borrowerMessage: null }
+    const loan = { id: 'aaaaaaaaaaaaaaaaaaaaaaaa', type: 'loan', propName: 'Kuffert', associationName: 'Ejer', startDate: '2026-11-12', endDate: '2026-11-19', status: 'Afventer svar', borrowerMessage: null, rejectionReason: null }
     vi.stubGlobal('fetch', vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(currentUserResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
@@ -2125,7 +2130,7 @@ describe('AdminView', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify(associationResponse), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ loans: [loan] }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Lånet blev ikke fundet.' }), { status: 404 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...loan, borrowerMessage: 'Hej' } }), { status: 200 })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ loan: { ...loan, borrowerMessage: 'Hej', rejectionReason: null } }), { status: 200 })))
     const wrapper = mount(AdminView)
     await vi.waitFor(() => expect(wrapper.find('ul[aria-label^="Foreningens "] button').exists()).toBe(true))
     await wrapper.get('ul[aria-label^="Foreningens "] button').trigger('click')

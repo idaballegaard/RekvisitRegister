@@ -144,7 +144,12 @@ Foreningsansvarlige og rekvisitansvarlige kan sende personlige beskeder til andr
 verificerede brugere med en af de to roller. Beskeder gemmes i MongoDB-collectionen
 `messages` og kan kun hentes af afsenderen og modtageren. En besked markeres som
 læst, når modtageren åbner den. Emner må højst være 120 tegn og beskedtekster
-højst 5000 tegn. Låneafvisninger er endnu ikke forbundet med beskedsystemet.
+højst 5000 tegn. Ved afvisning af en låneanmodning kan ejerforeningen skrive en
+valgfri forklaring på højst 2000 tegn. Forklaringen vises på lånet for brugere
+med adgang til det. Anmoderen får en personlig besked med et link til lånet,
+hvis kontoen stadig er verificeret, har adgang til beskeder og tilhører
+lånerforeningen. For ældre lån uden registreret anmoder og utilgængelige konti
+gemmes afvisningen stadig, og den ansvarlige informeres om, at beskeden ikke blev sendt.
 
 API'ets beskedruter er beskrevet i udviklingsmiljøets `/api-docs`. De relevante
 integrations- og frontendtests kan køres med:

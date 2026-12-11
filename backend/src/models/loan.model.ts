@@ -20,6 +20,7 @@ export interface LoanDocument {
   endDate: Date
   status: LoanStatus
   borrowerMessage?: string
+  rejectionReason?: string
   deletedPropName?: string
 }
 
@@ -39,4 +40,5 @@ export interface AssociationLoan {
 
 export interface AssociationLoanDetail extends AssociationLoan {
   borrowerMessage: string | null
+  rejectionReason: string | null
 }

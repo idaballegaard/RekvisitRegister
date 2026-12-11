@@ -130,6 +130,7 @@ export interface AssociationLoan {
 
 export interface AssociationLoanDetail extends AssociationLoan {
   borrowerMessage: string | null
+  rejectionReason: string | null
 }
 
 export type LoanDecision = 'Godkendt' | 'Afvist' | 'Afleveret' | 'Annulleret'
@@ -359,13 +360,13 @@ function isAssociationLoan(value: unknown): value is AssociationLoan {
     && ['Afventer svar', 'Godkendt', 'Afvist', 'Afleveret', 'Annulleret'].includes(loan.status ?? '')
 }
 
-async function fetchAssociationLoans(path: string, decision?: LoanDecision): Promise<unknown> {
+async function fetchAssociationLoans(path: string, decision?: LoanDecision, rejectionReason?: string): Promise<unknown> {
   const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
   if (!accessToken) throw new UnauthorizedError('Du er ikke logget ind.')
   let response: Response
   try {
     response = await fetch(path, {
-      ...(decision ? { method: 'PATCH', body: JSON.stringify({ status: decision }) } : {}),
+      ...(decision ? { method: 'PATCH', body: JSON.stringify({ status: decision, ...(rejectionReason !== undefined ? { rejectionReason } : {}) }) } : {}),
       headers: {
         Authorization: `Bearer ${accessToken}`,
         ...(decision ? { 'Content-Type': 'application/json' } : {}),
@@ -412,18 +413,25 @@ export async function getCurrentAssociationLoan(loanId: string): Promise<Associa
   if (typeof body !== 'object' || body === null || !('loan' in body)
     || !isAssociationLoan(body.loan) || !('borrowerMessage' in body.loan)
     || (body.loan.borrowerMessage !== null && typeof body.loan.borrowerMessage !== 'string')
+    || !('rejectionReason' in body.loan)
+    || (body.loan.rejectionReason !== null && typeof body.loan.rejectionReason !== 'string')
     || body.loan.id.toLowerCase() !== loanId.toLowerCase()) {
     throw new Error('Lånet kunne ikke indlæses. Kontakt teknisk support.')
   }
 
-  return { ...body.loan, borrowerMessage: body.loan.borrowerMessage }
+  return { ...body.loan, borrowerMessage: body.loan.borrowerMessage, rejectionReason: body.loan.rejectionReason }
 }
 
-export async function decideCurrentAssociationLoan(loanId: string, decision: LoanDecision): Promise<void> {
-  const body = await fetchAssociationLoans(`/api/associations/current/loans/${encodeURIComponent(loanId)}`, decision)
+export async function decideCurrentAssociationLoan(loanId: string, decision: LoanDecision, rejectionReason?: string): Promise<{ notificationSent?: boolean }> {
+  const body = await fetchAssociationLoans(`/api/associations/current/loans/${encodeURIComponent(loanId)}`, decision, rejectionReason)
   if (typeof body !== 'object' || body === null || !('status' in body) || body.status !== decision) {
     throw new Error('Lånets status kunne ikke bekræftes. Opdatér lånet for at se den aktuelle status.')
   }
+  if (decision === 'Afvist') {
+    if (!('notificationSent' in body) || typeof body.notificationSent !== 'boolean') throw new Error('Afvisningen kunne ikke bekræftes. Opdatér lånet for at se den aktuelle status.')
+    return { notificationSent: body.notificationSent }
+  }
+  return {}
 }
 
 function isAssociationUser(value: unknown): value is AssociationUser {

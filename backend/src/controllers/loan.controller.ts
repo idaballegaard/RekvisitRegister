@@ -60,8 +60,9 @@ export const patchCurrentAssociationLoan: RequestHandler = async (request, respo
       return
     }
 
-    await decideAssociationLoan(user.associationId, String(request.params.loanId), status)
-    response.json({ status })
+    const reason = status === 'Afvist' && typeof request.body.rejectionReason === 'string' ? request.body.rejectionReason : ''
+    const result = await decideAssociationLoan(user.associationId, String(request.params.loanId), status, user.userId, reason)
+    response.json({ status, ...(result ?? {}) })
   } catch (error) {
     if (error instanceof InvalidLoanDecisionError) {
       response.status(400).json({ error: error.message })

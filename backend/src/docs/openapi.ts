@@ -977,7 +977,7 @@ export const openApiDocument = {
         parameters: [{ name: 'loanId', in: 'path', required: true, schema: { type: 'string' } }],
         responses: {
           '200': {
-            description: 'Lånets detaljer inklusiv lånerens eventuelle besked.',
+            description: 'Lånets detaljer inklusiv lånerens eventuelle besked og en eventuel afvisningsforklaring.',
             content: {
               'application/json': {
                 schema: {
@@ -986,7 +986,7 @@ export const openApiDocument = {
                   properties: {
                     loan: {
                       type: 'object',
-                      required: ['id', 'type', 'propName', 'associationName', 'startDate', 'endDate', 'status', 'borrowerMessage'],
+                      required: ['id', 'type', 'propName', 'associationName', 'startDate', 'endDate', 'status', 'borrowerMessage', 'rejectionReason'],
                       properties: {
                         id: { type: 'string' },
                         type: { type: 'string', enum: ['loan', 'lending'] },
@@ -1000,6 +1000,7 @@ export const openApiDocument = {
                         endDate: { type: 'string', format: 'date' },
                         status: { type: 'string', enum: ['Afventer svar', 'Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] },
                         borrowerMessage: { type: 'string', nullable: true },
+                        rejectionReason: { type: 'string', nullable: true },
                       },
                     },
                   },
@@ -1015,7 +1016,7 @@ export const openApiDocument = {
       },
       patch: {
         summary: 'Behandl, afslut eller annullér et lån',
-        description: 'Ejerforeningens foreningsansvarlige kan godkende eller afvise lån, der afventer svar. Lånerforeningens foreningsansvarlige kan markere godkendte lån som afleveret. Lånerforeningens forenings- eller rekvisitansvarlige kan annullere lån, der afventer svar eller er godkendt. Ved aflevering eller annullering frigives rekvisitten straks. Godkendelse kræver en periode uden overlappende reservationer eller godkendte lån; start- og slutdag er inkluderet.',
+        description: 'Ejerforeningens foreningsansvarlige kan godkende eller afvise lån, der afventer svar. Ved afvisning gemmes en valgfri forklaring, og der sendes en personlig besked til en tilgængelig anmoder i lånerforeningen. Svaret indeholder notificationSent ved afvisning. Lånerforeningens foreningsansvarlige kan markere godkendte lån som afleveret. Lånerforeningens forenings- eller rekvisitansvarlige kan annullere lån, der afventer svar eller er godkendt. Ved aflevering eller annullering frigives rekvisitten straks. Godkendelse kræver en periode uden overlappende reservationer eller godkendte lån; start- og slutdag er inkluderet.',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'loanId', in: 'path', required: true, schema: { type: 'string' } }],
         requestBody: {
@@ -1025,7 +1026,10 @@ export const openApiDocument = {
               schema: {
                 type: 'object',
                 required: ['status'],
-                properties: { status: { type: 'string', enum: ['Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] } },
+                properties: {
+                  status: { type: 'string', enum: ['Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] },
+                  rejectionReason: { type: 'string', maxLength: 2000, description: 'Valgfri forklaring, kun ved afvisning.' },
+                },
               },
             },
           },
@@ -1038,7 +1042,10 @@ export const openApiDocument = {
                 schema: {
                   type: 'object',
                   required: ['status'],
-                  properties: { status: { type: 'string', enum: ['Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] } },
+                  properties: {
+                    status: { type: 'string', enum: ['Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] },
+                    notificationSent: { type: 'boolean', description: 'Kun ved afvisning: om en personlig besked blev sendt til anmoderen.' },
+                  },
                 },
               },
             },

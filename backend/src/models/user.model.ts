@@ -48,6 +48,7 @@ export interface UserDocument {
   userName: string
   email: string
   emailVerifiedAt?: Date
+  messageEligibilityRevision?: number
   emailVerificationTokenHash?: string
   emailVerificationExpiresAt?: Date
   invitationTokenHash?: string
