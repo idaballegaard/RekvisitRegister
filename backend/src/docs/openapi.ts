@@ -10,7 +10,7 @@ export const openApiDocument = {
     '/messages/recipients': {
       get: {
         summary: 'Hent mulige personlige beskedmodtagere',
-        description: 'Returnerer verificerede foreningsansvarlige og rekvisitansvarlige undtagen den aktuelle bruger.',
+        description: 'Returnerer foreningsansvarlige og rekvisitansvarlige på tværs af foreninger undtagen den aktuelle bruger, også når e-mailadressen ikke er bekræftet.',
         security: [{ bearerAuth: [] }],
         responses: {
           '200': { description: 'Listen over modtagere med id, navn, forening og rolle.' },

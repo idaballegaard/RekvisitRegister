@@ -340,13 +340,13 @@ export async function decideAssociationLoan(
     const recipient = loan.requestedByUserId
       ? await database.collection<UserDocument>('users').findOneAndUpdate({
         _id: loan.requestedByUserId, associationId: loan.borrowerAssociationId,
-        role: { $in: [ROLES.ASSOCIATION_ADMIN, ROLES.PROP_MANAGER] }, emailVerifiedAt: { $type: 'date' },
+        role: { $in: [ROLES.ASSOCIATION_ADMIN, ROLES.PROP_MANAGER] },
       }, { $inc: { messageEligibilityRevision: 1 } }, { session, projection: { _id: 1 } })
       : null
     if (!recipient) return { notificationSent: false }
     const sender = await database.collection<UserDocument>('users').findOne({
       _id: new ObjectId(actorId), associationId: ownerId,
-      role: ROLES.ASSOCIATION_ADMIN, emailVerifiedAt: { $type: 'date' },
+      role: ROLES.ASSOCIATION_ADMIN,
     }, { session, projection: { _id: 1 } })
     if (!sender) throw new AssociationLoansError('Den afvisende bruger er ikke længere tilgængelig. Log ind igen.')
     const message: MessageDocument = {

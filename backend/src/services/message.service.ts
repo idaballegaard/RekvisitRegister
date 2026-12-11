@@ -50,7 +50,7 @@ async function serialize(messages: WithId<MessageDocument>[]) {
 
 export async function listMessageRecipients(userId: string) {
   const users = await getDatabase().collection<UserDocument>('users')
-    .find({ _id: { $ne: objectId(userId) }, role: { $in: eligibleRoles }, emailVerifiedAt: { $type: 'date' } }, { projection: { _id: 1 } })
+    .find({ _id: { $ne: objectId(userId) }, role: { $in: eligibleRoles } }, { projection: { _id: 1 } })
     .toArray()
   const persons = await people(users.map((user) => user._id))
   return [...persons.values()].sort((a, b) => a.name.localeCompare(b.name, 'da'))
@@ -92,7 +92,7 @@ export async function sendMessage(userId: string, input: unknown) {
   const senderId = objectId(userId)
   const recipientId = new ObjectId(value.recipientId)
   const recipient = await getDatabase().collection<UserDocument>('users').findOne({
-    _id: recipientId, role: { $in: eligibleRoles }, emailVerifiedAt: { $type: 'date' },
+    _id: recipientId, role: { $in: eligibleRoles },
   }, { projection: { _id: 1 } })
   if (!recipient) throw new MessageInputError('Modtageren er ikke tilgængelig.')
   let inReplyToId: ObjectId | null = null

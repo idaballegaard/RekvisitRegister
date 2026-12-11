@@ -94,6 +94,7 @@ test('rejects a loan and opens the linked loan from a personal message on mobile
         headers: { Authorization: `Bearer ${sessionStorage.getItem('rekvisit-register.access-token')}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ startDate: '2099-01-01', endDate: '2099-01-02' }),
       })
+
       return { status: response.status, body: await response.json() }
     }, backend.propId)
     expect(created.status).toBe(201)
@@ -123,5 +124,30 @@ test('rejects a loan and opens the linked loan from a personal message on mobile
   } finally {
     await ownerContext.close()
     await borrowerContext.close()
+  }
+})
+
+test('allows sending to an unverified responsible user in another association', async ({ browser }) => {
+  const senderContext = await browser.newContext()
+  const recipientContext = await browser.newContext({ viewport: { width: 320, height: 812 } })
+  try {
+    const updated = await backend.clearEmailVerification('journey.borrower')
+    expect(updated.matchedCount).toBe(1)
+    const sender = await senderContext.newPage()
+    const recipient = await recipientContext.newPage()
+    await login(sender, 'journey.owner')
+    await sender.getByRole('button', { name: '+ Ny besked' }).click()
+    await sender.getByRole('combobox', { name: 'Modtager' }).click()
+    await sender.getByRole('option', { name: /Låner Test.*Lånerforeningen/ }).click()
+    await sender.getByLabel('Emne').fill('Besked uden e-mailbekræftelse')
+    await sender.getByLabel('Besked', { exact: true }).fill('Hej fra en anden forening.')
+    await sender.getByRole('button', { name: 'Send besked' }).click()
+    await expect(sender.getByText('Beskeden er sendt.')).toBeVisible()
+    await login(recipient, 'journey.borrower')
+    await recipient.getByRole('list', { name: 'Beskeder i indbakken' }).getByRole('button', { name: /Besked uden e-mailbekræftelse/ }).click()
+    await expect(recipient.getByRole('paragraph').filter({ hasText: 'Hej fra en anden forening.' })).toBeVisible()
+  } finally {
+    await senderContext.close()
+    await recipientContext.close()
   }
 })

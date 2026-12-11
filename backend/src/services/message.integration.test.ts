@@ -90,6 +90,12 @@ test('messages are personal, readable only by participants and only recipients m
   assert.equal((await request('/messages', a, { method: 'POST', body: JSON.stringify({ recipientId: b.toHexString(), subject: 'Hej', body: 'x'.repeat(5001) }) })).status, 400)
   await getDatabase().collection('users').updateOne({ _id: c }, { $unset: { emailVerifiedAt: '' } })
   const updatedRecipients = await (await request('/messages/recipients', a)).json() as { recipients: Array<{ id: string }> }
-  assert.deepEqual(updatedRecipients.recipients.map((item) => item.id), [b.toHexString()])
-  assert.equal((await request('/messages', a, { method: 'POST', body: JSON.stringify({ recipientId: c.toHexString(), subject: 'Hej', body: 'Hej' }) })).status, 400)
+  assert.deepEqual(updatedRecipients.recipients.map((item) => item.id).sort(), [b.toHexString(), c.toHexString()].sort())
+  assert.equal((await request('/messages', a, { method: 'POST', body: JSON.stringify({ recipientId: c.toHexString(), subject: 'Hej', body: 'Hej' }) })).status, 201)
+  assert.equal((await (await request('/messages?folder=inbox', c)).json() as { messages: unknown[] }).messages.length, 1)
+  await getDatabase().collection('users').updateOne({ _id: b }, { $unset: { emailVerifiedAt: '' } })
+  const crossAssociation = await request('/messages', a, { method: 'POST', body: JSON.stringify({ recipientId: b.toHexString(), subject: 'Hej igen', body: 'Hej' }) })
+  assert.equal(crossAssociation.status, 201)
+  const bothUnverified = await (await request('/messages/recipients', a)).json() as { recipients: Array<{ id: string }> }
+  assert.deepEqual(bothUnverified.recipients.map((item) => item.id).sort(), [b.toHexString(), c.toHexString()].sort())
 })
