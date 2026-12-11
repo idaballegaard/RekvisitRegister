@@ -156,3 +156,40 @@ test('conversations group linked replies, protect participants and mark only inc
   assert.equal(sent.conversations.find((item) => item.id === initial)?.latest.id, reply)
   assert.equal(sent.conversations.find((item) => item.id === initial)?.latest.body, 'Svar')
 })
+
+test('search finds authorized conversations across folders and history without marking messages read', async () => {
+  const request = (path: string, id: ObjectId, init: RequestInit = {}) => fetch(`${base}${path}`, {
+    ...init, headers: { Authorization: ['Bearer', tokens[id.toHexString()]].join(' '), 'Content-Type': 'application/json' },
+  })
+  const send = async (from: ObjectId, to: ObjectId, subject: string, body: string, inReplyToId?: string) => {
+    const response = await request('/messages', from, { method: 'POST', body: JSON.stringify({ recipientId: to.toHexString(), subject, body, ...(inReplyToId ? { inReplyToId } : {}) }) })
+    assert.equal(response.status, 201)
+    return (await response.json() as { message: { id: string } }).message.id
+  }
+  const initial = await send(a, b, 'Unikt søgeemne', 'Ældre tekst til søgning')
+  const reply = await send(b, a, 'Svar', 'Seneste tekst', initial)
+  const sentOnly = await send(a, b, 'Kun sendt søgetest', 'Separat indhold')
+  const searchFor = async (user: ObjectId, query: unknown) => request('/messages/conversations/search', user, {
+    method: 'POST', body: JSON.stringify({ query }),
+  })
+  const results = async (user: ObjectId, query: string) => {
+    const response = await searchFor(user, query)
+    assert.equal(response.status, 200)
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/)
+    return (await response.json() as { conversations: Array<{ id: string, latest: { id: string }, unreadCount: number }> }).conversations
+  }
+  const byBody = await results(a, '  ÆLDRE TEKST  ')
+  assert.deepEqual(byBody.map((item) => item.id), [initial])
+  assert.equal(byBody[0]?.latest.id, reply)
+  assert.equal(byBody[0]?.unreadCount, 1)
+  assert.deepEqual((await results(b, 'unikt søgeemne')).map((item) => item.id), [initial])
+  assert.deepEqual((await results(a, 'kun sendt søgetest')).map((item) => item.id), [sentOnly])
+  assert.ok((await results(b, 'test 0')).some((item) => item.id === initial))
+  assert.deepEqual(await results(c, 'ældre tekst til søgning'), [])
+  assert.equal((await searchFor(search, 'ældre tekst')).status, 403)
+  assert.equal((await fetch(`${base}/messages/conversations/search`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: 'tekst' }) })).status, 401)
+  for (const invalid of ['', ' ', 42, 'x'.repeat(5001)]) assert.equal((await searchFor(a, invalid)).status, 400)
+  assert.equal((await request('/messages/conversations?folder=all', a)).status, 400)
+  const stored = await getDatabase().collection('messages').findOne({ _id: new ObjectId(reply) })
+  assert.equal(stored?.readAt, null)
+})

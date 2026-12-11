@@ -20,6 +20,22 @@ export const openApiDocument = {
           '403': { description: 'Brugeren har ikke adgang til beskeder.' },
         },
       },
+      '/messages/conversations/search': {
+        post: {
+          summary: 'Søg i personlige samtaler',
+          description: 'Søger på tværs af indbakke og sendte i emne, beskedtekst og deltagernavne i hele samtalen. Resultater viser den seneste besked og markerer ikke beskeder som læst.',
+          security: [{ bearerAuth: [] }],
+          requestBody: { required: true, content: { 'application/json': { schema: {
+            type: 'object', required: ['query'], properties: { query: { type: 'string', minLength: 1, maxLength: 5000 } },
+          } } } },
+          responses: {
+            '200': { description: 'Matchende personlige samtaler.' },
+            '400': { description: 'Ugyldig søgning.' },
+            '401': { description: 'Login er påkrævet.' },
+            '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+          },
+        },
+      },
     },
     '/messages/conversations/{messageId}': {
       get: {

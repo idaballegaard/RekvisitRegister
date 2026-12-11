@@ -53,9 +53,10 @@ function isMessage(value: unknown): value is Message {
     && (message.inReplyToId === null || (typeof message.inReplyToId === 'string' && /^[a-f\d]{24}$/i.test(message.inReplyToId)))
 }
 
-async function request(path: string, input?: { recipientId: string, subject: string, body: string, inReplyToId?: string }): Promise<unknown> {
+async function request(path: string, input?: { recipientId: string, subject: string, body: string, inReplyToId?: string } | { query: string }): Promise<unknown> {
   const token = sessionStorage.getItem('rekvisit-register.access-token')
   if (!token) throw new UnauthorizedError('Du er ikke logget ind.')
+  const sending = input !== undefined && 'recipientId' in input
   let response: Response
   try {
     response = await fetch(`/api/messages${path}`, {
@@ -64,20 +65,20 @@ async function request(path: string, input?: { recipientId: string, subject: str
       ...(input ? { body: JSON.stringify(input) } : {}),
     })
   } catch {
-    if (input) throw new MessageSendUncertainError()
+    if (sending) throw new MessageSendUncertainError()
     throw new Error('Beskederne kunne ikke hentes. Kontrollér forbindelsen, og prøv igen.')
   }
   if (response.status === 401) {
     clearAuthSession()
     throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
   }
-  if (input && response.status >= 500) throw new MessageSendUncertainError()
-  if (input && response.ok && response.status !== 201) throw new MessageSendUncertainError()
+  if (sending && response.status >= 500) throw new MessageSendUncertainError()
+  if (sending && response.ok && response.status !== 201) throw new MessageSendUncertainError()
   let result: unknown
   try {
     result = await response.json()
   } catch {
-    if (input && response.ok) throw new MessageSendUncertainError()
+    if (sending && response.ok) throw new MessageSendUncertainError()
     throw new Error('Serveren returnerede et ugyldigt svar om beskeder.')
   }
   if (!response.ok) {
@@ -108,8 +109,7 @@ export async function getMessages(folder: 'inbox' | 'sent'): Promise<Message[]> 
   return result.messages
 }
 
-export async function getConversations(folder: 'inbox' | 'sent'): Promise<Conversation[]> {
-  const result = await request(`/conversations?folder=${folder}`)
+function parseConversations(result: unknown): Conversation[] {
   if (!result || typeof result !== 'object' || !('conversations' in result) || !Array.isArray(result.conversations)
     || !result.conversations.every((item: unknown) => typeof item === 'object' && item !== null
       && 'id' in item && typeof item.id === 'string' && /^[a-f\d]{24}$/i.test(item.id)
@@ -118,6 +118,14 @@ export async function getConversations(folder: 'inbox' | 'sent'): Promise<Conver
     throw new Error('Serveren returnerede ugyldige samtaler.')
   }
   return result.conversations
+}
+
+export async function getConversations(folder: 'inbox' | 'sent'): Promise<Conversation[]> {
+  return parseConversations(await request(`/conversations?folder=${folder}`))
+}
+
+export async function searchConversations(query: string): Promise<Conversation[]> {
+  return parseConversations(await request('/conversations/search', { query }))
 }
 
 export async function getConversation(id: string): Promise<Message[]> {

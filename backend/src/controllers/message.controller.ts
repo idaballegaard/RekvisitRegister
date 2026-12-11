@@ -26,7 +26,14 @@ export const getUnreadMessageCount: RequestHandler = async (request, response, n
 
 export const getConversations: RequestHandler = async (request, response, next) => {
   try {
+    if (request.query.folder !== 'inbox' && request.query.folder !== 'sent') throw new MessageInputError('Vælg indbakke eller sendte beskeder.')
     response.set('Cache-Control', 'private, no-store').json({ conversations: await listConversations(getAuthenticatedUser(request).userId, request.query.folder) })
+  } catch (error) { handleError(error, response, next) }
+}
+
+export const searchConversations: RequestHandler = async (request, response, next) => {
+  try {
+    response.set('Cache-Control', 'private, no-store').json({ conversations: await listConversations(getAuthenticatedUser(request).userId, 'all', request.body?.query) })
   } catch (error) { handleError(error, response, next) }
 }
 

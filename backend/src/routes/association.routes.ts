@@ -31,12 +31,13 @@ import { getPublicPropSearchResults, getRecentPublicPropResults } from '../contr
 import { getPublicPropDetailById } from '../controllers/public-prop-detail.controller.ts'
 import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, patchCurrentAssociationProject, postCurrentAssociationProject } from '../controllers/project.controller.ts'
 import { deleteCurrentProjectProp, getCurrentProjectProps, postCurrentProjectProp, postProjectPropReservation } from '../controllers/project-prop.controller.ts'
-import { getConversation, getConversations, getMessage, getMessageRecipients, getMessages, getUnreadMessageCount, postMessage } from '../controllers/message.controller.ts'
+import { getConversation, getConversations, getMessage, getMessageRecipients, getMessages, getUnreadMessageCount, postMessage, searchConversations } from '../controllers/message.controller.ts'
 
 const associationRouter = Router()
 associationRouter.get('/messages/recipients', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getMessageRecipients)
 associationRouter.get('/messages/unread-count', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getUnreadMessageCount)
 associationRouter.get('/messages/conversations', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getConversations)
+associationRouter.post('/messages/conversations/search', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), searchConversations)
 associationRouter.get('/messages/conversations/:messageId', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getConversation)
 associationRouter.get('/messages', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getMessages)
 associationRouter.post('/messages', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), postMessage)

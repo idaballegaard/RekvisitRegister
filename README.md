@@ -153,6 +153,9 @@ Separate beskeder med samme emne samles ikke. Når en samtale åbnes, markeres
 brugerens ulæste indgående beskeder i samtalen som læst.
 I oversigten viser Indbakke den senest modtagne besked i hver samtale, mens
 Sendte viser den senest sendte. Den åbne samtale vises fortsat kronologisk.
+Søgning omfatter både Indbakke og Sendte og finder samtaler ud fra emne,
+beskedtekst eller deltagernes aktuelle navne i alle samtalens beskeder.
+Søgningen markerer ikke beskeder som læst; det sker først, når samtalen åbnes.
 Ved afvisning af en låneanmodning kan ejerforeningen skrive en
 valgfri forklaring på højst 2000 tegn. Forklaringen vises på lånet for brugere
 med adgang til det. Anmoderen får en personlig besked med et link til lånet,

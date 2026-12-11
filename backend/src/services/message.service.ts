@@ -98,18 +98,30 @@ async function findConversations(userId: ObjectId): Promise<WithId<MessageDocume
   return [...groups.values()]
 }
 
-export async function listConversations(userId: string, folder: unknown) {
-  if (folder !== 'inbox' && folder !== 'sent') throw new MessageInputError('Vælg indbakke eller sendte beskeder.')
+export async function listConversations(userId: string, folder: unknown, search?: unknown) {
+  if (folder !== 'inbox' && folder !== 'sent' && folder !== 'all') throw new MessageInputError('Vælg indbakke eller sendte beskeder.')
+  if (folder === 'all' && (typeof search !== 'string' || !search.trim() || search.length > 5000)) {
+    throw new MessageInputError('Søgningen skal indeholde mellem 1 og 5000 tegn.')
+  }
   const id = objectId(userId)
-  const groups = (await findConversations(id)).filter((group) => group.some((message) =>
+  let groups = (await findConversations(id)).filter((group) => folder === 'all' || group.some((message) =>
     folder === 'inbox' ? message.recipientId.equals(id) : message.senderId.equals(id)))
+  if (folder === 'all' && typeof search === 'string') {
+    const query = search.trim().toLocaleLowerCase('da-DK')
+    const serialized = await serialize(groups.flat())
+    const matchingIds = new Set(serialized.filter((message) =>
+      [message.subject, message.body, message.sender.name, message.recipient.name]
+        .some((value) => value.toLocaleLowerCase('da-DK').includes(query)),
+    ).map((message) => message.id))
+    groups = groups.filter((group) => group.some((message) => matchingIds.has(message._id.toHexString())))
+  }
   groups.sort((a, b) => {
     const first = a[a.length - 1]!, second = b[b.length - 1]!
     return second.createdAt.getTime() - first.createdAt.getTime() || second._id.toHexString().localeCompare(first._id.toHexString())
   })
   const previews = groups.map((group) => {
     const latest = [...group].reverse().find((message) =>
-      folder === 'inbox' ? message.recipientId.equals(id) : message.senderId.equals(id))
+      folder === 'all' || (folder === 'inbox' ? message.recipientId.equals(id) : message.senderId.equals(id)))
     if (!latest) throw new Error('Samtalens besked i den valgte mappe blev ikke fundet.')
     return { group, latest }
   })

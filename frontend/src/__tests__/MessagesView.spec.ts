@@ -2,13 +2,14 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import MessagesView from '../views/admin/MessagesView.vue'
 
-const { list, read, recipients, send, UncertainError } = vi.hoisted(() => ({
-  list: vi.fn(), read: vi.fn(), recipients: vi.fn(), send: vi.fn(),
+const { list, search, read, recipients, send, UncertainError } = vi.hoisted(() => ({
+  list: vi.fn(), search: vi.fn(), read: vi.fn(), recipients: vi.fn(), send: vi.fn(),
   UncertainError: class MessageSendUncertainError extends Error {},
 }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ replace: vi.fn() }) }))
 vi.mock('../services/message.service', () => ({
   getConversations: async (folder: string) => (await list(folder)).map((item: typeof message) => ({ id: item.id, latest: item, unreadCount: item.readAt ? 0 : 1 })),
+  searchConversations: search,
   getConversation: async (id: string) => {
     const result = await read(id)
     return Array.isArray(result) ? result : [result]
@@ -23,6 +24,7 @@ const message = { id: 'c'.repeat(24), sender, recipient, subject: 'Hej', body: '
 describe('messages', () => {
   beforeEach(() => {
     list.mockReset().mockResolvedValue([message])
+    search.mockReset().mockResolvedValue([{ id: message.id, latest: message, unreadCount: 1 }])
     read.mockReset().mockResolvedValue({ ...message, readAt: '2027-01-02T12:00:00.000Z' })
     recipients.mockReset().mockResolvedValue([sender])
     send.mockReset().mockResolvedValue(message)
@@ -41,6 +43,61 @@ describe('messages', () => {
     await wrapper.findAll('button').find((button) => button.text() === 'Sendte')!.trigger('click')
     await flushPromises()
     expect(list).toHaveBeenLastCalledWith('sent')
+  })
+
+  it('searches both folders, opens results and restores the selected folder when cleared', async () => {
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
+    await flushPromises()
+    await wrapper.get('#message-search').setValue('  gammel tekst  ')
+    await vi.waitFor(() => expect(search).toHaveBeenCalledWith('gammel tekst'))
+    await flushPromises()
+    expect(wrapper.get('[aria-label="Søgeresultater"]').text()).toContain('Fra: Anna')
+    expect(wrapper.text()).toContain('Ulæst')
+    await wrapper.get('[aria-label="Søgeresultater"] button').trigger('click')
+    await flushPromises()
+    expect(read).toHaveBeenCalledWith(message.id)
+    await wrapper.get('#message-search').setValue('')
+    await flushPromises()
+    expect(list).toHaveBeenLastCalledWith('inbox')
+    expect(wrapper.find('[aria-label="Søgeresultater"]').exists()).toBe(false)
+  })
+
+  it('shows empty search results and resets search when changing folders', async () => {
+    search.mockResolvedValue([])
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
+    await flushPromises()
+    await wrapper.get('#message-search').setValue('findes ikke')
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Ingen samtaler matcher din søgning.'))
+    await wrapper.findAll('button').find((button) => button.text() === 'Sendte')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.get<HTMLInputElement>('#message-search').element.value).toBe('')
+    expect(list).toHaveBeenLastCalledWith('sent')
+  })
+
+  it('shows search errors and retries without losing the query', async () => {
+    search.mockRejectedValueOnce(new Error('Søgningen mislykkedes'))
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
+    await flushPromises()
+    await wrapper.get('#message-search').setValue('Anna')
+    await vi.waitFor(() => expect(wrapper.get('[role="alert"]').text()).toBe('Søgningen mislykkedes'))
+    await wrapper.findAll('button').find((button) => button.text() === 'Prøv igen')!.trigger('click')
+    await flushPromises()
+    expect(search).toHaveBeenLastCalledWith('Anna')
+    expect(wrapper.get('[aria-label="Søgeresultater"]').text()).toContain('Hej')
+  })
+
+  it('does not replace newer search results with an older response', async () => {
+    let resolveOld!: (value: unknown) => void
+    search.mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve }))
+    const wrapper = mount(MessagesView, { props: { userId: recipient.id } })
+    await flushPromises()
+    await wrapper.get('#message-search').setValue('første')
+    await vi.waitFor(() => expect(search).toHaveBeenCalledWith('første'))
+    await wrapper.get('#message-search').setValue('andet')
+    await vi.waitFor(() => expect(search).toHaveBeenCalledWith('andet'))
+    resolveOld([])
+    await flushPromises()
+    expect(wrapper.get('[aria-label="Søgeresultater"]').text()).toContain('Hej')
   })
 
   it.each([

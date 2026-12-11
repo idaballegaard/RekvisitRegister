@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, onMounted, ref } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import StyledDropdown from '../../components/StyledDropdown.vue'
 import { roleNames } from '../../composables/admin/roleNames'
 import { refreshUnreadMessagesKey } from '../../composables/admin/unreadMessages'
 import { UnauthorizedError } from '../../services/auth.service'
-import { getConversation, getConversations, getMessageRecipients, MessageSendUncertainError, sendMessage, type Conversation, type Message, type MessagePerson } from '../../services/message.service'
+import { getConversation, getConversations, getMessageRecipients, MessageSendUncertainError, searchConversations, sendMessage, type Conversation, type Message, type MessagePerson } from '../../services/message.service'
 
 const props = defineProps<{ userId: string }>()
 const router = useRouter()
@@ -21,7 +21,10 @@ const success = ref('')
 const uncertain = ref(false)
 let loadVersion = 0
 let composeVersion = 0
+let searchTimer: ReturnType<typeof setTimeout> | undefined
 const mailbox = ref<'inbox' | 'sent'>('inbox')
+const searchQuery = ref('')
+const searching = computed(() => searchQuery.value.trim().length > 0)
 const selectedId = ref<string | null>(null)
 const selectedMessages = ref<Message[]>([])
 const mobileDetail = ref(false)
@@ -61,7 +64,7 @@ async function load(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    const result = await getConversations(mailbox.value)
+    const result = searching.value ? await searchConversations(searchQuery.value.trim()) : await getConversations(mailbox.value)
     if (version === loadVersion) messages.value = result
   } catch (value) {
     if (version === loadVersion) await showError(value)
@@ -70,8 +73,22 @@ async function load(): Promise<void> {
   }
 }
 
+function updateSearch(): void {
+  clearTimeout(searchTimer)
+  loadVersion++
+  selectedId.value = null
+  selectedMessages.value = []
+  error.value = ''
+  messages.value = []
+  loading.value = true
+  if (searching.value) searchTimer = setTimeout(() => { void load() }, 300)
+  else void load()
+}
+
 function selectMailbox(value: 'inbox' | 'sent'): void {
   if (saving.value) return
+  clearTimeout(searchTimer)
+  searchQuery.value = ''
   composeVersion++
   mailbox.value = value
   selectedId.value = null
@@ -157,6 +174,8 @@ async function submit(): Promise<void> {
   try {
     await sendMessage({ recipientId: recipientId.value, subject: subject.value, body: body.value, ...(replyId.value ? { inReplyToId: replyId.value } : {}) })
     composing.value = false
+    clearTimeout(searchTimer)
+    searchQuery.value = ''
     mailbox.value = 'sent'
     mobileDetail.value = false
     selectedId.value = null
@@ -172,6 +191,10 @@ function formatDate(value: string, short = false): string {
   return new Intl.DateTimeFormat('da-DK', short ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(value))
 }
 onMounted(load)
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+  loadVersion++
+})
 </script>
 
 <template>
@@ -201,10 +224,18 @@ onMounted(load)
     <div class="border-b border-[#e2e0e0] md:grid md:grid-cols-[minmax(240px,350px)_minmax(0,1fr)]">
       <div :class="(mobileDetail || composing) ? 'hidden md:block' : ''" class="min-w-0 md:border-r md:border-[#e2e0e0]">
         <h3 ref="listHeading" tabindex="-1" class="sr-only">{{ mailbox === 'inbox' ? 'Indbakke' : 'Sendte beskeder' }}</h3>
+        <div class="grid gap-2 p-4">
+          <label for="message-search" class="text-sm font-semibold">Søg i beskeder</label>
+          <input id="message-search" v-model="searchQuery" type="search" maxlength="5000" :disabled="saving || composing"
+            placeholder="Søg på emne, tekst eller navn" class="h-control min-w-0 rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand disabled:opacity-50" @input="updateSearch" />
+          <p class="text-xs text-gray-medium">Søger i både Indbakke og Sendte. Vælg en mappe for at rydde søgningen.</p>
+        </div>
         <p v-if="loading" class="p-5 text-gray-medium" role="status">Henter beskeder…</p>
         <button v-else-if="error && !composing" type="button" class="m-5 text-brand underline" @click="load">Prøv igen</button>
-        <p v-else-if="!messages.length" class="p-5 text-gray-medium">Ingen beskeder i denne mappe.</p>
-        <ul v-else :aria-label="mailbox === 'inbox' ? 'Beskeder i indbakken' : 'Sendte beskeder'" class="divide-y divide-[#e2e0e0]">
+        <p v-else-if="!messages.length" class="p-5 text-gray-medium" role="status">{{ searching ? 'Ingen samtaler matcher din søgning.' : 'Ingen beskeder i denne mappe.' }}</p>
+        <template v-else>
+        <p v-if="searching" role="status" class="px-4 pb-2 text-sm text-gray-medium">{{ messages.length }} {{ messages.length === 1 ? 'samtale fundet' : 'samtaler fundet' }}</p>
+        <ul :aria-label="searching ? 'Søgeresultater' : mailbox === 'inbox' ? 'Beskeder i indbakken' : 'Sendte beskeder'" class="divide-y divide-[#e2e0e0]">
           <li v-for="conversation in messages" :key="conversation.id">
             <button type="button" :disabled="saving" class="w-full border-l-2 px-4 py-5 text-left hover:bg-dropdown-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand disabled:opacity-50"
               :class="selectedId === conversation.id && (!composing || replying) ? 'border-brand bg-[#f8f3f3]' : 'border-transparent'"
@@ -214,13 +245,14 @@ onMounted(load)
                 <span class="min-w-0 break-words text-compact font-bold">{{ conversation.latest.subject }}</span>
                 <span class="shrink-0 text-xs text-gray-medium">{{ formatDate(conversation.latest.createdAt, true) }}</span>
               </span>
-              <span class="mt-2 block text-xs">{{ mailbox === 'inbox' ? 'Fra:' : 'Til:' }} {{ conversation.latest.sender.id === props.userId ? conversation.latest.recipient.name : conversation.latest.sender.name }}</span>
+              <span class="mt-2 block text-xs">{{ searching ? (conversation.latest.sender.id === props.userId ? 'Til:' : 'Fra:') : mailbox === 'inbox' ? 'Fra:' : 'Til:' }} {{ conversation.latest.sender.id === props.userId ? conversation.latest.recipient.name : conversation.latest.sender.name }}</span>
               <span class="block text-xs text-gray-medium">{{ conversation.latest.sender.id === props.userId ? conversation.latest.recipient.association : conversation.latest.sender.association }}</span>
               <span class="mt-2 line-clamp-2 text-xs leading-5 text-gray-medium">{{ conversation.latest.body }}</span>
-              <span v-if="conversation.unreadCount && mailbox === 'inbox'" class="mt-2 block text-xs font-bold text-brand">Ulæst</span>
+              <span v-if="conversation.unreadCount && (searching || mailbox === 'inbox')" class="mt-2 block text-xs font-bold text-brand">Ulæst</span>
             </button>
           </li>
         </ul>
+        </template>
       </div>
 
       <div :class="(!mobileDetail && !composing) ? 'hidden md:block' : ''" class="min-w-0 p-5 sm:p-8">
