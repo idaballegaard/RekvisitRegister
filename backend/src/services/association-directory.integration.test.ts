@@ -7,6 +7,7 @@ import type { Server } from 'node:http'
 import test, { after, before, mock } from 'node:test'
 import { closeDatabase, connectToDatabase, getDatabase } from '../config/database.ts'
 import type { AssociationDocument } from '../models/association.model.ts'
+import type { UserDocument } from '../models/user.model.ts'
 import associationRouter from '../routes/association.routes.ts'
 import { createAccessToken } from './access-token.service.ts'
 import { getAssociationOverview } from './association.service.ts'
@@ -21,6 +22,7 @@ let mongoServer: MongoMemoryServer | undefined
 let httpServer: Server | undefined
 let baseUrl: string
 let accessToken: string
+let authenticatedUserId: ObjectId
 let associationIds: { alpha: ObjectId; beta: ObjectId }
 let locationId: ObjectId
 
@@ -50,8 +52,14 @@ before(async () => {
     _id: locationId, address: 'Industrivej 7', postalCode: '6740', city: 'Bramming',
   })
 
+  authenticatedUserId = new ObjectId()
+  await getDatabase().collection<UserDocument>('users').insertOne({
+    _id: authenticatedUserId, firstName: 'Test', lastName: 'User', userName: 'test.user',
+    email: 'test@example.test', passwordHash: 'test', role: 'searchUser',
+    associationId: associationIds.alpha, createdAt, updatedAt: createdAt,
+  })
   accessToken = await createAccessToken({
-    userId: new ObjectId().toHexString(),
+    userId: authenticatedUserId.toHexString(),
     firstName: 'Test',
     lastName: 'User',
     userName: 'test.user',

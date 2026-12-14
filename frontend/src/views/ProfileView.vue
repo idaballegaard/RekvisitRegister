@@ -36,6 +36,7 @@ const roleNames: Record<CurrentUserProfile['role'], string> = {
   associationAdmin: 'Foreningsansvarlig',
   propManager: 'Rekvisitansvarlig',
   searchUser: 'Søgebruger',
+  superAdmin: 'Superadmin',
 }
 
 async function logout(): Promise<void> {
@@ -163,7 +164,7 @@ onMounted(async () => {
           <div>
             <p class="text-lg font-bold">{{ profile.firstName }} {{ profile.lastName }}</p>
             <p class="mt-1 text-base text-gray-medium">
-              {{ profile.associationName }} · {{ roleNames[profile.role] }}
+              {{ profile.associationName ?? 'Ingen foreningstilknytning' }} · {{ roleNames[profile.role] }}
             </p>
           </div>
         </div>
@@ -348,7 +349,7 @@ onMounted(async () => {
         <dl class="grid max-w-[700px] grid-cols-2 gap-8 max-[540px]:grid-cols-1 max-[540px]:gap-4">
           <div>
             <dt class="mb-1 text-base text-gray-medium">Forening</dt>
-            <dd class="text-base">{{ profile.associationName }}</dd>
+            <dd class="text-base">{{ profile.associationName ?? 'Ingen foreningstilknytning' }}</dd>
           </div>
           <div>
             <dt class="mb-1 text-base text-gray-medium">Rolle</dt>

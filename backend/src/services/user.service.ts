@@ -4,13 +4,15 @@ import {
   ROLE_PERMISSIONS,
   type InitialAdminInput,
   type Permission,
+  type SuperAdminInput,
+  type ValidatedSuperAdminInput,
   type ValidatedInitialAdminInput,
 } from '../models/user.model.ts'
 
-function requireString(input: InitialAdminInput, field: keyof InitialAdminInput): string {
-  const value = input[field]
+function requireString<T extends object, K extends keyof T>(input: T, field: K): string {
+  const value: unknown = input[field]
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${field} mangler eller er tom`)
+    throw new Error(`${String(field)} mangler eller er tom`)
   }
 
   return value
@@ -27,6 +29,10 @@ export function hasPermission(role: string, permission: Permission): boolean {
 
 export function validateInitialAdminInput(input: InitialAdminInput): ValidatedInitialAdminInput {
   const associationName = requireString(input, 'associationName')
+  return { associationName: associationName.trim(), ...validateSuperAdminInput(input) }
+}
+
+export function validateSuperAdminInput(input: SuperAdminInput): ValidatedSuperAdminInput {
   const firstName = requireString(input, 'firstName')
   const lastName = requireString(input, 'lastName')
   const userNameInput = requireString(input, 'userName')
@@ -48,7 +54,6 @@ export function validateInitialAdminInput(input: InitialAdminInput): ValidatedIn
   }
 
   return {
-    associationName: associationName.trim(),
     firstName: firstName.trim(),
     lastName: lastName.trim(),
     userName,

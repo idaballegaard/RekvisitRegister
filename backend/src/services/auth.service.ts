@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { MongoServerError, ObjectId, type WithId } from 'mongodb'
 import { ROLES, type UserDocument } from '../models/user.model.ts'
+import { findAssociationById } from '../repositories/association.repository.ts'
 import {
   clearEmailVerificationToken,
   clearPasswordResetToken,
@@ -104,7 +105,14 @@ export async function login(input: LoginInput): Promise<{
   user: AuthenticatedUser
 } | null> {
   const user = await findUserByUserName(input.userName)
-  return authenticateUser(input, user)
+  const authenticated = await authenticateUser(input, user)
+  if (!authenticated || !user) return authenticated
+  if (user.disabledAt) return null
+  if (user.role === ROLES.SUPER_ADMIN) return authenticated
+  if (!(user.associationId instanceof ObjectId)) return null
+  const association = await findAssociationById(user.associationId)
+  if (!association || association.disabledAt) return null
+  return authenticated
 }
 
 export function validateChangePasswordInput(input: unknown): ChangePasswordInput {
@@ -409,11 +417,11 @@ export async function authenticateUser(
   ) {
     throw new Error('Brugerens profiloplysninger er ugyldige')
   }
-  if (!(user.associationId instanceof ObjectId)) {
-    throw new Error('Brugerens foreningsreference er ugyldig')
-  }
   if (!Object.values(ROLES).includes(user.role)) {
     throw new Error('Brugerens rolle er ugyldig')
+  }
+  if (user.role === ROLES.SUPER_ADMIN ? user.associationId !== null : !(user.associationId instanceof ObjectId)) {
+    throw new Error('Brugerens foreningsreference er ugyldig')
   }
 
   const authenticatedUser: AuthenticatedUser = {
@@ -422,7 +430,7 @@ export async function authenticateUser(
     lastName: user.lastName,
     userName: user.userName,
     role: user.role,
-    associationId: user.associationId.toHexString(),
+    associationId: user.associationId instanceof ObjectId ? user.associationId.toHexString() : null,
   }
 
   return {

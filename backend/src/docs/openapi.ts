@@ -1722,7 +1722,7 @@ export const openApiDocument = {
           email: { type: 'string', format: 'email', example: 'ada@example.dk' },
           role: {
             type: 'string',
-            enum: ['associationAdmin', 'propManager', 'searchUser'],
+            enum: ['associationAdmin', 'propManager', 'searchUser', 'superAdmin'],
           },
           AssociationUser: {
             type: 'object',
@@ -1747,8 +1747,8 @@ export const openApiDocument = {
               createdAt: { type: 'string', format: 'date-time' },
             },
           },
-          associationId: { type: 'string', example: 'fedcba9876543210fedcba98' },
-          associationName: { type: 'string', example: 'Skarntyden' },
+          associationId: { type: 'string', nullable: true, example: 'fedcba9876543210fedcba98' },
+          associationName: { type: 'string', nullable: true, example: 'Skarntyden' },
         },
       },
       AssociationProfile: {

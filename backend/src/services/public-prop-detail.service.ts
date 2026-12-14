@@ -59,9 +59,9 @@ function hasValidContactPerson(
     && typeof value.phone === 'string'
 }
 
-export async function getPublicPropDetail(propId: string, borrowerAssociationId: string): Promise<PublicPropDetail> {
+export async function getPublicPropDetail(propId: string, borrowerAssociationId: string | null): Promise<PublicPropDetail> {
   if (!isValidId(propId)) throw new PublicPropNotFoundError()
-  if (!isValidId(borrowerAssociationId)) throw new PublicPropDetailsError('Foreningens oplysninger er ugyldige.')
+  if (borrowerAssociationId !== null && !isValidId(borrowerAssociationId)) throw new PublicPropDetailsError('Foreningens oplysninger er ugyldige.')
   const database = getDatabase()
   const prop = await database.collection<PropDocument>('prop').findOne({
     _id: new ObjectId(propId),
@@ -119,15 +119,17 @@ export async function getPublicPropDetail(propId: string, borrowerAssociationId:
         endDate: 1,
       })
       .toArray(),
-    database.collection<LoanDocument>('loan')
-      .find({
+    borrowerAssociationId
+      ? database.collection<LoanDocument>('loan')
+        .find({
         propId: prop._id,
         borrowerAssociationId: new ObjectId(borrowerAssociationId),
         status: 'Afventer svar',
         endDate: { $gte: today },
       })
       .project<Pick<LoanDocument, 'startDate' | 'endDate'>>({ startDate: 1, endDate: 1 })
-      .toArray(),
+      .toArray()
+      : Promise.resolve([]),
     database.collection<LoanDocument>('loan')
       .find({ propId: prop._id, status: 'Godkendt', endDate: { $gte: today } })
       .project<Pick<LoanDocument, 'startDate' | 'endDate'> & { _id: ObjectId }>({

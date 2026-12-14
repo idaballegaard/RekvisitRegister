@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express'
-import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
+import { getAuthenticatedAssociationId, getAuthenticatedUser } from '../middleware/auth.middleware.ts'
 import {
   AssociationPropNotFoundError,
   AssociationPropStorageLocationNotFoundError,
@@ -55,7 +55,7 @@ export const getAssociationsOverview: RequestHandler = async (request, response,
 export const getCurrentAssociation: RequestHandler = async (request, response, next) => {
   try {
     const user = getAuthenticatedUser(request)
-    const association = await getAssociationProfile(user.associationId)
+    const association = await getAssociationProfile(getAuthenticatedAssociationId(request))
     response.json({ association })
   } catch (error) {
     if (error instanceof AssociationNotFoundError) {
@@ -73,7 +73,7 @@ export const getCurrentAssociation: RequestHandler = async (request, response, n
 export const getCurrentAssociationProps: RequestHandler = async (request, response, next) => {
   try {
     const user = getAuthenticatedUser(request)
-    const props = await getAssociationProps(user.associationId)
+    const props = await getAssociationProps(getAuthenticatedAssociationId(request))
     response.json({ props })
   } catch (error) {
     if (error instanceof AssociationPropsError) {
@@ -87,7 +87,7 @@ export const getCurrentAssociationProps: RequestHandler = async (request, respon
 export const postCurrentAssociationProp: RequestHandler = async (request, response, next) => {
   try {
     const input = validateUpdateAssociationPropInput(request.body)
-    const prop = await createAssociationProp(getAuthenticatedUser(request).associationId, input)
+    const prop = await createAssociationProp(getAuthenticatedAssociationId(request), input)
     response.status(201).json({ message: 'Rekvisitten er oprettet.', prop })
   } catch (error) {
     if (error instanceof InvalidAssociationPropInputError) {
@@ -122,7 +122,7 @@ export const patchCurrentAssociationProp: RequestHandler = async (request, respo
   try {
     const user = getAuthenticatedUser(request)
     const prop = await updateAssociationProp(
-      user.associationId,
+      getAuthenticatedAssociationId(request),
       typeof request.params.propId === 'string' ? request.params.propId : '',
       input,
     )
@@ -148,7 +148,7 @@ export const deleteCurrentAssociationProp: RequestHandler = async (request, resp
   try {
     const user = getAuthenticatedUser(request)
     await deleteAssociationProp(
-      user.associationId,
+      getAuthenticatedAssociationId(request),
       typeof request.params.propId === 'string' ? request.params.propId : '',
     )
     response.json({ message: 'Rekvisitten er slettet.' })
@@ -188,7 +188,7 @@ export const patchCurrentAssociation: RequestHandler = async (request, response,
 
   try {
     const user = getAuthenticatedUser(request)
-    const association = await updateAssociationProfile(user.associationId, input)
+    const association = await updateAssociationProfile(getAuthenticatedAssociationId(request), input)
     response.json({
       message: 'Foreningens oplysninger er opdateret.',
       association,
@@ -225,7 +225,7 @@ export const postCurrentAssociationStorageLocation: RequestHandler = async (
 
   try {
     const user = getAuthenticatedUser(request)
-    const association = await addAssociationStorageLocation(user.associationId, input)
+    const association = await addAssociationStorageLocation(getAuthenticatedAssociationId(request), input)
     response.status(201).json({
       message: 'Lageradressen er tilføjet.',
       association,
@@ -263,7 +263,7 @@ export const patchCurrentAssociationStorageLocation: RequestHandler = async (
   try {
     const user = getAuthenticatedUser(request)
     const association = await editAssociationStorageLocation(
-      user.associationId,
+      getAuthenticatedAssociationId(request),
       typeof request.params.locationId === 'string' ? request.params.locationId : '',
       input,
     )
@@ -296,7 +296,7 @@ export const deleteCurrentAssociationStorageLocation: RequestHandler = async (
   try {
     const user = getAuthenticatedUser(request)
     const association = await deleteAssociationStorageLocation(
-      user.associationId,
+      getAuthenticatedAssociationId(request),
       typeof request.params.locationId === 'string' ? request.params.locationId : '',
     )
     response.json({

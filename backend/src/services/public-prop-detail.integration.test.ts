@@ -34,6 +34,9 @@ let baseUrl: string
 let borrowerToken: string
 let searchToken: string
 const borrowerUserId = new ObjectId()
+const searchUserId = new ObjectId()
+const ownerUserId = new ObjectId()
+const managerUserId = new ObjectId()
 const requestPropLoan = (associationId: string, propId: string, input: LoanRequestInput) =>
   requestPropLoanAsUser(associationId, propId, input, borrowerUserId.toHexString())
 let ownerToken: string
@@ -73,6 +76,12 @@ before(async () => {
   await getDatabase().collection<AssociationDocument>('associations').insertMany([
     { _id: ownerAssociationId, ...associations[0]! },
     { _id: borrowerAssociationId, ...associations[1]! },
+  ])
+  await getDatabase().collection('users').insertMany([
+    { _id: borrowerUserId, firstName: 'Låner', lastName: 'Test', userName: 'borrower', email: 'borrower@example.test', passwordHash: 'test', role: 'associationAdmin', associationId: borrowerAssociationId, createdAt: now, updatedAt: now },
+    { _id: searchUserId, firstName: 'Søg', lastName: 'Test', userName: 'search', email: 'search@example.test', passwordHash: 'test', role: 'searchUser', associationId: borrowerAssociationId, createdAt: now, updatedAt: now },
+    { _id: ownerUserId, firstName: 'Ejer', lastName: 'Test', userName: 'owner', email: 'owner@example.test', passwordHash: 'test', role: 'associationAdmin', associationId: ownerAssociationId, createdAt: now, updatedAt: now },
+    { _id: managerUserId, firstName: 'Manager', lastName: 'Test', userName: 'manager', email: 'manager@example.test', passwordHash: 'test', role: 'propManager', associationId: borrowerAssociationId, createdAt: now, updatedAt: now },
   ])
   await getDatabase().collection<StorageLocationDocument>('storagelocation').insertOne({
     _id: storageLocationId,
@@ -126,11 +135,11 @@ before(async () => {
     associationId: borrowerAssociationId.toHexString(),
   })
   searchToken = await createAccessToken({
-    userId: new ObjectId().toHexString(), firstName: 'Søg', lastName: 'Test',
+    userId: searchUserId.toHexString(), firstName: 'Søg', lastName: 'Test',
     userName: 'search', role: 'searchUser', associationId: borrowerAssociationId.toHexString(),
   })
   ownerToken = await createAccessToken({
-    userId: new ObjectId().toHexString(),
+    userId: ownerUserId.toHexString(),
     firstName: 'Ejer',
     lastName: 'Test',
     userName: 'owner',
@@ -278,9 +287,8 @@ test('loan requests validate dates, reject conflicts, and create pending request
   assert.equal(savedLoan?.borrowerMessage, undefined)
   assert.equal(savedLoan?.requestedByUserId?.toHexString(), borrowerUserId.toHexString())
 
-  const managerId = new ObjectId()
   const managerToken = await createAccessToken({
-    userId: managerId.toHexString(), firstName: 'Manager', lastName: 'Test',
+    userId: managerUserId.toHexString(), firstName: 'Manager', lastName: 'Test',
     userName: 'manager', role: 'propManager', associationId: borrowerAssociationId.toHexString(),
   })
   const managerResponse = await fetch(`${baseUrl}/props/${propId.toHexString()}/loans`, {
@@ -291,7 +299,7 @@ test('loan requests validate dates, reject conflicts, and create pending request
   assert.equal(managerResponse.status, 201)
   const managerLoan = await managerResponse.json() as { loan: { id: string } }
   const storedManagerLoan = await getDatabase().collection<LoanDocument>('loan').findOne({ _id: new ObjectId(managerLoan.loan.id) })
-  assert.equal(storedManagerLoan?.requestedByUserId?.toHexString(), managerId.toHexString())
+  assert.equal(storedManagerLoan?.requestedByUserId?.toHexString(), managerUserId.toHexString())
 })
 
 test('loan requests store an optional message and make it available to both associations', async () => {
@@ -321,15 +329,7 @@ test('loan requests store an optional message and make it available to both asso
     .findOne({ _id: new ObjectId(body.loan.id) })
   assert.equal(savedLoan?.borrowerMessage, 'Hej!\nTil vores forestilling.')
 
-  for (const associationId of [ownerAssociationId, borrowerAssociationId]) {
-    const token = await createAccessToken({
-      userId: new ObjectId().toHexString(),
-      firstName: 'Admin',
-      lastName: 'Test',
-      userName: 'admin',
-      role: 'associationAdmin',
-      associationId: associationId.toHexString(),
-    })
+  for (const token of [ownerToken, borrowerToken]) {
     const detail = await fetch(`${baseUrl}/associations/current/loans/${body.loan.id}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -390,9 +390,18 @@ test('pending requests block inclusive overlaps only for the same borrower and a
 
   await requestPropLoan(borrower, prop, { startDate: dayOffset(203), endDate: dayOffset(204) })
   const otherAssociation = new ObjectId()
+  await getDatabase().collection<AssociationDocument>('associations').insertOne({
+    _id: otherAssociation, name: 'Andre', createdAt: new Date(), updatedAt: new Date(),
+  })
   await requestPropLoan(otherAssociation.toHexString(), prop, pending)
+  const otherUserId = new ObjectId()
+  await getDatabase().collection('users').insertOne({
+    _id: otherUserId, firstName: 'Anden', lastName: 'Låner', userName: 'other',
+    email: 'other@example.test', passwordHash: 'test', role: 'searchUser',
+    associationId: otherAssociation, createdAt: new Date(), updatedAt: new Date(),
+  })
   const otherToken = await createAccessToken({
-    userId: new ObjectId().toHexString(),
+    userId: otherUserId.toHexString(),
     firstName: 'Anden',
     lastName: 'Låner',
     userName: 'other',

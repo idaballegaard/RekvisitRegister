@@ -64,7 +64,7 @@ watch(() => [route.query.tab, route.query.loan], ([tab, loan], [previousTab, pre
 onMounted(async () => {
   try {
     const currentUser = await getCurrentUser()
-    if (currentUser.role === 'searchUser') {
+    if (currentUser.role === 'searchUser' || currentUser.role === 'superAdmin') {
       await router.replace({ name: 'profile' })
       return
     }
@@ -121,7 +121,7 @@ onMounted(async () => {
 
     <LoansView v-if="profile && activeTab === 'loans'" :can-manage-decisions="profile.role === 'associationAdmin'"
       :initial-loan-id="typeof route.query.loan === 'string' ? route.query.loan : undefined" />
-    <ProjectsView v-if="profile && activeTab === 'projects'" :association-name="profile.associationName" />
+    <ProjectsView v-if="profile && activeTab === 'projects'" :association-name="profile.associationName ?? undefined" />
     <MessagesView v-if="profile && activeTab === 'messages'" :user-id="profile.userId" />
 
     <UsersView

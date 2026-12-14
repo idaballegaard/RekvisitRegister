@@ -12,7 +12,7 @@ export interface AuthenticatedUser {
   lastName: string
   userName: string
   role: UserDocument['role']
-  associationId: string
+  associationId: string | null
 }
 
 export class InvalidAccessTokenError extends Error {}
@@ -72,7 +72,7 @@ export async function verifyAccessToken(
     || typeof payload.lastName !== 'string'
     || typeof payload.userName !== 'string'
     || !isUserRole(payload.role)
-    || typeof payload.associationId !== 'string'
+    || (payload.associationId !== null && typeof payload.associationId !== 'string')
     || typeof payload.exp !== 'number'
   ) {
     throw new InvalidAccessTokenError('Loginoplysningerne i token er ugyldige')

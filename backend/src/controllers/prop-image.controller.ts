@@ -1,5 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express'
-import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
+import { getAuthenticatedAssociationId } from '../middleware/auth.middleware.ts'
 import {
   deletePropImage,
   ImageInputError,
@@ -18,7 +18,7 @@ function routeParam(value: string | string[] | undefined): string {
 export const uploadImage: RequestHandler = async (request, response, next) => {
   try {
     const imageId = await uploadPropImage(
-      getAuthenticatedUser(request).associationId,
+      getAuthenticatedAssociationId(request),
       routeParam(request.params.propId),
       request.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '',
       request.body,
@@ -32,7 +32,7 @@ export const uploadImage: RequestHandler = async (request, response, next) => {
 export const getImage: RequestHandler = async (request, response, next) => {
   try {
     const image = await readPropImage(
-      getAuthenticatedUser(request).associationId,
+      getAuthenticatedAssociationId(request),
       routeParam(request.params.propId),
       routeParam(request.params.imageId),
     )
@@ -65,7 +65,7 @@ export const getSearchImage: RequestHandler = async (request, response, next) =>
 export const getLoanImage: RequestHandler = async (request, response, next) => {
   try {
     const image = await readLoanPropImage(
-      getAuthenticatedUser(request).associationId,
+      getAuthenticatedAssociationId(request),
       routeParam(request.params.loanId),
       routeParam(request.params.imageId),
     )
@@ -82,7 +82,7 @@ export const getLoanImage: RequestHandler = async (request, response, next) => {
 export const deleteImage: RequestHandler = async (request, response, next) => {
   try {
     await deletePropImage(
-      getAuthenticatedUser(request).associationId,
+      getAuthenticatedAssociationId(request),
       routeParam(request.params.propId),
       routeParam(request.params.imageId),
     )

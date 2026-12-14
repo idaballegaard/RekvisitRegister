@@ -5,14 +5,14 @@ export interface AuthenticatedUser {
   firstName: string
   lastName: string
   userName: string
-  role: 'associationAdmin' | 'propManager' | 'searchUser'
-  associationId: string
+  role: 'associationAdmin' | 'propManager' | 'searchUser' | 'superAdmin'
+  associationId: string | null
 }
 
 export interface CurrentUserProfile extends AuthenticatedUser {
   email: string
   emailVerified: boolean
-  associationName: string
+  associationName: string | null
 }
 
 interface LoginResponse {
@@ -60,8 +60,8 @@ function isAuthenticatedUser(value: unknown): value is AuthenticatedUser {
     && typeof user.lastName === 'string'
     && typeof user.userName === 'string'
     && typeof user.role === 'string'
-    && ['associationAdmin', 'propManager', 'searchUser'].includes(user.role)
-    && typeof user.associationId === 'string'
+    && ['associationAdmin', 'propManager', 'searchUser', 'superAdmin'].includes(user.role)
+    && (typeof user.associationId === 'string' || user.associationId === null)
 }
 
 function isCurrentUserProfile(value: unknown): value is CurrentUserProfile {
@@ -71,7 +71,7 @@ function isCurrentUserProfile(value: unknown): value is CurrentUserProfile {
     && 'emailVerified' in value
     && typeof value.emailVerified === 'boolean'
     && 'associationName' in value
-    && typeof value.associationName === 'string'
+    && (typeof value.associationName === 'string' || value.associationName === null)
 }
 
 export function hasAccessToken(): boolean {
@@ -99,8 +99,8 @@ function isLoginResponse(value: unknown): value is LoginResponse {
     && typeof user.firstName === 'string'
     && typeof user.lastName === 'string'
     && typeof user.userName === 'string'
-    && ['associationAdmin', 'propManager', 'searchUser'].includes(user.role)
-    && typeof user.associationId === 'string'
+    && ['associationAdmin', 'propManager', 'searchUser', 'superAdmin'].includes(user.role)
+    && (typeof user.associationId === 'string' || user.associationId === null)
 }
 
 export async function login(credentials: LoginCredentials): Promise<LoginResponse> {

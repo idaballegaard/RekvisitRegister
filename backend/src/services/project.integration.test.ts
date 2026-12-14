@@ -32,13 +32,23 @@ before(async () => {
   process.env.MONGODB_DB_NAME = 'project_overview_test'
   process.env.AUTH_TOKEN_SECRET = 'project-overview-test-secret-at-least-32-bytes'
   await connectToDatabase()
+  await getDatabase().collection('associations').insertMany([
+    { _id: own, name: 'Egen forening' },
+    { _id: other, name: 'Anden forening' },
+  ])
   await getDatabase().collection('projects').insertMany([
     { _id: ownId, associationId: own, name: 'Forårsforestilling', description: 'En beskrivelse', status: 'Aktivt', startDate: new Date('2027-03-01T00:00:00Z'), endDate: new Date('2027-04-15T00:00:00Z'), createdBy: adminId, createdAt: new Date('2026-01-01T00:00:00Z') },
     { _id: completedId, associationId: own, name: 'Tidligere forestilling', description: '', status: 'Afsluttet', startDate: new Date('2026-03-01T00:00:00Z'), endDate: new Date('2026-04-01T00:00:00Z') },
     { _id: otherId, associationId: other, name: 'Anden forenings projekt', description: 'Privat', status: 'Aktivt', startDate: new Date('2027-03-01T00:00:00Z'), endDate: new Date('2027-04-01T00:00:00Z') },
   ])
+  const searchId = new ObjectId()
+  await getDatabase().collection('users').insertMany([
+    { _id: adminId, firstName: 'Test', lastName: 'Admin', userName: 'test.admin', email: 'admin@example.test', passwordHash: 'test', role: 'associationAdmin', associationId: own, createdAt: new Date(), updatedAt: new Date() },
+    { _id: managerId, firstName: 'Test', lastName: 'Manager', userName: 'test.manager', email: 'manager@example.test', passwordHash: 'test', role: 'propManager', associationId: own, createdAt: new Date(), updatedAt: new Date() },
+    { _id: searchId, firstName: 'Test', lastName: 'Search', userName: 'test.search', email: 'search@example.test', passwordHash: 'test', role: 'searchUser', associationId: own, createdAt: new Date(), updatedAt: new Date() },
+  ])
   const token = (role: 'associationAdmin' | 'propManager' | 'searchUser') => createAccessToken({
-    userId: (role === 'associationAdmin' ? adminId : role === 'propManager' ? managerId : new ObjectId()).toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
+    userId: (role === 'associationAdmin' ? adminId : role === 'propManager' ? managerId : searchId).toHexString(), firstName: 'Test', lastName: 'User', userName: `test.${role}`,
     role, associationId: own.toHexString(),
   })
   ;[adminToken, managerToken, searchToken] = await Promise.all([token('associationAdmin'), token('propManager'), token('searchUser')])
@@ -80,9 +90,17 @@ test('both authorized roles see only their association projects', async () => {
 })
 
 test('returns an empty list for an association with no projects', async () => {
+  const emptyAssociationId = new ObjectId()
+  const emptyUserId = new ObjectId()
+  await getDatabase().collection('associations').insertOne({ _id: emptyAssociationId, name: 'Tom forening' })
+  await getDatabase().collection('users').insertOne({
+    _id: emptyUserId, firstName: 'Test', lastName: 'Empty', userName: 'test.empty',
+    email: 'empty@example.test', passwordHash: 'test', role: 'propManager',
+    associationId: emptyAssociationId, createdAt: new Date(), updatedAt: new Date(),
+  })
   const token = await createAccessToken({
-    userId: new ObjectId().toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
-    role: 'propManager', associationId: new ObjectId().toHexString(),
+    userId: emptyUserId.toHexString(), firstName: 'Test', lastName: 'Empty', userName: 'test.empty',
+    role: 'propManager', associationId: emptyAssociationId.toHexString(),
   })
   const response = await fetch(`${baseUrl}/associations/current/projects`, { headers: { Authorization: `Bearer ${token}` } })
   assert.equal(response.status, 200)

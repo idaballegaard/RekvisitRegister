@@ -8,6 +8,7 @@ export interface AssociationDocument {
     email: string
     phone: string
   }
+  disabledAt?: Date
   createdAt: Date
   updatedAt: Date
 }

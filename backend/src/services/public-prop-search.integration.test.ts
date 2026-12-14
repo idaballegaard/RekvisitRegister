@@ -27,6 +27,7 @@ let mongoServer: MongoMemoryServer | undefined
 let httpServer: Server | undefined
 let baseUrl: string
 let accessToken: string
+let searchUserId: ObjectId
 let associationId: ObjectId
 let otherAssociationId: ObjectId
 let imageDirectory: string
@@ -133,8 +134,14 @@ before(async () => {
     endDate: new Date('2027-01-15T00:00:00.000Z'),
     status: 'Godkendt',
   })
+  searchUserId = new ObjectId()
+  await getDatabase().collection('users').insertOne({
+    _id: searchUserId, firstName: 'Search', lastName: 'Tester', userName: 'search.tester',
+    email: 'search@example.test', passwordHash: 'test', role: 'searchUser', associationId,
+    createdAt: new Date(), updatedAt: new Date(),
+  })
   accessToken = await createAccessToken({
-    userId: new ObjectId().toHexString(),
+    userId: searchUserId.toHexString(),
     firstName: 'Search',
     lastName: 'Tester',
     userName: 'search.tester',
@@ -338,12 +345,21 @@ test('loan images are available only to authorized loan parties even for unavail
     endDate: new Date('2027-01-15T00:00:00.000Z'),
     status: 'Godkendt',
   })
-  const tokenFor = (id: ObjectId) => createAccessToken({
-    userId: new ObjectId().toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
-    role: 'associationAdmin', associationId: id.toHexString(),
+  const outsiderAssociationId = new ObjectId()
+  await getDatabase().collection('associations').insertOne({ _id: outsiderAssociationId, name: 'Outsider' })
+  const userIds = [new ObjectId(), new ObjectId(), new ObjectId()]
+  const associationIds = [associationId, otherAssociationId, outsiderAssociationId]
+  await getDatabase().collection('users').insertMany(userIds.map((userId, index) => ({
+    _id: userId, firstName: 'Test', lastName: 'User', userName: `loan.image.${index}`,
+    email: `loan.image.${index}@example.test`, passwordHash: 'test', role: 'associationAdmin',
+    associationId: associationIds[index], createdAt: new Date(), updatedAt: new Date(),
+  })))
+  const tokenFor = (index: number) => createAccessToken({
+    userId: userIds[index]!.toHexString(), firstName: 'Test', lastName: 'User', userName: `loan.image.${index}`,
+    role: 'associationAdmin', associationId: associationIds[index]!.toHexString(),
   })
   const [owner, borrower, outsider] = await Promise.all([
-    tokenFor(associationId), tokenFor(otherAssociationId), tokenFor(new ObjectId()),
+    tokenFor(0), tokenFor(1), tokenFor(2),
   ])
   const path = `${baseUrl}/associations/current/loans/${loanId}/images/${disabledImageId}`
   try {

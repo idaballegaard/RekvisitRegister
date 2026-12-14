@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express'
-import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
+import { getAuthenticatedAssociationId, getAuthenticatedUser } from '../middleware/auth.middleware.ts'
 import {
   AssociationUserConflictError,
   AssociationUserInvitationDeliveryError,
@@ -15,7 +15,7 @@ import { assertEmailDeliveryConfigured, EmailConfigurationError } from '../servi
 
 export const getCurrentAssociationUsers: RequestHandler = async (request, response, next) => {
   try {
-    const users = await getAssociationUsers(getAuthenticatedUser(request).associationId)
+    const users = await getAssociationUsers(getAuthenticatedAssociationId(request))
     response.json({ users })
   } catch (error) {
     next(error)
@@ -46,7 +46,7 @@ export const postCurrentAssociationUser: RequestHandler = async (request, respon
 
   try {
     const user = getAuthenticatedUser(request)
-    const createdUser = await inviteAssociationUser(user.associationId, input)
+    const createdUser = await inviteAssociationUser(getAuthenticatedAssociationId(request), input)
     response.status(201).json({
       message: 'Brugeren er oprettet, og en invitation er sendt.',
       user: createdUser,
@@ -85,7 +85,7 @@ export const postCurrentAssociationUserInvitation: RequestHandler = async (
   try {
     const user = getAuthenticatedUser(request)
     const userId = typeof request.params.userId === 'string' ? request.params.userId : ''
-    await resendAssociationUserInvitation(user.associationId, userId)
+    await resendAssociationUserInvitation(getAuthenticatedAssociationId(request), userId)
     response.json({ message: 'Invitationen er sendt igen.' })
   } catch (error) {
     if (error instanceof InvalidInvitationError) {

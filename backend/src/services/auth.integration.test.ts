@@ -59,6 +59,25 @@ let reservedEmailUserId: ObjectId
 let authenticatedAccessToken: string
 let associationManagerAccessToken: string
 let imageDirectory: string | undefined
+let testUserCounter = 0
+
+async function createTokenForAssociation(
+  associationId: ObjectId,
+  role: typeof ROLES.ASSOCIATION_ADMIN | typeof ROLES.PROP_MANAGER | typeof ROLES.SEARCH_USER,
+  userName: string,
+): Promise<string> {
+  const userId = new ObjectId()
+  const uniqueUserName = `${userName}.${++testUserCounter}`
+  await getDatabase().collection<UserDocument>('users').insertOne({
+    _id: userId, firstName: 'Test', lastName: uniqueUserName, userName: uniqueUserName,
+    email: `${uniqueUserName}@example.test`, passwordHash: 'test', role, associationId,
+    createdAt: new Date(), updatedAt: new Date(),
+  })
+  return createAccessToken({
+    userId: userId.toHexString(), firstName: 'Test', lastName: uniqueUserName, userName: uniqueUserName, role,
+    associationId: associationId.toHexString(),
+  })
+}
 
 describe('auth endpoints with MongoDB', () => {
   before(async () => {
@@ -517,7 +536,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: manager.lastName,
       userName: manager.userName,
       role: manager.role,
-      associationId: manager.associationId.toHexString(),
+      associationId: manager.associationId!.toHexString(),
     })
     const searchUserToken = await createAccessToken({
       userId: searchUser._id.toHexString(),
@@ -525,7 +544,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: searchUser.lastName,
       userName: searchUser.userName,
       role: searchUser.role,
-      associationId: searchUser.associationId.toHexString(),
+      associationId: searchUser.associationId!.toHexString(),
     })
 
     const ownedPropId = new ObjectId()
@@ -697,10 +716,7 @@ describe('auth endpoints with MongoDB', () => {
     assert.equal(await reservations.countDocuments({ propId }), 0)
     assert.equal(await loans.countDocuments({ propId, deletedPropName: 'Historisk rekvisit' }), 5)
 
-    const borrowerToken = await createAccessToken({
-      userId: expectedUserId, firstName: 'Test', lastName: 'User', userName: 'test',
-      role: ROLES.ASSOCIATION_ADMIN, associationId: borrowerId.toHexString(),
-    })
+    const borrowerToken = await createTokenForAssociation(borrowerId, ROLES.ASSOCIATION_ADMIN, 'loan.history.borrower')
     for (const token of [authenticatedAccessToken, borrowerToken]) {
       const headers = { Authorization: 'Bearer ' + token }
       const list = await fetch(`${baseUrl}/associations/current/loans`, { headers })
@@ -760,7 +776,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: manager.lastName,
       userName: manager.userName,
       role: manager.role,
-      associationId: manager.associationId.toHexString(),
+      associationId: manager.associationId!.toHexString(),
     })
     const managerHeaders = {
       Authorization: 'Bearer ' + managerToken,
@@ -775,7 +791,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: searchUser.lastName,
       userName: searchUser.userName,
       role: searchUser.role,
-      associationId: searchUser.associationId.toHexString(),
+      associationId: searchUser.associationId!.toHexString(),
     })
     const propId = new ObjectId()
     await getDatabase().collection<PropDocument>('prop').insertOne({
@@ -969,10 +985,8 @@ describe('auth endpoints with MongoDB', () => {
       endDate: new Date('2026-12-10T00:00:00Z'),
       status: 'Afventer svar', borrowerMessage: 'Private message',
     })
-    const makeToken = (associationId: ObjectId, role: typeof ROLES.ASSOCIATION_ADMIN | typeof ROLES.PROP_MANAGER | typeof ROLES.SEARCH_USER) => createAccessToken({
-      userId: expectedUserId, firstName: 'Test', lastName: 'User', userName: 'test.user',
-      role, associationId: associationId.toHexString(),
-    })
+    const makeToken = (associationId: ObjectId, role: typeof ROLES.ASSOCIATION_ADMIN | typeof ROLES.PROP_MANAGER | typeof ROLES.SEARCH_USER) =>
+      createTokenForAssociation(associationId, role, `loan.list.${role}.${associationId.toHexString()}`)
     const fetchLoans = (token: string) => fetch(`${baseUrl}/associations/current/loans`, {
       headers: { Authorization: 'Bearer ' + token },
     })
@@ -1067,14 +1081,10 @@ describe('auth endpoints with MongoDB', () => {
       dimensions: { height: 1, width: 1, depth: 1, unit: 'cm' },
       quantity: 1, colour: '', placement: '', tags: [], condition: '', historicalPeriod: '',
     })
-    const token = (id: ObjectId, role: typeof ROLES.ASSOCIATION_ADMIN | typeof ROLES.PROP_MANAGER = ROLES.ASSOCIATION_ADMIN) => createAccessToken({
-      userId: expectedUserId, firstName: 'Test', lastName: 'User', userName: 'test',
-      role, associationId: id.toHexString(),
-    })
-    const ownerToken = await token(ownerId)
-    const borrowerToken = await token(borrowerId)
-    const outsiderToken = await token(outsiderId)
-    const managerToken = await token(ownerId, ROLES.PROP_MANAGER)
+    const ownerToken = await createTokenForAssociation(ownerId, ROLES.ASSOCIATION_ADMIN, 'loan.decide.owner')
+    const borrowerToken = await createTokenForAssociation(borrowerId, ROLES.ASSOCIATION_ADMIN, 'loan.decide.borrower')
+    const outsiderToken = await createTokenForAssociation(outsiderId, ROLES.ASSOCIATION_ADMIN, 'loan.decide.outsider')
+    const managerToken = await createTokenForAssociation(ownerId, ROLES.PROP_MANAGER, 'loan.decide.manager')
     const makeLoan = async (start: string, end: string) => {
       const id = new ObjectId()
       await loans.insertOne({
@@ -1131,7 +1141,7 @@ describe('auth endpoints with MongoDB', () => {
     const simultaneousDecisions = await Promise.all([decide(raceDecision, 'Godkendt'), decide(raceDecision, 'Afvist')])
     assert.deepEqual(simultaneousDecisions.map((response) => response.status).sort(), [200, 409])
     assert.equal((await decide(first, 'Afleveret', outsiderToken)).status, 404)
-    assert.equal((await decide(first, 'Afleveret', await token(borrowerId, ROLES.PROP_MANAGER))).status, 403)
+    assert.equal((await decide(first, 'Afleveret', await createTokenForAssociation(borrowerId, ROLES.PROP_MANAGER, 'loan.borrower.manager'))).status, 403)
     assert.equal((await decide(overlapping, 'Afleveret', borrowerToken)).status, 409)
     assert.equal((await decide(first, 'Afleveret', ownerToken)).status, 404)
     const returnResponses = await Promise.all([
@@ -1150,14 +1160,11 @@ describe('auth endpoints with MongoDB', () => {
     assert.equal((await decide(afterReturn, 'Godkendt')).status, 409)
     await reservations.deleteMany({ propId, startDate: new Date('2026-12-01T00:00:00Z') })
     assert.equal((await decide(afterReturn, 'Godkendt')).status, 200)
-    const borrowerManager = await token(borrowerId, ROLES.PROP_MANAGER)
+    const borrowerManager = await createTokenForAssociation(borrowerId, ROLES.PROP_MANAGER, 'loan.borrower.manager')
     const pendingCancel = await makeLoan('2027-04-01', '2027-04-02')
     assert.equal((await decide(pendingCancel, 'Annulleret', ownerToken)).status, 404)
     assert.equal((await decide(pendingCancel, 'Annulleret', outsiderToken)).status, 404)
-    const searchToken = await createAccessToken({
-      userId: expectedUserId, firstName: 'Test', lastName: 'User', userName: 'test',
-      role: ROLES.SEARCH_USER, associationId: borrowerId.toHexString(),
-    })
+    const searchToken = await createTokenForAssociation(borrowerId, ROLES.SEARCH_USER, 'loan.borrower.search')
     assert.equal((await decide(pendingCancel, 'Annulleret', searchToken)).status, 403)
     assert.equal((await fetch(`${baseUrl}/associations/current/loans/${pendingCancel}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"status":"Annulleret"}',
@@ -1287,7 +1294,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: manager.lastName,
       userName: manager.userName,
       role: manager.role,
-      associationId: manager.associationId.toHexString(),
+      associationId: manager.associationId!.toHexString(),
     })
     const endpoint = `${baseUrl}/associations/current/users`
     const adminHeaders = {

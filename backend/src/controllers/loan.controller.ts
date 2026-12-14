@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express'
-import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
+import { getAuthenticatedAssociationId, getAuthenticatedUser } from '../middleware/auth.middleware.ts'
 import { PERMISSIONS } from '../models/user.model.ts'
 import { hasPermission } from '../services/user.service.ts'
 import {
@@ -21,7 +21,7 @@ import {
 
 export const getCurrentAssociationLoans: RequestHandler = async (request, response, next) => {
   try {
-    const loans = await getAssociationLoans(getAuthenticatedUser(request).associationId)
+    const loans = await getAssociationLoans(getAuthenticatedAssociationId(request))
     response.json({ loans })
   } catch (error) {
     if (error instanceof AssociationLoansError) {
@@ -35,7 +35,7 @@ export const getCurrentAssociationLoans: RequestHandler = async (request, respon
 
 export const getCurrentAssociationLoan: RequestHandler = async (request, response, next) => {
   try {
-    const loan = await getAssociationLoan(getAuthenticatedUser(request).associationId, String(request.params.loanId))
+    const loan = await getAssociationLoan(getAuthenticatedAssociationId(request), String(request.params.loanId))
     response.json({ loan })
   } catch (error) {
     if (error instanceof AssociationLoanNotFoundError) {
@@ -61,7 +61,7 @@ export const patchCurrentAssociationLoan: RequestHandler = async (request, respo
     }
 
     const reason = status === 'Afvist' && typeof request.body.rejectionReason === 'string' ? request.body.rejectionReason : ''
-    const result = await decideAssociationLoan(user.associationId, String(request.params.loanId), status, user.userId, reason)
+    const result = await decideAssociationLoan(    getAuthenticatedAssociationId(request), String(request.params.loanId), status, user.userId, reason)
     response.json({ status, ...(result ?? {}) })
   } catch (error) {
     if (error instanceof InvalidLoanDecisionError) {
@@ -93,7 +93,7 @@ export const postPublicPropLoanRequest: RequestHandler = async (request, respons
       return
     }
     const propId = typeof request.params.propId === 'string' ? request.params.propId : ''
-    const loan = await requestPropLoan(user.associationId, propId, input, user.userId)
+    const loan = await requestPropLoan(    getAuthenticatedAssociationId(request), propId, input, user.userId)
     response.status(201).json({ message: 'Låneanmodningen er sendt.', loan })
   } catch (error) {
     if (error instanceof InvalidLoanRequestError) {

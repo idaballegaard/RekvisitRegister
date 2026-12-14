@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
 import { clearAuthSession, getCurrentUser } from '../services/auth.service'
 
-async function setRole(role: 'associationAdmin' | 'propManager' | 'searchUser') {
+async function setRole(role: 'associationAdmin' | 'propManager' | 'searchUser' | 'superAdmin') {
   sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
     user: {
       userId: '0123456789abcdef01234567', firstName: 'Ada', lastName: 'Lovelace',
       userName: 'ada', email: 'ada@example.dk', emailVerified: true, role,
-      associationId: 'fedcba9876543210fedcba98', associationName: 'Teater',
+      associationId: role === 'superAdmin' ? null : 'fedcba9876543210fedcba98',
+      associationName: role === 'superAdmin' ? null : 'Teater',
     },
   }), { status: 200 })))
   await getCurrentUser()
@@ -76,6 +77,7 @@ describe('site navigation', () => {
     ['associationAdmin', true],
     ['propManager', true],
     ['searchUser', false],
+    ['superAdmin', false],
   ] as const)('shows the admin link according to the %s role', async (role, visible) => {
     await setRole(role)
     const { wrapper } = await mountAt('/profile')
