@@ -15,8 +15,8 @@ export interface PlatformAssociation {
   name: string
   contactPerson: PlatformContactPerson | null
   status: PlatformStatus
-  createdAt: string
-  updatedAt: string
+  createdAt: string | null
+  updatedAt: string | null
 }
 
 export interface PlatformUser {
@@ -29,7 +29,7 @@ export interface PlatformUser {
   associationId: string | null
   associationName: string | null
   status: PlatformUserStatus
-  createdAt: string
+  createdAt: string | null
 }
 
 export interface CreatePlatformAssociationInput {
@@ -61,8 +61,8 @@ function isPlatformAssociation(value: unknown): value is PlatformAssociation {
     && typeof value.name === 'string'
     && (value.contactPerson === null || isContactPerson(value.contactPerson))
     && (value.status === 'active' || value.status === 'disabled')
-    && typeof value.createdAt === 'string'
-    && typeof value.updatedAt === 'string'
+    && (typeof value.createdAt === 'string' || value.createdAt === null)
+    && (typeof value.updatedAt === 'string' || value.updatedAt === null)
 }
 
 function isPlatformUser(value: unknown): value is PlatformUser {
@@ -76,7 +76,7 @@ function isPlatformUser(value: unknown): value is PlatformUser {
     && (typeof value.associationId === 'string' || value.associationId === null)
     && (typeof value.associationName === 'string' || value.associationName === null)
     && ['active', 'disabled', 'pending', 'unverified'].includes(String(value.status))
-    && typeof value.createdAt === 'string'
+    && (typeof value.createdAt === 'string' || value.createdAt === null)
 }
 
 async function request(path: string, method = 'GET', body?: unknown): Promise<unknown> {

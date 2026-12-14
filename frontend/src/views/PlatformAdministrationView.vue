@@ -331,8 +331,11 @@ onMounted(loadData)
                     ? 'Deaktivér forening'
                     : 'Genaktivér forening' }}
               </button>
-              <span class="text-xs text-gray-medium">
+              <span v-if="association.createdAt" class="text-xs text-gray-medium">
                 Oprettet {{ new Date(association.createdAt).toLocaleDateString('da-DK') }}
+              </span>
+              <span v-else class="text-xs text-gray-medium">
+                Oprettelsesdato ukendt
               </span>
             </div>
           </li>

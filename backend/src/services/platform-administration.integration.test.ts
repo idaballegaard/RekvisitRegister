@@ -203,6 +203,53 @@ test('platform routes are restricted to superadmins and return sanitized global 
   assert.equal('messages' in listedAdmin!, false)
 })
 
+test('platform directories tolerate existing records without creation timestamps', async () => {
+  const legacyAssociationId = new ObjectId()
+  const legacyUserId = new ObjectId()
+  const associations = getDatabase().collection('associations')
+  const users = getDatabase().collection('users')
+  await associations.insertOne({
+    _id: legacyAssociationId,
+    name: 'Ældre Forening',
+  })
+  await users.insertOne({
+    _id: legacyUserId,
+    firstName: 'Ældre',
+    lastName: 'Bruger',
+    userName: 'legacy.user',
+    email: 'legacy@example.dk',
+    passwordHash: 'test',
+    role: ROLES.PROP_MANAGER,
+    associationId: legacyAssociationId,
+  })
+
+  try {
+    const associationResponse = await request('/platform/associations', superAdminToken)
+    assert.equal(associationResponse.status, 200)
+    const associationBody = await associationResponse.json() as {
+      associations: Array<{ id: string; createdAt: string | null; updatedAt: string | null }>
+    }
+    const legacyAssociation = associationBody.associations.find(
+      (association) => association.id === legacyAssociationId.toHexString(),
+    )
+    assert.deepEqual(
+      { createdAt: legacyAssociation?.createdAt, updatedAt: legacyAssociation?.updatedAt },
+      { createdAt: null, updatedAt: null },
+    )
+
+    const userResponse = await request('/platform/users', superAdminToken)
+    assert.equal(userResponse.status, 200)
+    const userBody = await userResponse.json() as {
+      users: Array<{ id: string; createdAt: string | null }>
+    }
+    const legacyUser = userBody.users.find((user) => user.id === legacyUserId.toHexString())
+    assert.equal(legacyUser?.createdAt, null)
+  } finally {
+    await users.deleteOne({ _id: legacyUserId })
+    await associations.deleteOne({ _id: legacyAssociationId })
+  }
+})
+
 test('superadmins can create associations with validated contact details', async () => {
   const response = await request('/platform/associations', superAdminToken, {
     method: 'POST',

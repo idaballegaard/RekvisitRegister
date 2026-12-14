@@ -11,8 +11,8 @@ export interface PlatformAssociation {
   name: string
   contactPerson: AssociationDocument['contactPerson'] | null
   status: PlatformStatus
-  createdAt: string
-  updatedAt: string
+  createdAt: string | null
+  updatedAt: string | null
 }
 
 export interface PlatformUser {
@@ -25,7 +25,7 @@ export interface PlatformUser {
   associationId: string | null
   associationName: string | null
   status: PlatformStatus | 'pending' | 'unverified'
-  createdAt: string
+  createdAt: string | null
 }
 
 export class PlatformAssociationNotFoundError extends Error {}
@@ -170,8 +170,8 @@ function toPlatformAssociation(
     name: association.name,
     contactPerson: association.contactPerson ?? null,
     status: association.disabledAt ? 'disabled' : 'active',
-    createdAt: association.createdAt.toISOString(),
-    updatedAt: association.updatedAt.toISOString(),
+    createdAt: toIsoDate(association.createdAt),
+    updatedAt: toIsoDate(association.updatedAt),
   }
 }
 
@@ -199,6 +199,12 @@ function toPlatformUser(
     associationId,
     associationName: associationId ? associationNames.get(associationId) ?? null : null,
     status,
-    createdAt: user.createdAt.toISOString(),
+    createdAt: toIsoDate(user.createdAt),
   }
+}
+
+function toIsoDate(value: Date | undefined): string | null {
+  return value instanceof Date && Number.isFinite(value.getTime())
+    ? value.toISOString()
+    : null
 }
