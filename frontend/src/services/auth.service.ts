@@ -78,6 +78,10 @@ export function hasAccessToken(): boolean {
   return Boolean(sessionStorage.getItem(ACCESS_TOKEN_KEY))
 }
 
+export function getAccessToken(): string | null {
+  return sessionStorage.getItem(ACCESS_TOKEN_KEY)
+}
+
 export function clearAuthSession(): void {
   sessionStorage.removeItem(ACCESS_TOKEN_KEY)
   userRole.value = null
