@@ -214,7 +214,7 @@ onMounted(loadData)
 
 <template>
   <main class="mx-auto w-full max-w-7xl flex-1 px-8 py-12 max-[700px]:px-5 max-[700px]:py-8">
-    <header class="mb-9 border-b border-[#e2e0e0] pb-7">
+    <header class="mb-7">
       <p class="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-medium">
         Superadmin
       </p>
@@ -226,10 +226,8 @@ onMounted(loadData)
       </p>
     </header>
 
-    <div
-      class="mb-7 flex flex-wrap items-end justify-between gap-5"
-    >
-      <div role="tablist" aria-label="Platformadministration">
+    <div class="mb-7">
+      <div role="tablist" aria-label="Platformadministration" class="flex border-b border-[#e2e0e0]">
         <button
           id="platform-tab-associations"
           type="button"
@@ -257,16 +255,6 @@ onMounted(loadData)
           <span class="ml-1 text-sm">({{ users.length }})</span>
         </button>
       </div>
-      <label class="grid min-w-64 gap-1.5 text-sm text-gray-medium max-[700px]:w-full" for="platform-search">
-        Søg i {{ activeTab === 'associations' ? 'foreninger' : 'brugere' }}
-        <input
-          id="platform-search"
-          v-model="searchQuery"
-          type="search"
-          class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
-          :placeholder="activeTab === 'associations' ? 'Navn eller kontaktperson' : 'Navn, e-mail eller forening'"
-        />
-      </label>
     </div>
 
     <p v-if="actionError" class="mb-5 rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
@@ -289,13 +277,23 @@ onMounted(loadData)
       role="tabpanel"
       aria-labelledby="platform-tab-associations"
       tabindex="0"
-      class="grid items-start gap-8 xl:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.8fr)]"
+      class="grid items-start gap-8 min-[700px]:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]"
     >
       <div>
         <div class="mb-5 flex flex-wrap items-baseline justify-between gap-3">
           <h2 class="text-xl font-bold text-brand">Foreninger</h2>
           <p class="text-sm text-gray-medium">{{ displayedCount }} vist</p>
         </div>
+        <label class="mb-5 grid max-w-md gap-1.5 text-sm text-gray-medium" for="platform-search">
+          Søg i foreninger
+          <input
+            id="platform-search"
+            v-model="searchQuery"
+            type="search"
+            class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+            placeholder="Navn eller kontaktperson"
+          />
+        </label>
         <p v-if="filteredAssociations.length === 0" class="rounded border border-[#e2e0e0] px-5 py-8 text-gray-medium">
           {{ associations.length ? 'Ingen foreninger matcher søgningen.' : 'Der er endnu ikke oprettet foreninger.' }}
         </p>
@@ -342,7 +340,7 @@ onMounted(loadData)
         </ul>
       </div>
 
-      <form class="grid gap-4 rounded border border-[#e2e0e0] p-5" @submit.prevent="submitAssociation">
+      <form class="grid gap-4 border-l border-[#e2e0e0] pl-8 max-[699px]:border-l-0 max-[699px]:border-t max-[699px]:pt-6 max-[699px]:pl-0" @submit.prevent="submitAssociation">
         <div>
           <h2 class="text-lg font-bold text-brand">Opret forening</h2>
           <p class="mt-1 text-sm text-gray-medium">Kontaktoplysningerne vises i foreningsoversigten.</p>
@@ -405,13 +403,23 @@ onMounted(loadData)
       role="tabpanel"
       aria-labelledby="platform-tab-users"
       tabindex="0"
-      class="grid items-start gap-8 xl:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.8fr)]"
+      class="grid items-start gap-8 min-[700px]:grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)]"
     >
       <div>
         <div class="mb-5 flex flex-wrap items-baseline justify-between gap-3">
           <h2 class="text-xl font-bold text-brand">Brugere</h2>
           <p class="text-sm text-gray-medium">{{ displayedCount }} vist</p>
         </div>
+        <label class="mb-5 grid max-w-md gap-1.5 text-sm text-gray-medium" for="platform-search">
+          Søg i brugere
+          <input
+            id="platform-search"
+            v-model="searchQuery"
+            type="search"
+            class="h-control rounded border border-gray-light px-3 text-base text-gray-dark focus-visible:outline-2 focus-visible:outline-brand"
+            placeholder="Navn, e-mail eller forening"
+          />
+        </label>
         <p v-if="filteredUsers.length === 0" class="rounded border border-[#e2e0e0] px-5 py-8 text-gray-medium">
           {{ users.length ? 'Ingen brugere matcher søgningen.' : 'Der er endnu ikke oprettet brugere.' }}
         </p>
@@ -457,7 +465,7 @@ onMounted(loadData)
         </ul>
       </div>
 
-      <form class="grid gap-4 rounded border border-[#e2e0e0] p-5" @submit.prevent="submitAdminInvitation">
+      <form class="grid gap-4 border-l border-[#e2e0e0] pl-8 max-[699px]:border-l-0 max-[699px]:border-t max-[699px]:pt-6 max-[699px]:pl-0" @submit.prevent="submitAdminInvitation">
         <div>
           <h2 class="text-lg font-bold text-brand">Opret foreningsansvarlig</h2>
           <p class="mt-1 text-sm text-gray-medium">
