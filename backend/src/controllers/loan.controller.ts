@@ -60,8 +60,9 @@ export const patchCurrentAssociationLoan: RequestHandler = async (request, respo
       return
     }
 
-    await decideAssociationLoan(user.associationId, String(request.params.loanId), status)
-    response.json({ status })
+    const reason = status === 'Afvist' && typeof request.body.rejectionReason === 'string' ? request.body.rejectionReason : ''
+    const result = await decideAssociationLoan(user.associationId, String(request.params.loanId), status, user.userId, reason)
+    response.json({ status, ...(result ?? {}) })
   } catch (error) {
     if (error instanceof InvalidLoanDecisionError) {
       response.status(400).json({ error: error.message })
@@ -92,7 +93,7 @@ export const postPublicPropLoanRequest: RequestHandler = async (request, respons
       return
     }
     const propId = typeof request.params.propId === 'string' ? request.params.propId : ''
-    const loan = await requestPropLoan(user.associationId, propId, input)
+    const loan = await requestPropLoan(user.associationId, propId, input, user.userId)
     response.status(201).json({ message: 'Låneanmodningen er sendt.', loan })
   } catch (error) {
     if (error instanceof InvalidLoanRequestError) {

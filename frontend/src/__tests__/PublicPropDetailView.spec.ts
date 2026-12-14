@@ -51,7 +51,7 @@ describe('loan request message', () => {
       occupiedPeriods: [],
       pendingLoanPeriods: [],
     })
-    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98', role: 'searchUser' })
+    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98', role: 'associationAdmin' })
     getProjects.mockResolvedValue([])
   })
 
@@ -140,9 +140,12 @@ describe('loan request message', () => {
   })
 
   it('does not request projects for search users or their own association', async () => {
+    getProfile.mockResolvedValue({ associationId: 'fedcba9876543210fedcba98', role: 'searchUser' })
     const search = mount(PublicPropDetailView)
     await flushPromises()
     expect(search.find('#loan-project').exists()).toBe(false)
+    expect(search.find('form').exists()).toBe(false)
+    expect(search.text()).toContain('Kun foreningsansvarlige og rekvisitansvarlige kan anmode om lån.')
     expect(getProjects).not.toHaveBeenCalled()
     search.unmount()
     getProfile.mockResolvedValue({ associationId: 'abcdef0123456789abcdef01', role: 'associationAdmin' })
@@ -232,7 +235,7 @@ describe('loan request message', () => {
     { associationId: 'ABCDEF0123456789ABCDEF01', ownAssociation: true },
     { associationId: 'fedcba9876543210fedcba98', ownAssociation: false },
   ])('shows the appropriate loan message for association $associationId', async ({ associationId, ownAssociation }) => {
-    getProfile.mockResolvedValue({ associationId })
+    getProfile.mockResolvedValue({ associationId, role: 'associationAdmin' })
     const wrapper = mount(PublicPropDetailView)
     await flushPromises()
 

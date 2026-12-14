@@ -50,6 +50,8 @@ Kør derefter `npm --prefix backend run bootstrap:admin` én gang. Scriptet opre
 
 Brugerens dokument indeholder `firstName`, `lastName`, `userName`, `email`, `passwordHash`, `role` og `associationId`. E-mail kan ses og opdateres på profilsiden. Adgangskoden skal være gemt som bcrypt-hash; en adgangskode indsat som almindelig tekst kan ikke bruges til login. De interne roller er `associationAdmin`, `propManager` og `searchUser`. Rolle-rettighederne er defineret i `backend/src/models/user.model.ts`.
 
+Søgebrugere kan søge i registret og se rekvisitdetaljer og foreningsoversigten, men kan ikke oprette låneanmodninger eller tilgå adminpanelet. Nye låneanmodninger gemmer brugerens id i `requestedByUserId`. Lånedetaljerne viser anmoderens aktuelle navn, hvis kontoen stadig findes i lånerforeningen. For ældre lån eller utilgængelige konti vises navnet som ikke tilgængeligt; eksisterende lån ændres ikke.
+
 ### Foreningsansvarlig til en eksisterende forening
 
 Kontrollér først, at `MONGODB_URI` og `MONGODB_DB_NAME` i `backend/.env` peger på den ønskede Atlas-database. Kør i en interaktiv terminal:
@@ -135,3 +137,39 @@ genkodet WebP uden billedmetadata. Upload og sletning kræver en foreningsansvar
 eller rekvisitansvarlig;
 hentning kræver login og adgang til rekvisitter i samme forening. Det første billede
 vises på rekvisitkortet.
+
+## Personlige beskeder
+
+Foreningsansvarlige og rekvisitansvarlige kan sende personlige beskeder til andre
+brugere med en af de to roller på tværs af foreninger, også hvis e-mailadressen
+ikke er bekræftet. Beskeder gemmes i MongoDB-collectionen
+`messages` og kan kun hentes af afsenderen og modtageren. En besked markeres som
+læst, når modtageren åbner den. Emner må højst være 120 tegn og beskedtekster
+højst 5000 tegn. Fanen Beskeder viser antallet af ulæste indgående beskeder;
+antallet opdateres ved læsning, når siden bliver aktiv og hvert 30. sekund,
+mens adminpanelet er åbent. Ingen markering vises, når antallet er nul.
+Svar samles med den oprindelige besked i en samtale i både Indbakke og Sendte.
+Separate beskeder med samme emne samles ikke. Når en samtale åbnes, markeres
+brugerens ulæste indgående beskeder i samtalen som læst.
+I oversigten viser Indbakke den senest modtagne besked i hver samtale, mens
+Sendte viser den senest sendte. Den åbne samtale vises fortsat kronologisk.
+Søgning omfatter både Indbakke og Sendte og finder samtaler ud fra emne,
+beskedtekst eller deltagernes aktuelle navne i alle samtalens beskeder.
+Søgningen markerer ikke beskeder som læst; det sker først, når samtalen åbnes.
+Ved afvisning af en låneanmodning kan ejerforeningen skrive en
+valgfri forklaring på højst 2000 tegn. Forklaringen vises på lånet for brugere
+med adgang til det. Anmoderen får en personlig besked med et link til lånet,
+hvis kontoen stadig har adgang til beskeder og tilhører
+lånerforeningen. For ældre lån uden registreret anmoder og utilgængelige konti
+gemmes afvisningen stadig, og den ansvarlige informeres om, at beskeden ikke blev sendt.
+
+API'ets beskedruter er beskrevet i udviklingsmiljøets `/api-docs`. De relevante
+integrations- og frontendtests kan køres med:
+
+```sh
+cd backend && node --test src/services/message.integration.test.ts
+cd ../frontend && npm run test:unit -- --run src/__tests__/MessagesView.spec.ts
+npx playwright test --config=playwright.integration.config.ts integration/messages.spec.ts
+```
+
+Den sidste test bruger en isoleret MongoDB Memory-server og ændrer ikke Atlas-databasen.

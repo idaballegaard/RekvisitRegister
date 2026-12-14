@@ -9,7 +9,7 @@ import { closeDatabase, connectToDatabase, getDatabase } from '../config/databas
 import associationRouter from '../routes/association.routes.ts'
 import { createAccessToken } from './access-token.service.ts'
 import { deleteAssociationProp } from './prop.service.ts'
-import { requestPropLoan, decideAssociationLoan, getAssociationLoan, getAssociationLoans, AssociationLoansError, LoanRequestConflictError } from './loan.service.ts'
+import { requestPropLoan as requestPropLoanAsUser, decideAssociationLoan, getAssociationLoan, getAssociationLoans, AssociationLoansError, LoanRequestConflictError, type LoanRequestInput } from './loan.service.ts'
 import { completeAssociationProject } from './project.service.ts'
 import { removeProjectProp } from './project-prop.service.ts'
 
@@ -26,6 +26,9 @@ const foreign = new ObjectId()
 const prop = new ObjectId()
 const foreignProp = new ObjectId()
 const imageId = new ObjectId().toHexString()
+const userId = new ObjectId().toHexString()
+const requestPropLoan = (associationId: string, propId: string, input: LoanRequestInput) =>
+  requestPropLoanAsUser(associationId, propId, input, userId)
 let mongo: MongoMemoryReplSet
 let server: Server
 let baseUrl: string
@@ -577,7 +580,7 @@ test('one project loan is active at a time and ended requests can be retried', a
       assert.equal(rejected.length, 1)
       assert.ok(rejected[0]?.reason instanceof LoanRequestConflictError)
       const first = fulfilled[0]!.value
-      await decideAssociationLoan(other.toHexString(), first.id, 'Afvist')
+      await decideAssociationLoan(other.toHexString(), first.id, 'Afvist', userId)
       const listed = async () => (await (await get(projectId, admin)).json() as { props: Array<{ loan: { id: string, status: string } }> }).props[0]!.loan
       assert.deepEqual(await listed(), { id: first.id, status: 'Afvist', startDate: first.startDate, endDate: first.endDate })
       const second = await request('2099-09-01')

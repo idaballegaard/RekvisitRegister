@@ -7,6 +7,122 @@ export const openApiDocument = {
   },
   servers: [{ url: '/', description: 'Samme server som Swagger UI' }],
   paths: {
+    '/messages/conversations': {
+      get: {
+        summary: 'Hent personlige samtaler',
+        description: 'Grupperer beskeder via deres svarreferencer, ikke efter emne. Kun samtaler med beskeder i den valgte mappe vises.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'folder', in: 'query', required: true, schema: { type: 'string', enum: ['inbox', 'sent'] } }],
+        responses: {
+          '200': { description: 'Samtaler med rod-id, seneste besked i den valgte mappe og antal ulæste indgående beskeder.' },
+          '400': { description: 'Ugyldig mappe.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+      '/messages/conversations/search': {
+        post: {
+          summary: 'Søg i personlige samtaler',
+          description: 'Søger på tværs af indbakke og sendte i emne, beskedtekst og deltagernavne i hele samtalen. Resultater viser den seneste besked og markerer ikke beskeder som læst.',
+          security: [{ bearerAuth: [] }],
+          requestBody: { required: true, content: { 'application/json': { schema: {
+            type: 'object', required: ['query'], properties: { query: { type: 'string', minLength: 1, maxLength: 5000 } },
+          } } } },
+          responses: {
+            '200': { description: 'Matchende personlige samtaler.' },
+            '400': { description: 'Ugyldig søgning.' },
+            '401': { description: 'Login er påkrævet.' },
+            '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+          },
+        },
+      },
+    },
+    '/messages/conversations/{messageId}': {
+      get: {
+        summary: 'Åbn en personlig samtale',
+        description: 'Returnerer samtalens beskeder i kronologisk rækkefølge og markerer brugerens ulæste indgående beskeder som læst.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'messageId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Samtalens beskeder.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+          '404': { description: 'Samtalen findes ikke eller er ikke tilgængelig.' },
+        },
+      },
+    },
+    '/messages/unread-count': {
+      get: {
+        summary: 'Hent antal ulæste personlige beskeder',
+        description: 'Tæller kun den indloggede brugers ulæste indgående beskeder.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Antal ulæste beskeder.', content: { 'application/json': { schema: {
+            type: 'object', required: ['count'], properties: { count: { type: 'integer', minimum: 0 } },
+          } } } },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+    },
+    '/messages/recipients': {
+      get: {
+        summary: 'Hent mulige personlige beskedmodtagere',
+        description: 'Returnerer foreningsansvarlige og rekvisitansvarlige på tværs af foreninger undtagen den aktuelle bruger, også når e-mailadressen ikke er bekræftet.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Listen over modtagere med id, navn, forening og rolle.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+    },
+    '/messages': {
+      get: {
+        summary: 'Hent personlige indgående eller sendte beskeder',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'folder', in: 'query', required: true, schema: { type: 'string', enum: ['inbox', 'sent'] } }],
+        responses: {
+          '200': { description: 'Personlige beskeder sorteret med den nyeste først. Læsning af listen ændrer ikke læsestatus.' },
+          '400': { description: 'Ugyldig mappe.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+      post: {
+        summary: 'Send en personlig besked',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['recipientId', 'subject', 'body'],
+          properties: {
+            recipientId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+            subject: { type: 'string', maxLength: 120 },
+            body: { type: 'string', maxLength: 5000 },
+            inReplyToId: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+          },
+        } } } },
+        responses: {
+          '201': { description: 'Beskeden er oprettet.' },
+          '400': { description: 'Beskeden eller modtageren er ugyldig.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+        },
+      },
+    },
+    '/messages/{messageId}': {
+      get: {
+        summary: 'Åbn en personlig besked',
+        description: 'Kun afsender og modtager har adgang. En ulæst besked markeres som læst, når modtageren åbner den.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'messageId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          '200': { description: 'Beskedens oplysninger.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Brugeren har ikke adgang til beskeder.' },
+          '404': { description: 'Beskeden findes ikke eller er ikke tilgængelig.' },
+        },
+      },
+    },
     '/associations': {
       get: {
         summary: 'Hent foreningernes id og navn til søgefilteret',
@@ -303,7 +419,7 @@ export const openApiDocument = {
     '/props/{propId}/loans': {
       post: {
         summary: 'Anmod om at låne en rekvisit',
-        description: 'Opretter en låneanmodning med status Afventer svar. Et valgfrit aktivt projekt i lånerforeningen tilføjer rekvisitten til projektlisten. Højst ét ventende eller godkendt lån pr. projekt og rekvisit er tilladt; afsluttede lån kan efterfølges af en ny anmodning. Låneperioden vælges uafhængigt af projektperioden. Projektkobling kræver tilladelse til at ændre projekter. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
+        description: 'Foreningsansvarlige og rekvisitansvarlige kan oprette en låneanmodning med status Afventer svar. Den indloggede bruger gemmes som anmoder. Et valgfrit aktivt projekt i lånerforeningen tilføjer rekvisitten til projektlisten. Højst ét ventende eller godkendt lån pr. projekt og rekvisit er tilladt; afsluttede lån kan efterfølges af en ny anmodning. Låneperioden vælges uafhængigt af projektperioden. Perioden afvises ved reservation, godkendt lån eller en overlappende ventende anmodning fra samme forening.',
         security: [{ bearerAuth: [] }],
         parameters: [{
           name: 'propId',
@@ -919,7 +1035,7 @@ export const openApiDocument = {
         parameters: [{ name: 'loanId', in: 'path', required: true, schema: { type: 'string' } }],
         responses: {
           '200': {
-            description: 'Lånets detaljer inklusiv lånerens eventuelle besked.',
+            description: 'Lånets detaljer inklusiv anmoderens navn, lånerens eventuelle besked og en eventuel afvisningsforklaring.',
             content: {
               'application/json': {
                 schema: {
@@ -928,7 +1044,7 @@ export const openApiDocument = {
                   properties: {
                     loan: {
                       type: 'object',
-                      required: ['id', 'type', 'propName', 'associationName', 'startDate', 'endDate', 'status', 'borrowerMessage'],
+                      required: ['id', 'type', 'propName', 'associationName', 'startDate', 'endDate', 'status', 'borrowerMessage', 'rejectionReason', 'requesterName'],
                       properties: {
                         id: { type: 'string' },
                         type: { type: 'string', enum: ['loan', 'lending'] },
@@ -942,6 +1058,8 @@ export const openApiDocument = {
                         endDate: { type: 'string', format: 'date' },
                         status: { type: 'string', enum: ['Afventer svar', 'Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] },
                         borrowerMessage: { type: 'string', nullable: true },
+                        rejectionReason: { type: 'string', nullable: true },
+                        requesterName: { type: 'string', nullable: true, description: 'Anmoderens aktuelle navn, hvis brugeren findes i lånerforeningen; ellers null.' },
                       },
                     },
                   },
@@ -957,7 +1075,7 @@ export const openApiDocument = {
       },
       patch: {
         summary: 'Behandl, afslut eller annullér et lån',
-        description: 'Ejerforeningens foreningsansvarlige kan godkende eller afvise lån, der afventer svar. Lånerforeningens foreningsansvarlige kan markere godkendte lån som afleveret. Lånerforeningens forenings- eller rekvisitansvarlige kan annullere lån, der afventer svar eller er godkendt. Ved aflevering eller annullering frigives rekvisitten straks. Godkendelse kræver en periode uden overlappende reservationer eller godkendte lån; start- og slutdag er inkluderet.',
+        description: 'Ejerforeningens foreningsansvarlige kan godkende eller afvise lån, der afventer svar. Ved afvisning gemmes en valgfri forklaring, og der sendes en personlig besked til en tilgængelig anmoder i lånerforeningen. Svaret indeholder notificationSent ved afvisning. Lånerforeningens foreningsansvarlige kan markere godkendte lån som afleveret. Lånerforeningens forenings- eller rekvisitansvarlige kan annullere lån, der afventer svar eller er godkendt. Ved aflevering eller annullering frigives rekvisitten straks. Godkendelse kræver en periode uden overlappende reservationer eller godkendte lån; start- og slutdag er inkluderet.',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'loanId', in: 'path', required: true, schema: { type: 'string' } }],
         requestBody: {
@@ -967,7 +1085,10 @@ export const openApiDocument = {
               schema: {
                 type: 'object',
                 required: ['status'],
-                properties: { status: { type: 'string', enum: ['Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] } },
+                properties: {
+                  status: { type: 'string', enum: ['Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] },
+                  rejectionReason: { type: 'string', maxLength: 2000, description: 'Valgfri forklaring, kun ved afvisning.' },
+                },
               },
             },
           },
@@ -980,7 +1101,10 @@ export const openApiDocument = {
                 schema: {
                   type: 'object',
                   required: ['status'],
-                  properties: { status: { type: 'string', enum: ['Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] } },
+                  properties: {
+                    status: { type: 'string', enum: ['Godkendt', 'Afvist', 'Afleveret', 'Annulleret'] },
+                    notificationSent: { type: 'boolean', description: 'Kun ved afvisning: om en personlig besked blev sendt til anmoderen.' },
+                  },
                 },
               },
             },

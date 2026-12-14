@@ -14,11 +14,13 @@ export interface LoanDocument {
   propId: ObjectId
   ownerAssociationId: ObjectId
   borrowerAssociationId: ObjectId
+  requestedByUserId?: ObjectId
   projectId?: ObjectId
   startDate: Date
   endDate: Date
   status: LoanStatus
   borrowerMessage?: string
+  rejectionReason?: string
   deletedPropName?: string
 }
 
@@ -38,4 +40,6 @@ export interface AssociationLoan {
 
 export interface AssociationLoanDetail extends AssociationLoan {
   borrowerMessage: string | null
+  rejectionReason: string | null
+  requesterName: string | null
 }

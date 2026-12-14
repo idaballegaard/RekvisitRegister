@@ -1,8 +1,10 @@
 import { ObjectId, type WithId } from 'mongodb'
-import { withTransaction } from '../config/database.ts'
+import { getDatabase, withTransaction } from '../config/database.ts'
 import { LOAN_STATUSES, type AssociationLoan, type AssociationLoanDetail, type LoanDocument } from '../models/loan.model.ts'
 import type { ProjectDocument } from '../models/project.model.ts'
 import type { ProjectPropDocument } from '../models/project-prop.model.ts'
+import type { MessageDocument } from '../models/message.model.ts'
+import { ROLES, type UserDocument } from '../models/user.model.ts'
 import { findBorrowerLoanProjects, findLoanForAssociation, findLoanReferences, findLoansForAssociation, findOverlappingApprovedLoan, findOverlappingPendingLoan } from '../repositories/loan.repository.ts'
 import { findOverlappingReservation, lockAvailablePropForLoan, lockPropForLoan } from '../repositories/reservation.repository.ts'
 import { danishDate } from './danish-date.ts'
@@ -70,9 +72,11 @@ export async function requestPropLoan(
   borrowerAssociationId: string,
   propId: string,
   input: LoanRequestInput,
+  userId: string,
 ): Promise<{ id: string; startDate: string; endDate: string; status: 'Afventer svar' }> {
   const borrowerId = parseLoanRequestId(borrowerAssociationId)
   const propObjectId = parseLoanRequestId(propId)
+  const requestedByUserId = parseLoanRequestId(userId)
   const projectId = input.projectId ? new ObjectId(input.projectId) : undefined
   return withTransaction(async (database, session) => {
     if (projectId) {
@@ -118,6 +122,7 @@ export async function requestPropLoan(
       propId: propObjectId,
       ownerAssociationId: prop.associationId,
       borrowerAssociationId: borrowerId,
+      requestedByUserId,
       startDate,
       endDate,
       status: 'Afventer svar',
@@ -146,6 +151,10 @@ export function validateLoanDecision(input: unknown): LoanDecision {
     || !('status' in input) || (input.status !== 'Godkendt' && input.status !== 'Afvist'
       && input.status !== 'Afleveret' && input.status !== 'Annulleret')) {
     throw new InvalidLoanDecisionError('Vælg en gyldig afgørelse for lånet.')
+  }
+  if ('rejectionReason' in input && (input.status !== 'Afvist'
+    || typeof input.rejectionReason !== 'string' || input.rejectionReason.length > 2000)) {
+    throw new InvalidLoanDecisionError('Forklaringen skal være tekst på højst 2000 tegn og kan kun angives ved afvisning.')
   }
   return input.status
 }
@@ -251,16 +260,38 @@ export async function getAssociationLoan(associationId: string, loanId: string):
   if (loan.borrowerMessage !== undefined && typeof loan.borrowerMessage !== 'string') {
     throw new AssociationLoansError('Lånets besked indeholder ugyldige oplysninger.')
   }
+  if (loan.rejectionReason !== undefined && typeof loan.rejectionReason !== 'string') {
+    throw new AssociationLoansError('Lånets afvisningsforklaring indeholder ugyldige oplysninger.')
+  }
+  if (loan.requestedByUserId !== undefined && !(loan.requestedByUserId instanceof ObjectId)) {
+    throw new AssociationLoansError('Lånets anmoder er ugyldig.')
+  }
+  let requesterName: string | null = null
+  if (loan.requestedByUserId) {
+    const requester = await getDatabase().collection<UserDocument>('users').findOne(
+      { _id: loan.requestedByUserId, associationId: loan.borrowerAssociationId },
+      { projection: { firstName: 1, lastName: 1 } },
+    )
+    if (requester) {
+      if (typeof requester.firstName !== 'string' || !requester.firstName.trim()
+        || typeof requester.lastName !== 'string' || !requester.lastName.trim()) {
+        throw new AssociationLoansError('Låneanmoderens navn indeholder ugyldige oplysninger.')
+      }
+      requesterName = `${requester.firstName.trim()} ${requester.lastName.trim()}`
+    }
+  }
   const [detail] = await mapAssociationLoans([loan], id)
   if (!detail) throw new AssociationLoansError('Lånet kunne ikke indlæses.')
-  return { ...detail, borrowerMessage: loan.borrowerMessage ?? null }
+  return { ...detail, borrowerMessage: loan.borrowerMessage ?? null, rejectionReason: loan.rejectionReason ?? null, requesterName }
 }
 
 export async function decideAssociationLoan(
   associationId: string,
   loanId: string,
   decision: LoanDecision,
-): Promise<void> {
+  actorId?: string,
+  rejectionReason = '',
+): Promise<{ notificationSent: boolean } | undefined> {
   const associationObjectId = parseAssociationId(associationId)
   if (!/^[a-f\d]{24}$/i.test(loanId)) {
     throw new AssociationLoanNotFoundError('Lånet blev ikke fundet.')
@@ -290,7 +321,7 @@ export async function decideAssociationLoan(
     return
   }
   const ownerId = associationObjectId
-  await withTransaction(async (database, session) => {
+  return withTransaction(async (database, session) => {
     const loans = database.collection<LoanDocument>('loan')
     const loan = await loans.findOne({ _id: id, ownerAssociationId: ownerId }, { session })
     if (!loan) throw new AssociationLoanNotFoundError('Lånet blev ikke fundet.')
@@ -311,11 +342,37 @@ export async function decideAssociationLoan(
     }
     const result = await loans.updateOne(
       { _id: id, ownerAssociationId: ownerId, status: 'Afventer svar' },
-      { $set: { status: decision } },
+      { $set: { status: decision, ...(decision === 'Afvist' ? { rejectionReason: rejectionReason.trim() } : {}) } },
       { session },
     )
     if (result.matchedCount !== 1) {
       throw new LoanDecisionConflictError('Lånet afventer ikke længere svar. Opdatér lånet for at se den aktuelle status.')
     }
+    if (decision !== 'Afvist') return undefined
+    if (!actorId || !/^[a-f\d]{24}$/i.test(actorId)) throw new AssociationLoansError('Bruger-id’et er ugyldigt.')
+    if (loan.requestedByUserId !== undefined && !(loan.requestedByUserId instanceof ObjectId)) {
+      throw new AssociationLoansError('Lånets anmoder er ugyldig.')
+    }
+    // Lock the recipient document so a concurrent role or association change is rechecked on retry.
+    const recipient = loan.requestedByUserId
+      ? await database.collection<UserDocument>('users').findOneAndUpdate({
+        _id: loan.requestedByUserId, associationId: loan.borrowerAssociationId,
+        role: { $in: [ROLES.ASSOCIATION_ADMIN, ROLES.PROP_MANAGER] },
+      }, { $inc: { messageEligibilityRevision: 1 } }, { session, projection: { _id: 1 } })
+      : null
+    if (!recipient) return { notificationSent: false }
+    const sender = await database.collection<UserDocument>('users').findOne({
+      _id: new ObjectId(actorId), associationId: ownerId,
+      role: ROLES.ASSOCIATION_ADMIN,
+    }, { session, projection: { _id: 1 } })
+    if (!sender) throw new AssociationLoansError('Den afvisende bruger er ikke længere tilgængelig. Log ind igen.')
+    const message: MessageDocument = {
+      senderId: sender._id, recipientId: recipient._id,
+      subject: 'Låneanmodning afvist',
+      body: rejectionReason.trim() ? `Din låneanmodning er blevet afvist.\n\nForklaring:\n${rejectionReason.trim()}` : 'Din låneanmodning er blevet afvist uden en forklaring.',
+      createdAt: new Date(), readAt: null, type: 'loanRejection', loanId: id, inReplyToId: null,
+    }
+    await database.collection<MessageDocument>('messages').insertOne(message, { session })
+    return { notificationSent: true }
   })
 }

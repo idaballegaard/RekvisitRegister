@@ -31,8 +31,17 @@ import { getPublicPropSearchResults, getRecentPublicPropResults } from '../contr
 import { getPublicPropDetailById } from '../controllers/public-prop-detail.controller.ts'
 import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, patchCurrentAssociationProject, postCurrentAssociationProject } from '../controllers/project.controller.ts'
 import { deleteCurrentProjectProp, getCurrentProjectProps, postCurrentProjectProp, postProjectPropReservation } from '../controllers/project-prop.controller.ts'
+import { getConversation, getConversations, getMessage, getMessageRecipients, getMessages, getUnreadMessageCount, postMessage, searchConversations } from '../controllers/message.controller.ts'
 
 const associationRouter = Router()
+associationRouter.get('/messages/recipients', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getMessageRecipients)
+associationRouter.get('/messages/unread-count', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getUnreadMessageCount)
+associationRouter.get('/messages/conversations', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getConversations)
+associationRouter.post('/messages/conversations/search', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), searchConversations)
+associationRouter.get('/messages/conversations/:messageId', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getConversation)
+associationRouter.get('/messages', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getMessages)
+associationRouter.post('/messages', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), postMessage)
+associationRouter.get('/messages/:messageId', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getMessage)
 const publicPropSearchRateLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 60,
@@ -86,7 +95,7 @@ associationRouter.get(
   getSearchImage,
   imageErrorHandler,
 )
-associationRouter.get('/associations/current', requireAuthentication, getCurrentAssociation)
+associationRouter.get('/associations/current', requireAuthentication, requirePermission(PERMISSIONS.MANAGE_PROPS), getCurrentAssociation)
 associationRouter.get(
   '/associations/current/projects',
   requireAuthentication,
@@ -193,7 +202,7 @@ associationRouter.post(
 associationRouter.get(
   '/associations/current/props',
   requireAuthentication,
-  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
   getCurrentAssociationProps,
 )
 associationRouter.post(
@@ -213,7 +222,7 @@ associationRouter.post(
 associationRouter.get(
   '/associations/current/props/:propId/images/:imageId',
   requireAuthentication,
-  requirePermission(PERMISSIONS.SEARCH_PROPS),
+  requirePermission(PERMISSIONS.MANAGE_PROPS),
   getImage,
   imageErrorHandler,
 )

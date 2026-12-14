@@ -13,7 +13,7 @@ import type { ReservationDocument } from '../models/reservation.model.ts'
 import type { StorageLocationDocument } from '../models/storage-location.model.ts'
 import associationRouter from '../routes/association.routes.ts'
 import { createAccessToken } from './access-token.service.ts'
-import { LoanRequestConflictError, requestPropLoan } from './loan.service.ts'
+import { LoanRequestConflictError, requestPropLoan as requestPropLoanAsUser, type LoanRequestInput } from './loan.service.ts'
 import { getPublicPropDetail } from './public-prop-detail.service.ts'
 import { danishDate } from './danish-date.ts'
 
@@ -32,6 +32,10 @@ let mongoServer: MongoMemoryReplSet | undefined
 let httpServer: Server | undefined
 let baseUrl: string
 let borrowerToken: string
+let searchToken: string
+const borrowerUserId = new ObjectId()
+const requestPropLoan = (associationId: string, propId: string, input: LoanRequestInput) =>
+  requestPropLoanAsUser(associationId, propId, input, borrowerUserId.toHexString())
 let ownerToken: string
 let ownerAssociationId: ObjectId
 let borrowerAssociationId: ObjectId
@@ -114,19 +118,23 @@ before(async () => {
   })
 
   borrowerToken = await createAccessToken({
-    userId: new ObjectId().toHexString(),
+    userId: borrowerUserId.toHexString(),
     firstName: 'Låner',
     lastName: 'Test',
     userName: 'borrower',
-    role: 'searchUser',
+    role: 'associationAdmin',
     associationId: borrowerAssociationId.toHexString(),
+  })
+  searchToken = await createAccessToken({
+    userId: new ObjectId().toHexString(), firstName: 'Søg', lastName: 'Test',
+    userName: 'search', role: 'searchUser', associationId: borrowerAssociationId.toHexString(),
   })
   ownerToken = await createAccessToken({
     userId: new ObjectId().toHexString(),
     firstName: 'Ejer',
     lastName: 'Test',
     userName: 'owner',
-    role: 'searchUser',
+    role: 'associationAdmin',
     associationId: ownerAssociationId.toHexString(),
   })
 
@@ -196,6 +204,20 @@ test('loan requests validate dates, reject conflicts, and create pending request
     Authorization: `Bearer ${borrowerToken}`,
     'Content-Type': 'application/json',
   }
+  const searchRequest = await fetch(`${baseUrl}/props/${propId.toHexString()}/loans`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${searchToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ startDate: dayOffset(90), endDate: dayOffset(92) }),
+  })
+  assert.equal(searchRequest.status, 403)
+  for (const path of [`/props/${propId}`, '/associations/overview']) {
+    const response = await fetch(`${baseUrl}${path}`, { headers: { Authorization: `Bearer ${searchToken}` } })
+    assert.equal(response.status, 200)
+  }
+  for (const path of ['/associations/current', '/associations/current/props', `/associations/current/props/${propId}/images/${new ObjectId()}`]) {
+    const response = await fetch(`${baseUrl}${path}`, { headers: { Authorization: `Bearer ${searchToken}` } })
+    assert.equal(response.status, 403)
+  }
   const invalidDate = await fetch(`${baseUrl}/props/${propId.toHexString()}/loans`, {
     method: 'POST',
     headers,
@@ -239,7 +261,7 @@ test('loan requests validate dates, reject conflicts, and create pending request
   const response = await fetch(`${baseUrl}/props/${propId.toHexString()}/loans`, {
     method: 'POST',
     headers,
-    body: JSON.stringify({ startDate, endDate }),
+    body: JSON.stringify({ startDate, endDate, requestedByUserId: new ObjectId().toHexString() }),
   })
   assert.equal(response.status, 201)
   const body = await response.json() as {
@@ -254,6 +276,22 @@ test('loan requests validate dates, reject conflicts, and create pending request
   const savedLoan = await getDatabase().collection<LoanDocument>('loan')
     .findOne({ _id: new ObjectId(body.loan.id) })
   assert.equal(savedLoan?.borrowerMessage, undefined)
+  assert.equal(savedLoan?.requestedByUserId?.toHexString(), borrowerUserId.toHexString())
+
+  const managerId = new ObjectId()
+  const managerToken = await createAccessToken({
+    userId: managerId.toHexString(), firstName: 'Manager', lastName: 'Test',
+    userName: 'manager', role: 'propManager', associationId: borrowerAssociationId.toHexString(),
+  })
+  const managerResponse = await fetch(`${baseUrl}/props/${propId.toHexString()}/loans`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${managerToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ startDate: dayOffset(93), endDate: dayOffset(94) }),
+  })
+  assert.equal(managerResponse.status, 201)
+  const managerLoan = await managerResponse.json() as { loan: { id: string } }
+  const storedManagerLoan = await getDatabase().collection<LoanDocument>('loan').findOne({ _id: new ObjectId(managerLoan.loan.id) })
+  assert.equal(storedManagerLoan?.requestedByUserId?.toHexString(), managerId.toHexString())
 })
 
 test('loan requests store an optional message and make it available to both associations', async () => {
