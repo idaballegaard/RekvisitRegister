@@ -7,6 +7,7 @@ const router = useRouter()
 const passwordVisible = ref(false)
 const userName = ref('')
 const password = ref('')
+const resetUserName = ref('')
 const resetEmail = ref('')
 const isSubmitting = ref(false)
 const isRequestingReset = ref(false)
@@ -37,8 +38,8 @@ async function submitForgotPassword(): Promise<void> {
   resetErrorMessage.value = ''
   resetMessage.value = ''
   try {
-    await requestPasswordReset(resetEmail.value)
-    resetMessage.value = 'Hvis e-mailadressen findes, sender vi et link til nulstilling.'
+    await requestPasswordReset({ userName: resetUserName.value, email: resetEmail.value })
+    resetMessage.value = 'Hvis brugernavn og e-mailadresse matcher en konto, sender vi et link til nulstilling.'
   } catch (error) {
     resetErrorMessage.value = error instanceof Error
       ? error.message
@@ -143,6 +144,18 @@ async function submitForgotPassword(): Promise<void> {
           class="mb-4 flex flex-col border-t border-[#d8d6d6] pt-3"
           @submit.prevent="submitForgotPassword"
         >
+          <label for="reset-user-name" class="mb-2 text-base font-bold">Brugernavn</label>
+          <input
+            id="reset-user-name"
+            v-model.trim="resetUserName"
+            name="resetUserName"
+            type="text"
+            autocomplete="username"
+            minlength="3"
+            maxlength="32"
+            required
+            class="mb-3 h-control w-full rounded-[5px] border border-gray-light bg-white px-[10px] text-base focus-visible:outline-2 focus-visible:outline-brand"
+          />
           <label for="reset-email" class="mb-2 text-base font-bold">E-mailadresse</label>
           <input
             id="reset-email"

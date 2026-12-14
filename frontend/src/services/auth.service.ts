@@ -358,13 +358,13 @@ export async function confirmEmail(token: string): Promise<void> {
   requireResponseMessage(body)
 }
 
-export async function requestPasswordReset(email: string): Promise<void> {
+export async function requestPasswordReset(credentials: { userName: string; email: string }): Promise<void> {
   let response: Response
   try {
     response = await fetch('/api/auth/forgot-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify(credentials),
     })
   } catch {
     throw new Error('Kunne ikke kontakte serveren. Kontrollér, at backend kører.')

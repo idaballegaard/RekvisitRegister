@@ -209,10 +209,10 @@ describe('LoginView', () => {
     expect(sessionStorage.getItem('rekvisit-register.access-token')).toBeNull()
   })
 
-  it('requests a password reset without revealing whether the email exists', async () => {
+  it('requests a password reset by username and email without revealing whether the account exists', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(
       JSON.stringify({
-        message: 'Hvis e-mailadressen findes, sender vi et link til nulstilling.',
+        message: 'Hvis brugernavn og e-mailadresse matcher en konto, sender vi et link til nulstilling.',
       }),
       { status: 202, headers: { 'Content-Type': 'application/json' } },
     ))
@@ -220,16 +220,17 @@ describe('LoginView', () => {
     const wrapper = mount(LoginView)
 
     await wrapper.get('button[aria-label="Glemt adgangskode?"]').trigger('click')
+    await wrapper.get('input[name="resetUserName"]').setValue('ada.l')
     await wrapper.get('input[name="resetEmail"]').setValue('ada@example.dk')
     await wrapper.get('form[aria-label="Anmod om nulstilling"]').trigger('submit')
 
     await vi.waitFor(() => {
-      expect(wrapper.get('[role="status"]').text()).toContain('Hvis e-mailadressen findes')
+      expect(wrapper.get('[role="status"]').text()).toContain('Hvis brugernavn og e-mailadresse matcher')
     })
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/forgot-password', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'ada@example.dk' }),
+      body: JSON.stringify({ userName: 'ada.l', email: 'ada@example.dk' }),
     })
   })
 })

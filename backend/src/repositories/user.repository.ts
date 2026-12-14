@@ -128,9 +128,12 @@ export async function findUserById(userId: ObjectId): Promise<WithId<UserDocumen
   return getDatabase().collection<UserDocument>('users').findOne({ _id: userId })
 }
 
-export async function findUserByEmail(email: string): Promise<WithId<UserDocument> | null> {
+export async function findUserByUserNameAndEmail(
+  userName: string,
+  email: string,
+): Promise<WithId<UserDocument> | null> {
   return getDatabase().collection<UserDocument>('users').findOne(
-    { email },
+    { userName, email },
     { collation: { locale: 'en', strength: 2 } },
   )
 }

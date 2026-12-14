@@ -1,4 +1,5 @@
 import { MongoClient, MongoServerError, type ClientSession, type Db } from 'mongodb'
+import { ROLES } from '../models/user.model.ts'
 
 let client: MongoClient | undefined
 let database: Db | undefined
@@ -36,19 +37,41 @@ export async function connectToDatabase(): Promise<Db> {
       { invitationTokenHash: 1 },
       { unique: true, sparse: true, name: 'unique_invitation_token_hash' },
     )
+    const emailIndexes = await users.listIndexes().toArray()
+    for (const index of emailIndexes) {
+      if (index.key.email === 1
+        && index.unique
+        && index.name !== 'unique_regular_user_email'
+        && index.name !== 'unique_superadmin_email') {
+        await users.dropIndex(index.name)
+      }
+    }
+
     try {
       await users.createIndex(
         { email: 1 },
         {
           unique: true,
-          name: 'unique_user_email',
+          name: 'unique_regular_user_email',
           collation: { locale: 'en', strength: 2 },
+          partialFilterExpression: {
+            role: { $in: [ROLES.ASSOCIATION_ADMIN, ROLES.PROP_MANAGER, ROLES.SEARCH_USER] },
+          },
+        },
+      )
+      await users.createIndex(
+        { email: 1 },
+        {
+          unique: true,
+          name: 'unique_superadmin_email',
+          collation: { locale: 'en', strength: 2 },
+          partialFilterExpression: { role: ROLES.SUPER_ADMIN },
         },
       )
     } catch (error) {
       if (error instanceof MongoServerError && error.code === 11000) {
         throw new Error(
-          'Kan ikke oprette det unikke e-mailindeks: der findes allerede brugere med samme e-mailadresse. Ret dubletterne i databasen, og start backend igen.',
+          'Kan ikke oprette e-mailindeksene: der findes allerede brugere med samme e-mailadresse inden for samme kontotype. Ret dubletterne i databasen, og start backend igen.',
           { cause: error },
         )
       }

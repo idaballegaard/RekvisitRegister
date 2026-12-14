@@ -220,7 +220,7 @@ async function createInvitedAssociationUser(
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000) {
       throw new AssociationUserConflictError(
-        'Brugernavnet eller e-mailadressen er allerede i brug.',
+        'Brugernavnet er allerede i brug, eller e-mailadressen er knyttet til en anden almindelig konto.',
       )
     }
     throw error

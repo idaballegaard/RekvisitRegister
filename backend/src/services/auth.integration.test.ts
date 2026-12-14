@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import express from 'express'
 import { MongoMemoryReplSet } from 'mongodb-memory-server'
-import { ObjectId } from 'mongodb'
+import { MongoClient, ObjectId } from 'mongodb'
 import sharp from 'sharp'
 import type { Server } from 'node:http'
 import test, { after, before, describe } from 'node:test'
@@ -56,6 +56,7 @@ let expectedAssociationId: ObjectId
 let storageLocationIds: [ObjectId, ObjectId]
 let expectedUserId: string
 let reservedEmailUserId: ObjectId
+let reservedEmailSuperAdminId: ObjectId
 let authenticatedAccessToken: string
 let associationManagerAccessToken: string
 let imageDirectory: string | undefined
@@ -96,6 +97,13 @@ describe('auth endpoints with MongoDB', () => {
     imageDirectory = await mkdtemp(join(tmpdir(), 'rekvisit-images-test-'))
     process.env.PROP_IMAGE_DIR = imageDirectory
 
+    const legacyClient = new MongoClient(mongoServer.getUri())
+    await legacyClient.connect()
+    await legacyClient.db('auth_integration_test').collection('users').createIndex(
+      { email: 1 },
+      { unique: true, name: 'unique_user_email', collation: { locale: 'en', strength: 2 } },
+    )
+    await legacyClient.close()
     await connectToDatabase()
     expectedAssociationId = new ObjectId()
     storageLocationIds = [new ObjectId(), new ObjectId()]
@@ -172,6 +180,19 @@ describe('auth endpoints with MongoDB', () => {
     const reservedUserResult = await getDatabase().collection<UserDocument>('users')
       .insertOne(reservedEmailUser)
     reservedEmailUserId = reservedUserResult.insertedId
+    const reservedSuperAdminResult = await getDatabase().collection<UserDocument>('users').insertOne({
+      firstName: 'Reserved',
+      lastName: 'Platform Admin',
+      userName: 'reserved.platform',
+      email: 'RESERVED@example.dk',
+      emailVerifiedAt: new Date(),
+      passwordHash: user.passwordHash,
+      role: ROLES.SUPER_ADMIN,
+      associationId: null,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    })
+    reservedEmailSuperAdminId = reservedSuperAdminResult.insertedId
     await getDatabase().collection<UserDocument>('users').insertOne({
       firstName: 'Integration',
       lastName: 'Manager',
@@ -1343,13 +1364,49 @@ describe('auth endpoints with MongoDB', () => {
     const response = await fetch(`${baseUrl}/auth/forgot-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'unknown@example.dk' }),
+      body: JSON.stringify({ userName: 'unknown.user', email: 'unknown@example.dk' }),
     })
 
     assert.equal(response.status, 202)
     assert.deepEqual(await response.json(), {
-      message: 'Hvis e-mailadressen findes, sender vi et link til nulstilling.',
+      message: 'Hvis brugernavn og e-mailadresse matcher en konto, sender vi et link til nulstilling.',
     })
+  })
+
+  test('requires both username and email for a password-reset request', async () => {
+    const response = await fetch(`${baseUrl}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'reserved@example.dk' }),
+    })
+    assert.equal(response.status, 400)
+    assert.deepEqual(await response.json(), { error: 'Indtast et gyldigt brugernavn' })
+  })
+
+  test('allows a shared email across account types and targets reset by username and email', async () => {
+    await requestPasswordReset('reserved.email', 'wrong@example.dk', async () => {
+      assert.fail('A reset link must not be sent unless both account identifiers match.')
+    })
+    const unmatchedUser = await getDatabase().collection<UserDocument>('users')
+      .findOne({ _id: reservedEmailUserId })
+    assert.equal(unmatchedUser?.passwordResetTokenHash, undefined)
+
+    let resetUrl = ''
+    await requestPasswordReset('reserved.email', 'RESERVED@example.dk', async (_recipient, url) => {
+      resetUrl = url
+    })
+    assert.ok(resetUrl)
+    const regularUser = await getDatabase().collection<UserDocument>('users')
+      .findOne({ _id: reservedEmailUserId })
+    const superAdmin = await getDatabase().collection<UserDocument>('users')
+      .findOne({ _id: reservedEmailSuperAdminId })
+    assert.ok(regularUser?.passwordResetTokenHash)
+    assert.equal(superAdmin?.passwordResetTokenHash, undefined)
+
+    await getDatabase().collection<UserDocument>('users').updateOne(
+      { _id: reservedEmailUserId },
+      { $unset: { passwordResetTokenHash: '', passwordResetExpiresAt: '' } },
+    )
   })
 
   test('requires authentication and limits association updates to association admins', async () => {
@@ -1785,7 +1842,7 @@ describe('auth endpoints with MongoDB', () => {
     })
     assert.equal(duplicateResponse.status, 409)
     assert.deepEqual(await duplicateResponse.json(), {
-      error: 'E-mailadressen er allerede knyttet til en anden bruger.',
+      error: 'E-mailadressen er allerede knyttet til en anden konto af samme type.',
     })
 
     const updateResponse = await fetch(`${baseUrl}/auth/profile`, {
@@ -1849,7 +1906,7 @@ describe('auth endpoints with MongoDB', () => {
       { _id: reservedEmailUserId },
       { $unset: { emailVerifiedAt: '' } },
     )
-    await requestPasswordReset('reserved@example.dk', async () => {
+    await requestPasswordReset('reserved.email', 'reserved@example.dk', async () => {
       sentMail = true
     })
     assert.equal(sentMail, false)
@@ -1948,7 +2005,7 @@ describe('auth endpoints with MongoDB', () => {
 
   test('resets password with a one-time email token', async () => {
     await assert.rejects(
-      () => requestPasswordReset('reserved@example.dk', async () => {
+      () => requestPasswordReset('reserved.email', 'reserved@example.dk', async () => {
         throw new Error('test SMTP failure')
       }),
       /Nulstillingsmailen kunne ikke sendes/,
@@ -1958,7 +2015,7 @@ describe('auth endpoints with MongoDB', () => {
     assert.equal(userAfterDeliveryFailure?.passwordResetTokenHash, undefined)
 
     let expiredResetUrl = ''
-    await requestPasswordReset('reserved@example.dk', async (_recipient, url) => {
+    await requestPasswordReset('reserved.email', 'reserved@example.dk', async (_recipient, url) => {
       expiredResetUrl = url
     })
     const expiredToken = new URL(expiredResetUrl).searchParams.get('token')
@@ -1975,7 +2032,7 @@ describe('auth endpoints with MongoDB', () => {
     assert.equal(expiredResponse.status, 400)
 
     let resetUrl = ''
-    await requestPasswordReset('reserved@example.dk', async (_recipient, url) => {
+    await requestPasswordReset('reserved.email', 'reserved@example.dk', async (_recipient, url) => {
       resetUrl = url
     })
     const token = new URL(resetUrl).searchParams.get('token')

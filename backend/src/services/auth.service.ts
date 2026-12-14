@@ -6,11 +6,11 @@ import {
   clearEmailVerificationToken,
   clearPasswordResetToken,
   confirmUserEmail,
-  findUserByEmail,
   findUserByEmailVerificationToken,
   findUserById,
   findUserByPasswordResetToken,
   findUserByUserName,
+  findUserByUserNameAndEmail,
   storePasswordResetToken,
   storeEmailVerificationToken,
   updatePasswordWithResetToken,
@@ -61,6 +61,7 @@ export interface UpdateProfileInput {
 }
 
 export interface RequestPasswordResetInput {
+  userName: string
   email: string
 }
 
@@ -234,12 +235,15 @@ export function validateRequestPasswordResetInput(input: unknown): RequestPasswo
     throw new InvalidPasswordResetInputError('E-mailadressen mangler eller er ugyldig')
   }
 
-  const { email } = input as Record<string, unknown>
+  const { userName, email } = input as Record<string, unknown>
+  if (typeof userName !== 'string' || !/^[a-z0-9._-]{3,32}$/.test(normalizeUserName(userName))) {
+    throw new InvalidPasswordResetInputError('Indtast et gyldigt brugernavn')
+  }
   if (typeof email !== 'string' || !isValidEmail(normalizeEmail(email))) {
     throw new InvalidPasswordResetInputError('Indtast en gyldig e-mailadresse')
   }
 
-  return { email: normalizeEmail(email) }
+  return { userName: normalizeUserName(userName), email: normalizeEmail(email) }
 }
 
 export function validateResetPasswordInput(input: unknown): ResetPasswordInput {
@@ -339,10 +343,11 @@ export async function confirmEmail(input: ConfirmEmailInput): Promise<void> {
 }
 
 export async function requestPasswordReset(
+  userName: string,
   email: string,
   sendEmail: (recipient: string, resetUrl: string) => Promise<void> = sendPasswordResetEmail,
 ): Promise<void> {
-  const user = await findUserByEmail(email)
+  const user = await findUserByUserNameAndEmail(normalizeUserName(userName), normalizeEmail(email))
   if (!user || !user.emailVerifiedAt) {
     return
   }

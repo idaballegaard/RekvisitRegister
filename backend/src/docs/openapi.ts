@@ -83,7 +83,7 @@ export const openApiDocument = {
           '401': { description: 'Login er påkrævet.' },
           '403': { description: 'Kun superadmins har adgang.' },
           '404': { description: 'Foreningen blev ikke fundet.' },
-          '409': { description: 'Foreningen er deaktiveret, eller brugernavn/e-mail er allerede i brug.' },
+          '409': { description: 'Foreningen er deaktiveret, brugernavnet er allerede i brug, eller e-mailen tilhører en anden almindelig konto.' },
           '503': { description: 'E-mailinvitation kunne ikke sendes.' },
         },
       },
@@ -672,15 +672,16 @@ export const openApiDocument = {
     '/auth/forgot-password': {
       post: {
         summary: 'Anmod om et link til nulstilling af adgangskode',
-        description: 'Svarteksten afslører ikke, om e-mailadressen findes i systemet.',
+        description: 'Brugernavn og e-mail skal matche samme konto. Svarteksten afslører ikke, om kontoen findes i systemet.',
         requestBody: {
           required: true,
           content: {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['email'],
+                required: ['userName', 'email'],
                 properties: {
+                  userName: { type: 'string', minLength: 3, maxLength: 32 },
                   email: { type: 'string', format: 'email', maxLength: 254 },
                 },
               },
@@ -688,8 +689,8 @@ export const openApiDocument = {
           },
         },
         responses: {
-          '202': { description: 'Hvis adressen findes, sendes et nulstillingslink.' },
-          '400': { description: 'E-mailadressen mangler eller er ugyldig.' },
+          '202': { description: 'Hvis brugernavn og e-mail matcher, sendes et nulstillingslink.' },
+          '400': { description: 'Brugernavn eller e-mail mangler eller er ugyldig.' },
           '429': { description: 'For mange forsøg.' },
           '503': { description: 'Mailafsendelse er ikke konfigureret eller tilgængelig.' },
         },
@@ -1284,7 +1285,7 @@ export const openApiDocument = {
           '400': { description: 'Brugeroplysningerne er ugyldige.' },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
           '403': { description: 'Kun foreningsansvarlige må administrere brugere.' },
-          '409': { description: 'Brugernavnet eller e-mailadressen er allerede i brug.' },
+          '409': { description: 'Brugernavnet er allerede i brug, eller e-mailen tilhører en anden almindelig konto.' },
           '503': { description: 'E-mailinvitationen kunne ikke sendes.' },
         },
       },
@@ -1767,7 +1768,7 @@ export const openApiDocument = {
           '200': { description: 'E-mailadressen blev opdateret.' },
           '400': { description: 'E-mail mangler eller er ugyldig.' },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
-          '409': { description: 'E-mailadressen er allerede knyttet til en anden bruger.' },
+          '409': { description: 'E-mailadressen er allerede knyttet til en anden konto af samme type.' },
           '404': { description: 'Brugeren findes ikke længere.' },
         },
       },

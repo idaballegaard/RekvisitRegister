@@ -139,7 +139,7 @@ export const patchProfile: RequestHandler = async (request, response, next) => {
     })
   } catch (error) {
     if (error instanceof EmailAlreadyInUseError) {
-      response.status(409).json({ error: 'E-mailadressen er allerede knyttet til en anden bruger.' })
+      response.status(409).json({ error: 'E-mailadressen er allerede knyttet til en anden konto af samme type.' })
       return
     }
     if (error instanceof ProfileUserNotFoundError) {
@@ -211,9 +211,9 @@ export const postForgotPassword: RequestHandler = async (request, response, next
   }
 
   try {
-    await requestPasswordReset(input.email)
+    await requestPasswordReset(input.userName, input.email)
     response.status(202).json({
-      message: 'Hvis e-mailadressen findes, sender vi et link til nulstilling.',
+      message: 'Hvis brugernavn og e-mailadresse matcher en konto, sender vi et link til nulstilling.',
     })
   } catch (error) {
     if (error instanceof PasswordResetDeliveryError) {
