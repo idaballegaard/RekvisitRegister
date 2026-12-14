@@ -95,6 +95,7 @@ export async function getPublicPropDetail(propId: string, borrowerAssociationId:
     database.collection<AssociationDocument>('associations').findOne({
       _id: prop.associationId,
       storageLocationIds: prop.storageLocationId,
+      disabledAt: { $exists: false },
     }),
     database.collection<StorageLocationDocument>('storagelocation')
       .findOne({ _id: prop.storageLocationId }),

@@ -132,7 +132,7 @@ async function findPublicProps(search: ValidatedSearchInput, recent: boolean): P
         from: 'associations',
         let: { associationId: '$associationId' },
         pipeline: [
-          { $match: { $expr: { $eq: ['$_id', '$$associationId'] } } },
+          { $match: { $expr: { $eq: ['$_id', '$$associationId'] }, disabledAt: { $in: [null] } } },
           { $project: { name: 1 } },
           { $limit: 1 },
         ],

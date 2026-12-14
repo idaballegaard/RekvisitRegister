@@ -7,6 +7,118 @@ export const openApiDocument = {
   },
   servers: [{ url: '/', description: 'Samme server som Swagger UI' }],
   paths: {
+    '/platform/associations': {
+      get: {
+        summary: 'Hent alle foreninger til platformadministration',
+        description: 'Returnerer aktive og deaktiverede foreninger med kontaktoplysninger og status. Kun superadmins har adgang.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Foreningsoversigt uden cache.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+        },
+      },
+      post: {
+        summary: 'Opret en forening',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object',
+          required: ['name', 'contactPerson'],
+          properties: {
+            name: { type: 'string', maxLength: 120 },
+            contactPerson: {
+              type: 'object', required: ['name', 'email', 'phone'],
+              properties: {
+                name: { type: 'string', maxLength: 120 },
+                email: { type: 'string', format: 'email' },
+                phone: { type: 'string', maxLength: 50 },
+              },
+            },
+          },
+        } } } },
+        responses: {
+          '201': { description: 'Foreningen er oprettet.' },
+          '400': { description: 'Ugyldige foreningsoplysninger.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+        },
+      },
+    },
+    '/platform/associations/{associationId}/status': {
+      patch: {
+        summary: 'Deaktiver eller genaktiver en forening',
+        description: 'Bevarer foreningens historik og tilknyttede data. Deaktiverede foreningers rekvisitter skjules fra offentlig søgning, og nye lån kan ikke anmodes.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'associationId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['active', 'disabled'] } },
+        } } } },
+        responses: {
+          '200': { description: 'Foreningens status er opdateret.' },
+          '400': { description: 'Ugyldig status.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+          '404': { description: 'Foreningen blev ikke fundet.' },
+        },
+      },
+    },
+    '/platform/associations/{associationId}/admins': {
+      post: {
+        summary: 'Opret og invitér en foreningsansvarlig',
+        description: 'Opretter en bruger med rollen associationAdmin til den angivne aktive forening og sender et invitationslink.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'associationId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['firstName', 'lastName', 'userName', 'email'],
+          properties: {
+            firstName: { type: 'string', maxLength: 120 },
+            lastName: { type: 'string', maxLength: 120 },
+            userName: { type: 'string', minLength: 3, maxLength: 32 },
+            email: { type: 'string', format: 'email' },
+          },
+        } } } },
+        responses: {
+          '201': { description: 'Foreningsansvarlig oprettet og invitation sendt.' },
+          '400': { description: 'Ugyldige brugeroplysninger.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+          '404': { description: 'Foreningen blev ikke fundet.' },
+          '409': { description: 'Foreningen er deaktiveret, eller brugernavn/e-mail er allerede i brug.' },
+          '503': { description: 'E-mailinvitation kunne ikke sendes.' },
+        },
+      },
+    },
+    '/platform/users': {
+      get: {
+        summary: 'Hent alle brugere til platformadministration',
+        description: 'Returnerer brugerens navn, e-mail, rolle, forening og kontostatus. Adgangskoder, tokens og beskeder returneres ikke.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Brugeroversigt uden cache.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+        },
+      },
+    },
+    '/platform/users/{userId}/status': {
+      patch: {
+        summary: 'Spær eller genaktiver en bruger',
+        description: 'Spærring bevarer brugerens historik og tilbagekalder adgang på næste API-kald. Den sidste aktive superadmin kan ikke spærres.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'userId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['active', 'disabled'] } },
+        } } } },
+        responses: {
+          '200': { description: 'Brugerens status er opdateret.' },
+          '400': { description: 'Ugyldig status.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+          '404': { description: 'Brugeren blev ikke fundet.' },
+          '409': { description: 'Den sidste aktive superadmin kan ikke spærres.' },
+        },
+      },
+    },
     '/messages/conversations': {
       get: {
         summary: 'Hent personlige samtaler',

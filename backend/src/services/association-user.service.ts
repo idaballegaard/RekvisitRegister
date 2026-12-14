@@ -29,6 +29,20 @@ export interface CreateAssociationUserInput {
   role: AssociationManagedRole
 }
 
+export interface CreateAssociationAdminInput {
+  firstName: string
+  lastName: string
+  userName: string
+  email: string
+}
+
+interface AssociationUserDetails {
+  firstName: string
+  lastName: string
+  userName: string
+  email: string
+}
+
 export interface AssociationUser {
   id: string
   firstName: string
@@ -50,6 +64,8 @@ export class InvalidInvitationInputError extends Error {}
 export class AssociationUserConflictError extends Error {}
 export class AssociationUserInvitationDeliveryError extends Error {}
 export class InvalidInvitationError extends Error {}
+export class InactiveAssociationInvitationError extends Error {}
+export class AssociationInvitationTargetNotFoundError extends Error {}
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
@@ -79,7 +95,7 @@ function requireTrimmedString(value: unknown, maxLength: number): string {
   return value.trim()
 }
 
-export function validateCreateAssociationUserInput(input: unknown): CreateAssociationUserInput {
+function validateAssociationUserDetails(input: unknown): AssociationUserDetails {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     throw new InvalidAssociationUserInputError()
   }
@@ -96,10 +112,20 @@ export function validateCreateAssociationUserInput(input: unknown): CreateAssoci
   if (!isValidEmail(email)) {
     throw new InvalidAssociationUserInputError('Indtast en gyldig e-mailadresse.')
   }
-  if (value.role !== ROLES.PROP_MANAGER && value.role !== ROLES.SEARCH_USER) {
+  return { firstName, lastName, userName, email }
+}
+
+export function validateCreateAssociationUserInput(input: unknown): CreateAssociationUserInput {
+  const details = validateAssociationUserDetails(input)
+  const role = (input as Record<string, unknown>).role
+  if (role !== ROLES.PROP_MANAGER && role !== ROLES.SEARCH_USER) {
     throw new InvalidAssociationUserInputError('Vælg en gyldig brugerrolle.')
   }
-  return { firstName, lastName, userName, email, role: value.role }
+  return { ...details, role }
+}
+
+export function validateCreateAssociationAdminInput(input: unknown): CreateAssociationAdminInput {
+  return validateAssociationUserDetails(input)
 }
 
 export function validateAcceptInvitationInput(input: unknown): AcceptInvitationInput {
@@ -133,7 +159,32 @@ export async function inviteAssociationUser(
   input: CreateAssociationUserInput,
   sendInvitation: (email: string, invitationUrl: string) => Promise<void> = sendUserInvitation,
 ): Promise<AssociationUser> {
+  return createInvitedAssociationUser(associationId, input, sendInvitation, false)
+}
+
+export async function invitePlatformAssociationAdmin(
+  associationId: string,
+  input: CreateAssociationAdminInput,
+  sendInvitation: (email: string, invitationUrl: string) => Promise<void> = sendUserInvitation,
+): Promise<AssociationUser> {
+  return createInvitedAssociationUser(
+    associationId,
+    { ...input, role: ROLES.ASSOCIATION_ADMIN },
+    sendInvitation,
+    true,
+  )
+}
+
+async function createInvitedAssociationUser(
+  associationId: string,
+  input: Omit<CreateAssociationUserInput, 'role'> & { role: UserDocument['role'] },
+  sendInvitation: (email: string, invitationUrl: string) => Promise<void>,
+  requireActiveAssociation: boolean,
+): Promise<AssociationUser> {
   if (!/^[a-f\d]{24}$/i.test(associationId)) {
+    if (requireActiveAssociation) {
+      throw new InvalidAssociationUserInputError('Foreningens id er ugyldigt.')
+    }
     throw new Error('Brugerens foreningsreference er ugyldig.')
   }
   const associationObjectId = new ObjectId(associationId)
@@ -155,7 +206,15 @@ export async function inviteAssociationUser(
   }
 
   try {
-    await withTransaction(async (_database, session) => {
+    await withTransaction(async (database, session) => {
+      if (requireActiveAssociation) {
+        const association = await database.collection('associations').findOne(
+          { _id: associationObjectId },
+          { session, projection: { disabledAt: 1 } },
+        )
+        if (!association) throw new AssociationInvitationTargetNotFoundError()
+        if (association.disabledAt) throw new InactiveAssociationInvitationError()
+      }
       await createUser(user, session)
     })
   } catch (error) {

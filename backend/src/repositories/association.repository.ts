@@ -29,7 +29,7 @@ export async function findAssociationById(
 export async function findAssociations(): Promise<WithId<Pick<AssociationDocument, 'name'>>[]> {
   return getDatabase()
     .collection<AssociationDocument>('associations')
-    .find({})
+    .find({ disabledAt: { $exists: false } })
     .project<WithId<Pick<AssociationDocument, 'name'>>>({ name: 1 })
     .sort({ name: 1, _id: 1 })
     .toArray()
@@ -37,7 +37,7 @@ export async function findAssociations(): Promise<WithId<Pick<AssociationDocumen
 
 export async function findAssociationsForOverview(): Promise<WithId<AssociationDocument>[]> {
   return getDatabase().collection<AssociationDocument>('associations')
-    .find({}, { projection: { name: 1, contactPerson: 1, storageLocationIds: 1 } })
+    .find({ disabledAt: { $exists: false } }, { projection: { name: 1, contactPerson: 1, storageLocationIds: 1 } })
     .sort({ name: 1, _id: 1 })
     .toArray()
 }

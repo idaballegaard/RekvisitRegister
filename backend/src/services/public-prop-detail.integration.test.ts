@@ -488,3 +488,28 @@ test('public periods use the Danish calendar day after midnight', async (t) => {
   assert.equal(detail.occupiedPeriods.some((period) => period.id === previous.toHexString()), false)
   assert.equal(detail.occupiedPeriods.some((period) => period.id === current.toHexString()), true)
 })
+
+test('deactivated owner associations hide public props and reject new loan requests', async () => {
+  await getDatabase().collection('associations').updateOne(
+    { _id: ownerAssociationId },
+    { $set: { disabledAt: new Date() } },
+  )
+  try {
+    const detail = await fetch(`${baseUrl}/props/${propId.toHexString()}`, {
+      headers: { Authorization: `Bearer ${searchToken}` },
+    })
+    assert.equal(detail.status, 404)
+
+    const loan = await fetch(`${baseUrl}/props/${propId.toHexString()}/loans`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${borrowerToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ startDate: dayOffset(400), endDate: dayOffset(401) }),
+    })
+    assert.equal(loan.status, 404)
+  } finally {
+    await getDatabase().collection('associations').updateOne(
+      { _id: ownerAssociationId },
+      { $unset: { disabledAt: '' } },
+    )
+  }
+})

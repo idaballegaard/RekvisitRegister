@@ -409,3 +409,46 @@ test('loan images are available only to authorized loan parties even for unavail
     await getDatabase().collection('loan').deleteOne({ _id: loanId })
   }
 })
+
+test('public search hides props owned by deactivated associations', async () => {
+  const unrelatedUserId = new ObjectId()
+  await getDatabase().collection('users').insertOne({
+    _id: unrelatedUserId,
+    firstName: 'Other',
+    lastName: 'Search',
+    userName: 'other.search',
+    email: 'other.search@example.test',
+    passwordHash: 'test',
+    role: 'searchUser',
+    associationId: otherAssociationId,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  })
+  const unrelatedToken = await createAccessToken({
+    userId: unrelatedUserId.toHexString(),
+    firstName: 'Other',
+    lastName: 'Search',
+    userName: 'other.search',
+    role: 'searchUser',
+    associationId: otherAssociationId.toHexString(),
+  })
+  await getDatabase().collection('associations').updateOne(
+    { _id: associationId },
+    { $set: { disabledAt: new Date() } },
+  )
+  try {
+    const response = await fetch(`${baseUrl}/props/search?q=Antique`, {
+      headers: { Authorization: `Bearer ${unrelatedToken}` },
+    })
+    assert.equal(response.status, 200)
+    const body = await response.json() as { results: Array<{ id: string }> }
+    assert.equal(body.results.some(({ id }) => id === propIds.available.toHexString()), false)
+    assert.equal(body.results.some(({ id }) => id === propIds.otherAssociation.toHexString()), true)
+  } finally {
+    await getDatabase().collection('associations').updateOne(
+      { _id: associationId },
+      { $unset: { disabledAt: '' } },
+    )
+    await getDatabase().collection('users').deleteOne({ _id: unrelatedUserId })
+  }
+})
