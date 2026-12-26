@@ -539,20 +539,27 @@ onMounted(loadDetails)
               {{ isRefreshingPeriods ? 'Opdaterer perioder…' : 'Prøv at opdatere perioderne igen' }}
             </button>
           </div>
-          <p v-if="requestSuccess" class="text-sm text-green-800" role="status">{{ requestSuccess }}</p>
+          <div v-if="requestSuccess" role="status" class="grid gap-2 text-sm">
+            <p class="font-semibold text-green-800">{{ requestSuccess }}</p>
+            <p class="text-gray-medium">Ejerforeningen skal nu behandle anmodningen. Lånet er først aftalt, når foreningen har godkendt det.</p>
+          </div>
           <button
+            v-if="!requestSuccess"
             type="submit"
             class="action-button flex items-center justify-center gap-3 rounded bg-brand font-semibold text-white hover:bg-[#7d0202] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-medium"
             :disabled="!canRequestLoan"
             :aria-busy="isRequesting"
           >
-            {{ isRequesting ? 'Sender anmodning…' : requestSuccess ? 'Anmodning sendt' : 'Anmod om lån' }}
+            {{ isRequesting ? 'Sender anmodning…' : 'Anmod om lån' }}
             <span aria-hidden="true">→</span>
           </button>
-          <button v-if="requestSuccess" type="button" class="justify-self-start text-sm text-brand underline" @click="requestAnotherPeriod">
-            Anmod om en anden periode
-          </button>
-          <p v-if="!isOwnAssociation" class="text-sm text-gray-medium">Ejerforeningen skal godkende din anmodning, før lånet er aftalt.</p>
+          <div v-if="requestSuccess" class="grid gap-2 text-sm">
+            <p class="text-gray-medium">Har du også brug for rekvisitten i en anden periode?</p>
+            <button type="button" class="justify-self-start text-brand underline" @click="requestAnotherPeriod">
+              Send en ny låneanmodning
+            </button>
+          </div>
+          <p v-if="!isOwnAssociation && !requestSuccess" class="text-sm text-gray-medium">Ejerforeningen skal godkende din anmodning, før lånet er aftalt.</p>
         </form>
         <p v-else class="text-sm text-gray-medium">Kun foreningsansvarlige og rekvisitansvarlige kan anmode om lån.</p>
       </section>

@@ -33,13 +33,16 @@ test.beforeEach(async ({ page }) => {
       userName: 'ada',
       email: 'ada@example.dk',
       emailVerified: true,
-      role: 'searchUser',
+      role: 'associationAdmin',
       associationId: 'fedcba9876543210fedcba98',
       associationName: 'Låner',
     } },
   }))
   await page.route('**/api/props/0123456789abcdef01234567', (route) => route.fulfill({
     json: propDetail(),
+  }))
+  await page.route('**/api/associations/current/projects', (route) => route.fulfill({
+    json: { projects: [] },
   }))
   await page.goto('/props/0123456789abcdef01234567')
   await expect(page.getByRole('heading', { name: 'Stol', exact: true })).toBeVisible()
@@ -71,7 +74,7 @@ test('pending requests remain blocked after reload and other periods are availab
   await to.press('Tab')
   await page.getByRole('button', { name: 'Anmod om lån' }).click()
   await expect(page.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
-  await page.getByRole('button', { name: 'Anmod om en anden periode' }).click()
+  await page.getByRole('button', { name: 'Send en ny låneanmodning' }).click()
   await expect(from).toHaveValue('')
   await expect(page.getByText('Din forenings ventende låneanmodninger')).toBeVisible()
   await page.reload()
@@ -88,6 +91,13 @@ test('pending requests remain blocked after reload and other periods are availab
   await to.fill('14.12.2026')
   await to.press('Tab')
   await expect(page.getByRole('button', { name: 'Anmod om lån' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Anmod om lån' }).click()
+  await expect(page.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
+  expect(requests).toBe(2)
+  expect(pending).toEqual([
+    { startDate: '2026-12-10', endDate: '2026-12-12' },
+    { startDate: '2026-12-13', endDate: '2026-12-14' },
+  ])
 })
 
 test('refreshes changed availability after a conflicting loan request', async ({ page }) => {

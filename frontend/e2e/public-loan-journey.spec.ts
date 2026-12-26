@@ -36,12 +36,14 @@ async function setupSearch(page: Page): Promise<void> {
       userName: 'ada',
       email: 'ada@example.dk',
       emailVerified: true,
-      role: 'searchUser',
+      role: 'associationAdmin',
       associationId: 'fedcba9876543210fedcba98',
       associationName: 'Låner',
     } },
   }))
   await page.route('**/api/associations', (route) => route.fulfill({ json: { associations: [association] } }))
+  await page.route('**/api/associations/current/projects', (route) => route.fulfill({ json: { projects: [] } }))
+  await page.route('**/api/props/recent', (route) => route.fulfill({ json: { results: [] } }))
   await page.route('**/api/props/search?*', (route) => route.fulfill({
     json: { results: [{
       id: propId, name: prop.name, description: prop.description, imageIds: [], association,
@@ -178,7 +180,10 @@ for (const width of [1440, 390]) {
     await fillLoan(page)
     await page.getByRole('button', { name: 'Anmod om lån' }).click()
     await expect(page.getByText('Din låneanmodning er sendt til foreningen.')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Anmodning sendt' })).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Anmod om lån', exact: true })).toHaveCount(0)
+    await expect(page.getByText('Ejerforeningen skal nu behandle anmodningen. Lånet er først aftalt, når foreningen har godkendt det.')).toBeVisible()
+    await expect(page.getByText('Har du også brug for rekvisitten i en anden periode?')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Send en ny låneanmodning' })).toBeVisible()
     expect(requests).toEqual([{
       startDate: '2026-12-10', endDate: '2026-12-12', borrowerMessage: 'Til vores forestilling',
     }])
