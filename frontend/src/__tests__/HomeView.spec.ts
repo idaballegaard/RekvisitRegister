@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { UnauthorizedError } from '../services/auth.service'
 import HomeView from '../views/HomeView.vue'
 
 const { getAssociationDirectoryMock, getRecentPublicPropsMock, searchPublicPropsMock, routerReplace, routerPush } = vi.hoisted(() => ({
@@ -32,6 +33,7 @@ describe('HomeView', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     sessionStorage.clear()
   })
 
@@ -66,6 +68,7 @@ describe('HomeView', () => {
     await wrapper.get('#association-filter').trigger('keydown', { key: 'ArrowDown' })
     await wrapper.get('#association-filter').trigger('keydown', { key: 'Enter' })
     expect(wrapper.get('#association-filter').text()).toContain('Skarntyden')
+    wrapper.unmount()
   })
 
   it('shows a retry action when associations cannot be loaded', async () => {
@@ -233,6 +236,147 @@ describe('HomeView', () => {
     await wrapper.get('form').trigger('submit')
     expect(searchPublicPropsMock).not.toHaveBeenCalled()
     expect(wrapper.get('[role="alert"]').text()).toContain('Til-datoen skal være')
+  })
+
+  it('searches after typing pauses and manual submission cancels the scheduled search', async () => {
+    const wrapper = mount(HomeView)
+    await flushPromises()
+    vi.useFakeTimers()
+
+    await wrapper.get('input[type="search"]').setValue('sto')
+    await vi.advanceTimersByTimeAsync(400)
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    await wrapper.get('input[type="search"]').setValue('stol')
+    await vi.advanceTimersByTimeAsync(499)
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(searchPublicPropsMock).toHaveBeenCalledOnce()
+    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'stol' })
+
+    await wrapper.get('input[type="search"]').setValue('lampe')
+    await wrapper.get('form').trigger('submit')
+    expect(searchPublicPropsMock).toHaveBeenCalledTimes(2)
+    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'lampe' })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('automatically searches by association and returns to recent props when cleared', async () => {
+    getAssociationDirectoryMock.mockResolvedValue([
+      { id: 'fedcba9876543210fedcba98', name: 'Skarntyden' },
+    ])
+    const wrapper = mount(HomeView)
+    await flushPromises()
+    vi.useFakeTimers()
+
+    await wrapper.get('#association-filter').trigger('click')
+    await wrapper.get('[role="option"]:nth-child(2)').trigger('click')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).toHaveBeenCalledWith({ associationId: 'fedcba9876543210fedcba98' })
+
+    await wrapper.get('#association-filter').trigger('click')
+    await wrapper.get('[role="option"]:nth-child(1)').trigger('click')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).toHaveBeenCalledOnce()
+    expect(wrapper.text()).toContain('Udforsk rekvisitter')
+    wrapper.unmount()
+  })
+
+  it('waits for complete valid dates, including unfinished text in the date fields', async () => {
+    const wrapper = mount(HomeView)
+    await flushPromises()
+    vi.useFakeTimers()
+
+    await wrapper.get('input[type="search"]').setValue('stol')
+    await wrapper.get('#from-date').setValue('10.')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+
+    await wrapper.get('#from-date').setValue('10.12.2026')
+    await wrapper.get('#from-date').trigger('blur')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    await wrapper.get('#to-date').setValue('01.12.2026')
+    await wrapper.get('#to-date').trigger('blur')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+
+    await wrapper.get('#to-date').setValue('12.12.2026')
+    await wrapper.get('#to-date').trigger('blur')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).toHaveBeenCalledOnce()
+    expect(searchPublicPropsMock).toHaveBeenCalledWith({
+      q: 'stol', fromDate: '2026-12-10', toDate: '2026-12-12',
+    })
+    wrapper.unmount()
+  })
+
+  it('ignores a previous response as soon as filters change, before the next search starts', async () => {
+    let resolveFirst!: (results: { id: string; name: string; description: string; imageIds: string[]; association: { id: string; name: string } }[]) => void
+    searchPublicPropsMock
+      .mockReturnValueOnce(new Promise((resolve) => { resolveFirst = resolve }))
+      .mockResolvedValueOnce([])
+    const wrapper = mount(HomeView)
+    await flushPromises()
+    vi.useFakeTimers()
+
+    await wrapper.get('input[type="search"]').setValue('stol')
+    await vi.advanceTimersByTimeAsync(500)
+    await wrapper.get('input[type="search"]').setValue('lampe')
+    resolveFirst([{
+      id: '0123456789abcdef01234567', name: 'Gammelt resultat', description: '',
+      imageIds: [], association: { id: 'fedcba9876543210fedcba98', name: 'Teater' },
+    }])
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.text()).not.toContain('Gammelt resultat')
+    expect(wrapper.text()).toContain('Søger efter rekvisitter')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'lampe' })
+    expect(wrapper.text()).toContain('Ingen rekvisitter matcher søgningen.')
+    wrapper.unmount()
+  })
+
+  it.each([
+    new Error('Gammel søgefejl'),
+    new UnauthorizedError('Udløbet session'),
+  ])('ignores a previous search failure after filters change: $message', async (error) => {
+    let rejectFirst!: (reason: Error) => void
+    searchPublicPropsMock
+      .mockReturnValueOnce(new Promise((_resolve, reject) => { rejectFirst = reject }))
+      .mockResolvedValueOnce([])
+    const wrapper = mount(HomeView)
+    await flushPromises()
+    vi.useFakeTimers()
+
+    await wrapper.get('input[type="search"]').setValue('stol')
+    await vi.advanceTimersByTimeAsync(500)
+    await wrapper.get('input[type="search"]').setValue('lampe')
+    rejectFirst(error)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(wrapper.text()).not.toContain(error.message)
+    expect(routerReplace).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Søger efter rekvisitter')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'lampe' })
+    wrapper.unmount()
+  })
+
+  it('cancels scheduled searches on reset and unmount', async () => {
+    const wrapper = mount(HomeView)
+    await flushPromises()
+    vi.useFakeTimers()
+
+    await wrapper.get('input[type="search"]').setValue('stol')
+    await wrapper.findAll('button').find((button) => button.text() === 'Nulstil')!.trigger('click')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Udforsk rekvisitter')
+
+    await wrapper.get('input[type="search"]').setValue('lampe')
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
   })
 
   it('shows an empty state when the search has no matches', async () => {

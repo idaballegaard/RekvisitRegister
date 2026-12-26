@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import StyledDropdown from '../components/StyledDropdown.vue'
 import StyledDatePicker from '../components/StyledDatePicker.vue'
@@ -34,7 +34,12 @@ const searchValidationError = ref('')
 const recentResults = ref<PublicPropSearchResult[]>([])
 const isLoadingRecent = ref(true)
 const recentError = ref('')
+const fromDateEditing = ref(false)
+const toDateEditing = ref(false)
+const isSearchScheduled = ref(false)
+const SEARCH_DELAY_MS = 500
 let searchRequestId = 0
+let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 async function loadRecent(): Promise<void> {
   isLoadingRecent.value = true
@@ -75,11 +80,53 @@ onMounted(() => {
   void loadRecent()
 })
 
+function cancelScheduledSearch(): void {
+  if (searchTimer !== undefined) clearTimeout(searchTimer)
+  searchTimer = undefined
+  isSearchScheduled.value = false
+}
+
+watch(
+  [searchQuery, associationId, fromDate, toDate, fromDateEditing, toDateEditing],
+  () => {
+    cancelScheduledSearch()
+    searchRequestId++
+    isSearching.value = false
+    searchError.value = ''
+    searchValidationError.value = ''
+    results.value = []
+
+    const hasSearch = Boolean(searchQuery.value || associationId.value)
+    const validDates = !fromDateEditing.value && !toDateEditing.value
+      && Boolean(fromDate.value) === Boolean(toDate.value)
+      && (!fromDate.value || fromDate.value <= toDate.value)
+    hasSearched.value = hasSearch && validDates
+    if (!hasSearched.value) return
+
+    isSearchScheduled.value = true
+    searchTimer = setTimeout(() => {
+      searchTimer = undefined
+      void submitSearch()
+    }, SEARCH_DELAY_MS)
+  },
+  { flush: 'sync' },
+)
+
+onBeforeUnmount(() => {
+  cancelScheduledSearch()
+  searchRequestId++
+})
+
 async function submitSearch(): Promise<void> {
+  cancelScheduledSearch()
   searchValidationError.value = ''
   searchError.value = ''
   if (!searchQuery.value && !associationId.value) {
     searchValidationError.value = 'Skriv et søgeord, eller vælg en forening.'
+    return
+  }
+  if (fromDateEditing.value || toDateEditing.value) {
+    searchValidationError.value = 'Indtast gyldige fra- og til-datoer.'
     return
   }
   if (Boolean(fromDate.value) !== Boolean(toDate.value)) {
@@ -125,11 +172,14 @@ function openProp(propId: string): void {
 }
 
 function resetSearch(): void {
+  cancelScheduledSearch()
   searchRequestId++
   searchQuery.value = ''
   associationId.value = ''
   fromDate.value = ''
   toDate.value = ''
+  fromDateEditing.value = false
+  toDateEditing.value = false
   datePickerResetKey.value++
   hasSearched.value = false
   isSearching.value = false
@@ -213,6 +263,7 @@ function resetSearch(): void {
               v-model="fromDate"
               label="Fra dato"
               size="medium"
+              @update:editing="fromDateEditing = $event"
             />
           </div>
           <div class="grid min-w-0 content-start gap-2 text-base font-bold">
@@ -223,6 +274,7 @@ function resetSearch(): void {
               v-model="toDate"
               label="Til dato"
               size="medium"
+              @update:editing="toDateEditing = $event"
             />
           </div>
         </div>
@@ -241,7 +293,7 @@ function resetSearch(): void {
         </p>
 
         <div class="mt-4 flex items-center justify-between gap-4 text-sm text-gray-medium max-[540px]:items-start">
-          <p>Vælg begge datoer for kun at se rekvisitter, der er ledige i perioden.</p>
+          <p>Søgningen opdateres automatisk. Vælg begge datoer for kun at se rekvisitter, der er ledige i perioden.</p>
           <button
             class="shrink-0 cursor-pointer border-0 bg-transparent p-0 text-brand underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             type="button"
@@ -254,7 +306,7 @@ function resetSearch(): void {
 
       <section class="mt-10 border-t border-[#e2e0e0] pt-8 sm:mt-12 sm:pt-10" aria-labelledby="results-heading">
         <h2 id="results-heading" :class="hasSearched ? 'sr-only' : 'mb-3 text-2xl font-bold'">{{ hasSearched ? 'Søgeresultater' : 'Udforsk rekvisitter' }}</h2>
-        <p v-if="isSearching" class="py-8 text-center text-base text-gray-medium" role="status">
+        <p v-if="isSearching || isSearchScheduled" class="py-8 text-center text-base text-gray-medium" role="status">
           Søger efter rekvisitter…
         </p>
         <p v-else-if="searchError" class="py-8 text-center text-base text-brand" role="alert">

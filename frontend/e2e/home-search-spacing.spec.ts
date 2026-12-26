@@ -109,6 +109,53 @@ test('search dates use the shared calendar and reset invalid edits', async ({ pa
   expect(new URL(searches[1]!).searchParams.has('fromDate')).toBe(false)
 })
 
+test('automatically searches after a pause and waits for valid date inputs', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') })
+  await page.addInitScript(() => sessionStorage.setItem('rekvisit-register.access-token', 'test-token'))
+  await page.route('**/api/associations', (route) => route.fulfill({ json: { associations: [] } }))
+  await page.route('**/api/props/recent', (route) => route.fulfill({ json: { results: [] } }))
+  const searches: string[] = []
+  await page.route('**/api/props/search?*', (route) => {
+    searches.push(route.request().url())
+    return route.fulfill({ json: { results: [] } })
+  })
+
+  await page.goto('/')
+  const search = page.getByLabel('Hvad leder du efter?')
+  const from = page.locator('#from-date')
+  const to = page.locator('#to-date')
+  await search.fill('sto')
+  await page.clock.runFor(400)
+  await search.fill('stol')
+  await page.clock.runFor(499)
+  expect(searches).toHaveLength(0)
+  await page.clock.runFor(1)
+  await expect.poll(() => searches.length).toBe(1)
+  expect(new URL(searches[0]!).searchParams.get('q')).toBe('stol')
+
+  await from.fill('10.')
+  await page.clock.runFor(600)
+  expect(searches).toHaveLength(1)
+  await page.getByRole('button', { name: 'Åbn kalender for fra dato' }).click()
+  await page.getByRole('group', { name: 'Vælg fra dato' })
+    .locator('[aria-label="10. december 2026"]').click()
+  await to.fill('12.12.2026')
+  await to.press('Tab')
+  await page.clock.runFor(500)
+  await expect.poll(() => searches.length).toBe(2)
+  const dates = new URL(searches[1]!).searchParams
+  expect(dates.get('fromDate')).toBe('2026-12-10')
+  expect(dates.get('toDate')).toBe('2026-12-12')
+
+  await from.fill('')
+  await from.press('Tab')
+  await to.fill('')
+  await to.press('Tab')
+  await page.clock.runFor(500)
+  await expect.poll(() => searches.length).toBe(3)
+  expect(new URL(searches[2]!).searchParams.has('fromDate')).toBe(false)
+})
+
 test('recent props are shown before search and restored when reset', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('rekvisit-register.access-token', 'test-token'))
   await page.route('**/api/associations', (route) => route.fulfill({ json: { associations: [] } }))

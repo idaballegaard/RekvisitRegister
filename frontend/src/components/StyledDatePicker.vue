@@ -23,7 +23,10 @@ const props = withDefaults(defineProps<{
   size: 'small',
   clearOnMinChange: false,
 })
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  'update:editing': [value: boolean]
+}>()
 const input = ref<HTMLInputElement | null>(null)
 const isOpen = ref(false)
 const error = ref('')
@@ -71,6 +74,7 @@ onMounted(() => {
       error.value = ''
       input.value?.setCustomValidity('')
       emit('update:modelValue', dates[0] ? instance.formatDate(dates[0], 'Y-m-d') : '')
+      emit('update:editing', false)
     },
   })
   document.addEventListener('pointerdown', onDocumentPointerdown, true)
@@ -137,11 +141,13 @@ function onInput(): void {
   if (picker && selected && input.value?.value === picker.formatDate(selected, 'd.m.Y')) {
     if (editing) emit('update:modelValue', picker.formatDate(selected, 'Y-m-d'))
     editing = false
+    emit('update:editing', false)
     error.value = ''
     return
   }
   error.value = ''
   editing = !!input.value?.value || !!selected
+  emit('update:editing', editing)
   emit('update:modelValue', '')
 }
 
