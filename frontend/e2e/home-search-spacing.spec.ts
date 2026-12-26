@@ -164,6 +164,30 @@ test('automatically searches after a pause and waits for valid date inputs', asy
   expect(new URL(searches[2]!).searchParams.has('fromDate')).toBe(false)
 })
 
+test('limits search terms to 100 characters and searches at the limit', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-01T12:00:00Z') })
+  await page.addInitScript(() => sessionStorage.setItem('rekvisit-register.access-token', 'test-token'))
+  await page.route('**/api/associations', (route) => route.fulfill({ json: { associations: [] } }))
+  await page.route('**/api/props/recent', (route) => route.fulfill({ json: { results: [] } }))
+  const searches: string[] = []
+  await page.route('**/api/props/search?*', (route) => {
+    searches.push(route.request().url())
+    return route.fulfill({ json: { results: [] } })
+  })
+
+  await page.goto('/')
+  const search = page.getByRole('searchbox', { name: 'Hvad leder du efter?' })
+  await expect(search).toHaveAttribute('maxlength', '100')
+  await expect(search).toHaveAccessibleDescription('Søgeordet må højst være 100 tegn.')
+  await expect(page.getByText('Søgeordet må højst være 100 tegn.')).toBeVisible()
+
+  await search.fill('a'.repeat(101))
+  await expect(search).toHaveValue('a'.repeat(100))
+  await page.clock.runFor(500)
+  await expect.poll(() => searches.length).toBe(1)
+  expect(new URL(searches[0]!).searchParams.get('q')).toBe('a'.repeat(100))
+})
+
 test('recent props are shown before search and restored when reset', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('rekvisit-register.access-token', 'test-token'))
   await page.route('**/api/associations', (route) => route.fulfill({ json: { associations: [] } }))

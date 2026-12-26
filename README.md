@@ -70,7 +70,7 @@ Scriptet viser server og databasenavn og beder om bekræftelse før forbindelsen
 
 Indloggede brugere kan åbne **Teaterforeninger** i navigationen eller **Find din forening** i footeren. Oversigten henter foreningernes kontaktoplysninger og tilknyttede lageradresser fra den konfigurerede database. Manglende kontaktoplysninger og foreninger uden lageradresser vises særskilt. Lageradresser kan foldes ud for hver forening. Foreningslisten til søgefilteret returnerer fortsat kun id og navn.
 
-På forsiden opdateres rekvisitsøgningen automatisk, når brugeren har angivet et søgeord eller valgt en forening. Søgningen afventer en kort skrivepause og, hvis der angives datoer, en gyldig fra- og til-dato. En besked forklarer, hvis søgningen afventer en gyldig datoperiode. Knappen **Søg** kan fortsat bruges til at søge med det samme, og **Nulstil** vender tilbage til de seneste rekvisitter.
+På forsiden opdateres rekvisitsøgningen automatisk, når brugeren har angivet et søgeord eller valgt en forening. Søgeord kan højst være 100 tegn. Søgningen afventer en kort skrivepause og, hvis der angives datoer, en gyldig fra- og til-dato. En besked forklarer, hvis søgningen afventer en gyldig datoperiode. Knappen **Søg** kan fortsat bruges til at søge med det samme, og **Nulstil** vender tilbage til de seneste rekvisitter.
 
 Hvis login er udløbet under en søgning, sendes brugeren til login. Et forsinket svar fra en tidligere session logger ikke en ny session ud.
 

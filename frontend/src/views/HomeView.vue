@@ -242,6 +242,8 @@ function resetSearch(): void {
                 class="h-14 w-full rounded-md border border-gray-light bg-white pr-4 pl-14 text-lg focus-visible:outline-2 focus-visible:outline-brand"
                 type="search"
                 autocomplete="off"
+                maxlength="100"
+                aria-describedby="prop-search-limit"
                 placeholder="Søg fx efter en stol, kuffert eller lampe"
               />
             </div>
@@ -254,6 +256,7 @@ function resetSearch(): void {
               {{ isSearching ? 'Søger…' : 'Søg' }}
             </button>
           </div>
+          <p id="prop-search-limit" class="mt-2 text-sm text-gray-medium">Søgeordet må højst være 100 tegn.</p>
         </div>
 
         <div class="grid grid-cols-3 gap-3 max-[700px]:grid-cols-1">
