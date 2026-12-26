@@ -41,6 +41,19 @@ const SEARCH_DELAY_MS = 500
 let searchRequestId = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
+const dateValidationError = computed(() => {
+  if (fromDateEditing.value || toDateEditing.value) {
+    return 'Indtast gyldige fra- og til-datoer.'
+  }
+  if (Boolean(fromDate.value) !== Boolean(toDate.value)) {
+    return 'Vælg både fra- og til-dato for at søge på ledighed.'
+  }
+  if (fromDate.value && toDate.value && fromDate.value > toDate.value) {
+    return 'Til-datoen skal være samme dag som eller efter fra-datoen.'
+  }
+  return ''
+})
+
 async function loadRecent(): Promise<void> {
   isLoadingRecent.value = true
   recentError.value = ''
@@ -97,10 +110,7 @@ watch(
     results.value = []
 
     const hasSearch = Boolean(searchQuery.value || associationId.value)
-    const validDates = !fromDateEditing.value && !toDateEditing.value
-      && Boolean(fromDate.value) === Boolean(toDate.value)
-      && (!fromDate.value || fromDate.value <= toDate.value)
-    hasSearched.value = hasSearch && validDates
+    hasSearched.value = hasSearch && !dateValidationError.value
     if (!hasSearched.value) return
 
     isSearchScheduled.value = true
@@ -125,16 +135,8 @@ async function submitSearch(): Promise<void> {
     searchValidationError.value = 'Skriv et søgeord, eller vælg en forening.'
     return
   }
-  if (fromDateEditing.value || toDateEditing.value) {
-    searchValidationError.value = 'Indtast gyldige fra- og til-datoer.'
-    return
-  }
-  if (Boolean(fromDate.value) !== Boolean(toDate.value)) {
-    searchValidationError.value = 'Vælg både fra- og til-dato for at søge på ledighed.'
-    return
-  }
-  if (fromDate.value && toDate.value && fromDate.value > toDate.value) {
-    searchValidationError.value = 'Til-datoen skal være samme dag som eller efter fra-datoen.'
+  if (dateValidationError.value) {
+    searchValidationError.value = dateValidationError.value
     return
   }
 
@@ -280,6 +282,13 @@ function resetSearch(): void {
         </div>
         <p v-if="searchValidationError" class="mt-3 text-sm text-brand" role="alert">
           {{ searchValidationError }}
+        </p>
+        <p
+          v-else-if="(searchQuery || associationId) && dateValidationError"
+          class="mt-3 text-sm text-brand"
+          role="status"
+        >
+          Søgningen afventer. {{ dateValidationError }}
         </p>
         <p v-if="associationsError" class="mt-3 flex items-center gap-3 text-sm text-brand" role="alert">
           <span>{{ associationsError }}</span>

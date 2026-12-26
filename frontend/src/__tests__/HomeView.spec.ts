@@ -292,23 +292,50 @@ describe('HomeView', () => {
     await wrapper.get('#from-date').setValue('10.')
     await vi.advanceTimersByTimeAsync(500)
     expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Søgningen afventer. Indtast gyldige fra- og til-datoer.')
 
     await wrapper.get('#from-date').setValue('10.12.2026')
     await wrapper.get('#from-date').trigger('blur')
     await vi.advanceTimersByTimeAsync(500)
     expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Søgningen afventer. Vælg både fra- og til-dato')
     await wrapper.get('#to-date').setValue('01.12.2026')
     await wrapper.get('#to-date').trigger('blur')
     await vi.advanceTimersByTimeAsync(500)
     expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('Søgningen afventer. Til-datoen skal være')
 
     await wrapper.get('#to-date').setValue('12.12.2026')
     await wrapper.get('#to-date').trigger('blur')
     await vi.advanceTimersByTimeAsync(500)
+    expect(wrapper.text()).not.toContain('Søgningen afventer.')
     expect(searchPublicPropsMock).toHaveBeenCalledOnce()
     expect(searchPublicPropsMock).toHaveBeenCalledWith({
       q: 'stol', fromDate: '2026-12-10', toDate: '2026-12-12',
     })
+    wrapper.unmount()
+  })
+
+  it('only shows the waiting message when a search criterion is present and clears it on reset', async () => {
+    getAssociationDirectoryMock.mockResolvedValue([
+      { id: 'fedcba9876543210fedcba98', name: 'Skarntyden' },
+    ])
+    const wrapper = mount(HomeView)
+    await flushPromises()
+    vi.useFakeTimers()
+
+    await wrapper.get('#to-date').setValue('10.12.2026')
+    await wrapper.get('#to-date').trigger('blur')
+    expect(wrapper.text()).not.toContain('Søgningen afventer.')
+    await wrapper.get('#association-filter').trigger('click')
+    await wrapper.get('[role="option"]:nth-child(2)').trigger('click')
+    expect(wrapper.text()).toContain('Søgningen afventer. Vælg både fra- og til-dato')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
+    await wrapper.findAll('button').find((button) => button.text() === 'Nulstil')!.trigger('click')
+    expect(wrapper.text()).not.toContain('Søgningen afventer.')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(searchPublicPropsMock).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
