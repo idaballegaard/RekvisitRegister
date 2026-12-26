@@ -43,7 +43,10 @@ before(async () => {
   process.env.AUTH_TOKEN_SECRET = 'project-prop-test-secret-at-least-32-bytes'
   await connectToDatabase()
   const db = getDatabase()
-  await db.collection('associations').insertOne({ _id: other, name: 'Ejerforeningen' })
+  await db.collection('associations').insertMany([
+    { _id: own, name: 'Egen forening' },
+    { _id: other, name: 'Ejerforeningen' },
+  ])
   await db.collection('projects').insertMany([
     { _id: active, associationId: own, status: 'Aktivt' },
     { _id: completed, associationId: own, status: 'Afsluttet' },
@@ -53,8 +56,18 @@ before(async () => {
     { _id: prop, associationId: own, name: 'Stol', description: 'En stol', availability: true, imageIds: [imageId] },
     { _id: foreignProp, associationId: other, name: 'Andens stol', description: '', availability: true, imageIds: [] },
   ])
+  const tokenIds = {
+    associationAdmin: new ObjectId(),
+    propManager: new ObjectId(),
+    searchUser: new ObjectId(),
+  }
+  await db.collection('users').insertMany(Object.entries(tokenIds).map(([role, id]) => ({
+    _id: id, firstName: 'Test', lastName: 'User', userName: `test.${role}`,
+    email: `${role}@example.test`, passwordHash: 'test', role, associationId: own,
+    createdAt: new Date(), updatedAt: new Date(),
+  })))
   const token = (role: 'associationAdmin' | 'propManager' | 'searchUser') => createAccessToken({
-    userId: new ObjectId().toHexString(), firstName: 'Test', lastName: 'User', userName: 'test',
+    userId: tokenIds[role].toHexString(), firstName: 'Test', lastName: 'User', userName: `test.${role}`,
     role, associationId: own.toHexString(),
   })
   ;[admin, manager, search] = await Promise.all([token('associationAdmin'), token('propManager'), token('searchUser')])

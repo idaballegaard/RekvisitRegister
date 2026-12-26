@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import express from 'express'
 import { MongoMemoryReplSet } from 'mongodb-memory-server'
-import { ObjectId } from 'mongodb'
+import { MongoClient, ObjectId } from 'mongodb'
 import sharp from 'sharp'
 import type { Server } from 'node:http'
 import test, { after, before, describe } from 'node:test'
@@ -56,9 +56,29 @@ let expectedAssociationId: ObjectId
 let storageLocationIds: [ObjectId, ObjectId]
 let expectedUserId: string
 let reservedEmailUserId: ObjectId
+let reservedEmailSuperAdminId: ObjectId
 let authenticatedAccessToken: string
 let associationManagerAccessToken: string
 let imageDirectory: string | undefined
+let testUserCounter = 0
+
+async function createTokenForAssociation(
+  associationId: ObjectId,
+  role: typeof ROLES.ASSOCIATION_ADMIN | typeof ROLES.PROP_MANAGER | typeof ROLES.SEARCH_USER,
+  userName: string,
+): Promise<string> {
+  const userId = new ObjectId()
+  const uniqueUserName = `${userName}.${++testUserCounter}`
+  await getDatabase().collection<UserDocument>('users').insertOne({
+    _id: userId, firstName: 'Test', lastName: uniqueUserName, userName: uniqueUserName,
+    email: `${uniqueUserName}@example.test`, passwordHash: 'test', role, associationId,
+    createdAt: new Date(), updatedAt: new Date(),
+  })
+  return createAccessToken({
+    userId: userId.toHexString(), firstName: 'Test', lastName: uniqueUserName, userName: uniqueUserName, role,
+    associationId: associationId.toHexString(),
+  })
+}
 
 describe('auth endpoints with MongoDB', () => {
   before(async () => {
@@ -77,6 +97,13 @@ describe('auth endpoints with MongoDB', () => {
     imageDirectory = await mkdtemp(join(tmpdir(), 'rekvisit-images-test-'))
     process.env.PROP_IMAGE_DIR = imageDirectory
 
+    const legacyClient = new MongoClient(mongoServer.getUri())
+    await legacyClient.connect()
+    await legacyClient.db('auth_integration_test').collection('users').createIndex(
+      { email: 1 },
+      { unique: true, name: 'unique_user_email', collation: { locale: 'en', strength: 2 } },
+    )
+    await legacyClient.close()
     await connectToDatabase()
     expectedAssociationId = new ObjectId()
     storageLocationIds = [new ObjectId(), new ObjectId()]
@@ -153,6 +180,19 @@ describe('auth endpoints with MongoDB', () => {
     const reservedUserResult = await getDatabase().collection<UserDocument>('users')
       .insertOne(reservedEmailUser)
     reservedEmailUserId = reservedUserResult.insertedId
+    const reservedSuperAdminResult = await getDatabase().collection<UserDocument>('users').insertOne({
+      firstName: 'Reserved',
+      lastName: 'Platform Admin',
+      userName: 'reserved.platform',
+      email: 'RESERVED@example.dk',
+      emailVerifiedAt: new Date(),
+      passwordHash: user.passwordHash,
+      role: ROLES.SUPER_ADMIN,
+      associationId: null,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    })
+    reservedEmailSuperAdminId = reservedSuperAdminResult.insertedId
     await getDatabase().collection<UserDocument>('users').insertOne({
       firstName: 'Integration',
       lastName: 'Manager',
@@ -517,7 +557,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: manager.lastName,
       userName: manager.userName,
       role: manager.role,
-      associationId: manager.associationId.toHexString(),
+      associationId: manager.associationId!.toHexString(),
     })
     const searchUserToken = await createAccessToken({
       userId: searchUser._id.toHexString(),
@@ -525,7 +565,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: searchUser.lastName,
       userName: searchUser.userName,
       role: searchUser.role,
-      associationId: searchUser.associationId.toHexString(),
+      associationId: searchUser.associationId!.toHexString(),
     })
 
     const ownedPropId = new ObjectId()
@@ -697,10 +737,7 @@ describe('auth endpoints with MongoDB', () => {
     assert.equal(await reservations.countDocuments({ propId }), 0)
     assert.equal(await loans.countDocuments({ propId, deletedPropName: 'Historisk rekvisit' }), 5)
 
-    const borrowerToken = await createAccessToken({
-      userId: expectedUserId, firstName: 'Test', lastName: 'User', userName: 'test',
-      role: ROLES.ASSOCIATION_ADMIN, associationId: borrowerId.toHexString(),
-    })
+    const borrowerToken = await createTokenForAssociation(borrowerId, ROLES.ASSOCIATION_ADMIN, 'loan.history.borrower')
     for (const token of [authenticatedAccessToken, borrowerToken]) {
       const headers = { Authorization: 'Bearer ' + token }
       const list = await fetch(`${baseUrl}/associations/current/loans`, { headers })
@@ -760,7 +797,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: manager.lastName,
       userName: manager.userName,
       role: manager.role,
-      associationId: manager.associationId.toHexString(),
+      associationId: manager.associationId!.toHexString(),
     })
     const managerHeaders = {
       Authorization: 'Bearer ' + managerToken,
@@ -775,7 +812,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: searchUser.lastName,
       userName: searchUser.userName,
       role: searchUser.role,
-      associationId: searchUser.associationId.toHexString(),
+      associationId: searchUser.associationId!.toHexString(),
     })
     const propId = new ObjectId()
     await getDatabase().collection<PropDocument>('prop').insertOne({
@@ -969,10 +1006,8 @@ describe('auth endpoints with MongoDB', () => {
       endDate: new Date('2026-12-10T00:00:00Z'),
       status: 'Afventer svar', borrowerMessage: 'Private message',
     })
-    const makeToken = (associationId: ObjectId, role: typeof ROLES.ASSOCIATION_ADMIN | typeof ROLES.PROP_MANAGER | typeof ROLES.SEARCH_USER) => createAccessToken({
-      userId: expectedUserId, firstName: 'Test', lastName: 'User', userName: 'test.user',
-      role, associationId: associationId.toHexString(),
-    })
+    const makeToken = (associationId: ObjectId, role: typeof ROLES.ASSOCIATION_ADMIN | typeof ROLES.PROP_MANAGER | typeof ROLES.SEARCH_USER) =>
+      createTokenForAssociation(associationId, role, `loan.list.${role}.${associationId.toHexString()}`)
     const fetchLoans = (token: string) => fetch(`${baseUrl}/associations/current/loans`, {
       headers: { Authorization: 'Bearer ' + token },
     })
@@ -1067,14 +1102,10 @@ describe('auth endpoints with MongoDB', () => {
       dimensions: { height: 1, width: 1, depth: 1, unit: 'cm' },
       quantity: 1, colour: '', placement: '', tags: [], condition: '', historicalPeriod: '',
     })
-    const token = (id: ObjectId, role: typeof ROLES.ASSOCIATION_ADMIN | typeof ROLES.PROP_MANAGER = ROLES.ASSOCIATION_ADMIN) => createAccessToken({
-      userId: expectedUserId, firstName: 'Test', lastName: 'User', userName: 'test',
-      role, associationId: id.toHexString(),
-    })
-    const ownerToken = await token(ownerId)
-    const borrowerToken = await token(borrowerId)
-    const outsiderToken = await token(outsiderId)
-    const managerToken = await token(ownerId, ROLES.PROP_MANAGER)
+    const ownerToken = await createTokenForAssociation(ownerId, ROLES.ASSOCIATION_ADMIN, 'loan.decide.owner')
+    const borrowerToken = await createTokenForAssociation(borrowerId, ROLES.ASSOCIATION_ADMIN, 'loan.decide.borrower')
+    const outsiderToken = await createTokenForAssociation(outsiderId, ROLES.ASSOCIATION_ADMIN, 'loan.decide.outsider')
+    const managerToken = await createTokenForAssociation(ownerId, ROLES.PROP_MANAGER, 'loan.decide.manager')
     const makeLoan = async (start: string, end: string) => {
       const id = new ObjectId()
       await loans.insertOne({
@@ -1131,7 +1162,7 @@ describe('auth endpoints with MongoDB', () => {
     const simultaneousDecisions = await Promise.all([decide(raceDecision, 'Godkendt'), decide(raceDecision, 'Afvist')])
     assert.deepEqual(simultaneousDecisions.map((response) => response.status).sort(), [200, 409])
     assert.equal((await decide(first, 'Afleveret', outsiderToken)).status, 404)
-    assert.equal((await decide(first, 'Afleveret', await token(borrowerId, ROLES.PROP_MANAGER))).status, 403)
+    assert.equal((await decide(first, 'Afleveret', await createTokenForAssociation(borrowerId, ROLES.PROP_MANAGER, 'loan.borrower.manager'))).status, 403)
     assert.equal((await decide(overlapping, 'Afleveret', borrowerToken)).status, 409)
     assert.equal((await decide(first, 'Afleveret', ownerToken)).status, 404)
     const returnResponses = await Promise.all([
@@ -1150,14 +1181,11 @@ describe('auth endpoints with MongoDB', () => {
     assert.equal((await decide(afterReturn, 'Godkendt')).status, 409)
     await reservations.deleteMany({ propId, startDate: new Date('2026-12-01T00:00:00Z') })
     assert.equal((await decide(afterReturn, 'Godkendt')).status, 200)
-    const borrowerManager = await token(borrowerId, ROLES.PROP_MANAGER)
+    const borrowerManager = await createTokenForAssociation(borrowerId, ROLES.PROP_MANAGER, 'loan.borrower.manager')
     const pendingCancel = await makeLoan('2027-04-01', '2027-04-02')
     assert.equal((await decide(pendingCancel, 'Annulleret', ownerToken)).status, 404)
     assert.equal((await decide(pendingCancel, 'Annulleret', outsiderToken)).status, 404)
-    const searchToken = await createAccessToken({
-      userId: expectedUserId, firstName: 'Test', lastName: 'User', userName: 'test',
-      role: ROLES.SEARCH_USER, associationId: borrowerId.toHexString(),
-    })
+    const searchToken = await createTokenForAssociation(borrowerId, ROLES.SEARCH_USER, 'loan.borrower.search')
     assert.equal((await decide(pendingCancel, 'Annulleret', searchToken)).status, 403)
     assert.equal((await fetch(`${baseUrl}/associations/current/loans/${pendingCancel}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: '{"status":"Annulleret"}',
@@ -1287,7 +1315,7 @@ describe('auth endpoints with MongoDB', () => {
       lastName: manager.lastName,
       userName: manager.userName,
       role: manager.role,
-      associationId: manager.associationId.toHexString(),
+      associationId: manager.associationId!.toHexString(),
     })
     const endpoint = `${baseUrl}/associations/current/users`
     const adminHeaders = {
@@ -1336,13 +1364,49 @@ describe('auth endpoints with MongoDB', () => {
     const response = await fetch(`${baseUrl}/auth/forgot-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'unknown@example.dk' }),
+      body: JSON.stringify({ userName: 'unknown.user', email: 'unknown@example.dk' }),
     })
 
     assert.equal(response.status, 202)
     assert.deepEqual(await response.json(), {
-      message: 'Hvis e-mailadressen findes, sender vi et link til nulstilling.',
+      message: 'Hvis brugernavn og e-mailadresse matcher en konto, sender vi et link til nulstilling.',
     })
+  })
+
+  test('requires both username and email for a password-reset request', async () => {
+    const response = await fetch(`${baseUrl}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'reserved@example.dk' }),
+    })
+    assert.equal(response.status, 400)
+    assert.deepEqual(await response.json(), { error: 'Indtast et gyldigt brugernavn' })
+  })
+
+  test('allows a shared email across account types and targets reset by username and email', async () => {
+    await requestPasswordReset('reserved.email', 'wrong@example.dk', async () => {
+      assert.fail('A reset link must not be sent unless both account identifiers match.')
+    })
+    const unmatchedUser = await getDatabase().collection<UserDocument>('users')
+      .findOne({ _id: reservedEmailUserId })
+    assert.equal(unmatchedUser?.passwordResetTokenHash, undefined)
+
+    let resetUrl = ''
+    await requestPasswordReset('reserved.email', 'RESERVED@example.dk', async (_recipient, url) => {
+      resetUrl = url
+    })
+    assert.ok(resetUrl)
+    const regularUser = await getDatabase().collection<UserDocument>('users')
+      .findOne({ _id: reservedEmailUserId })
+    const superAdmin = await getDatabase().collection<UserDocument>('users')
+      .findOne({ _id: reservedEmailSuperAdminId })
+    assert.ok(regularUser?.passwordResetTokenHash)
+    assert.equal(superAdmin?.passwordResetTokenHash, undefined)
+
+    await getDatabase().collection<UserDocument>('users').updateOne(
+      { _id: reservedEmailUserId },
+      { $unset: { passwordResetTokenHash: '', passwordResetExpiresAt: '' } },
+    )
   })
 
   test('requires authentication and limits association updates to association admins', async () => {
@@ -1778,7 +1842,7 @@ describe('auth endpoints with MongoDB', () => {
     })
     assert.equal(duplicateResponse.status, 409)
     assert.deepEqual(await duplicateResponse.json(), {
-      error: 'E-mailadressen er allerede knyttet til en anden bruger.',
+      error: 'E-mailadressen er allerede knyttet til en anden konto af samme type.',
     })
 
     const updateResponse = await fetch(`${baseUrl}/auth/profile`, {
@@ -1842,7 +1906,7 @@ describe('auth endpoints with MongoDB', () => {
       { _id: reservedEmailUserId },
       { $unset: { emailVerifiedAt: '' } },
     )
-    await requestPasswordReset('reserved@example.dk', async () => {
+    await requestPasswordReset('reserved.email', 'reserved@example.dk', async () => {
       sentMail = true
     })
     assert.equal(sentMail, false)
@@ -1941,7 +2005,7 @@ describe('auth endpoints with MongoDB', () => {
 
   test('resets password with a one-time email token', async () => {
     await assert.rejects(
-      () => requestPasswordReset('reserved@example.dk', async () => {
+      () => requestPasswordReset('reserved.email', 'reserved@example.dk', async () => {
         throw new Error('test SMTP failure')
       }),
       /Nulstillingsmailen kunne ikke sendes/,
@@ -1951,7 +2015,7 @@ describe('auth endpoints with MongoDB', () => {
     assert.equal(userAfterDeliveryFailure?.passwordResetTokenHash, undefined)
 
     let expiredResetUrl = ''
-    await requestPasswordReset('reserved@example.dk', async (_recipient, url) => {
+    await requestPasswordReset('reserved.email', 'reserved@example.dk', async (_recipient, url) => {
       expiredResetUrl = url
     })
     const expiredToken = new URL(expiredResetUrl).searchParams.get('token')
@@ -1968,7 +2032,7 @@ describe('auth endpoints with MongoDB', () => {
     assert.equal(expiredResponse.status, 400)
 
     let resetUrl = ''
-    await requestPasswordReset('reserved@example.dk', async (_recipient, url) => {
+    await requestPasswordReset('reserved.email', 'reserved@example.dk', async (_recipient, url) => {
       resetUrl = url
     })
     const token = new URL(resetUrl).searchParams.get('token')

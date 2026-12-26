@@ -44,7 +44,7 @@ export async function createExistingAssociationAdmin(input: {
     })
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000) {
-      throw new Error('Brugernavnet eller e-mailadressen er allerede i brug.', { cause: error })
+      throw new Error('Brugernavnet er allerede i brug, eller e-mailadressen er knyttet til en anden almindelig konto.', { cause: error })
     }
     throw error
   }

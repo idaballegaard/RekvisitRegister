@@ -4,6 +4,7 @@ export const ROLES = {
   ASSOCIATION_ADMIN: 'associationAdmin',
   PROP_MANAGER: 'propManager',
   SEARCH_USER: 'searchUser',
+  SUPER_ADMIN: 'superAdmin',
 } as const
 
 export type UserRole = (typeof ROLES)[keyof typeof ROLES]
@@ -21,12 +22,14 @@ export const PERMISSIONS = {
   UPDATE_PROJECTS: 'updateProjects',
   CANCEL_LOANS: 'cancelLoans',
   USE_MESSAGES: 'useMessages',
+  MANAGE_PLATFORM: 'managePlatform',
 } as const
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]
 
 export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
-  [ROLES.ASSOCIATION_ADMIN]: Object.values(PERMISSIONS),
+  [ROLES.SUPER_ADMIN]: [PERMISSIONS.MANAGE_PLATFORM, PERMISSIONS.SEARCH_PROPS],
+  [ROLES.ASSOCIATION_ADMIN]: Object.values(PERMISSIONS).filter((permission) => permission !== PERMISSIONS.MANAGE_PLATFORM),
   [ROLES.PROP_MANAGER]: [
     PERMISSIONS.MANAGE_PROPS,
     PERMISSIONS.SEARCH_PROPS,
@@ -57,7 +60,8 @@ export interface UserDocument {
   passwordResetTokenHash?: string
   passwordResetExpiresAt?: Date
   role: UserRole
-  associationId: ObjectId
+  associationId: ObjectId | null
+  disabledAt?: Date
   createdAt: Date
   updatedAt: Date
 }
@@ -79,3 +83,6 @@ export interface ValidatedInitialAdminInput {
   email: string
   password: string
 }
+
+export type SuperAdminInput = Omit<InitialAdminInput, 'associationName'>
+export type ValidatedSuperAdminInput = Omit<ValidatedInitialAdminInput, 'associationName'>

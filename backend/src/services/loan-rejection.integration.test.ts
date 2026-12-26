@@ -141,7 +141,7 @@ test('loan rejection is atomic, personal and handles unavailable requesters', as
   assert.equal((await db.collection('loan').findOne({ _id: invalid }))!.status, 'Afventer svar')
   const missingSender = await createLoan(recipient)
   await db.collection('users').deleteOne({ _id: sender })
-  assert.equal((await decide(missingSender)).status, 500)
+  assert.equal((await decide(missingSender)).status, 401)
   assert.equal((await db.collection('loan').findOne({ _id: missingSender }))!.status, 'Afventer svar')
   assert.equal(await db.collection('messages').countDocuments({ loanId: missingSender }), 0)
 })

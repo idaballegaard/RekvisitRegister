@@ -43,6 +43,7 @@ const { today, update: updateToday } = useDanishToday()
 const endDateMinimum = computed(() => fromDate.value > today.value ? fromDate.value : today.value)
 const isOwnAssociation = computed(() => (
   !!prop.value && !!profile.value
+  && !!profile.value.associationId
   && prop.value.association.id.toLowerCase() === profile.value.associationId.toLowerCase()
 ))
 const canLinkProject = computed(() => profile.value?.role === 'associationAdmin' || profile.value?.role === 'propManager')

@@ -1,15 +1,16 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { MongoServerError, ObjectId, type WithId } from 'mongodb'
 import { ROLES, type UserDocument } from '../models/user.model.ts'
+import { findAssociationById } from '../repositories/association.repository.ts'
 import {
   clearEmailVerificationToken,
   clearPasswordResetToken,
   confirmUserEmail,
-  findUserByEmail,
   findUserByEmailVerificationToken,
   findUserById,
   findUserByPasswordResetToken,
   findUserByUserName,
+  findUserByUserNameAndEmail,
   storePasswordResetToken,
   storeEmailVerificationToken,
   updatePasswordWithResetToken,
@@ -60,6 +61,7 @@ export interface UpdateProfileInput {
 }
 
 export interface RequestPasswordResetInput {
+  userName: string
   email: string
 }
 
@@ -104,7 +106,14 @@ export async function login(input: LoginInput): Promise<{
   user: AuthenticatedUser
 } | null> {
   const user = await findUserByUserName(input.userName)
-  return authenticateUser(input, user)
+  const authenticated = await authenticateUser(input, user)
+  if (!authenticated || !user) return authenticated
+  if (user.disabledAt) return null
+  if (user.role === ROLES.SUPER_ADMIN) return authenticated
+  if (!(user.associationId instanceof ObjectId)) return null
+  const association = await findAssociationById(user.associationId)
+  if (!association || association.disabledAt) return null
+  return authenticated
 }
 
 export function validateChangePasswordInput(input: unknown): ChangePasswordInput {
@@ -226,12 +235,15 @@ export function validateRequestPasswordResetInput(input: unknown): RequestPasswo
     throw new InvalidPasswordResetInputError('E-mailadressen mangler eller er ugyldig')
   }
 
-  const { email } = input as Record<string, unknown>
+  const { userName, email } = input as Record<string, unknown>
+  if (typeof userName !== 'string' || !/^[a-z0-9._-]{3,32}$/.test(normalizeUserName(userName))) {
+    throw new InvalidPasswordResetInputError('Indtast et gyldigt brugernavn')
+  }
   if (typeof email !== 'string' || !isValidEmail(normalizeEmail(email))) {
     throw new InvalidPasswordResetInputError('Indtast en gyldig e-mailadresse')
   }
 
-  return { email: normalizeEmail(email) }
+  return { userName: normalizeUserName(userName), email: normalizeEmail(email) }
 }
 
 export function validateResetPasswordInput(input: unknown): ResetPasswordInput {
@@ -331,10 +343,11 @@ export async function confirmEmail(input: ConfirmEmailInput): Promise<void> {
 }
 
 export async function requestPasswordReset(
+  userName: string,
   email: string,
   sendEmail: (recipient: string, resetUrl: string) => Promise<void> = sendPasswordResetEmail,
 ): Promise<void> {
-  const user = await findUserByEmail(email)
+  const user = await findUserByUserNameAndEmail(normalizeUserName(userName), normalizeEmail(email))
   if (!user || !user.emailVerifiedAt) {
     return
   }
@@ -409,11 +422,11 @@ export async function authenticateUser(
   ) {
     throw new Error('Brugerens profiloplysninger er ugyldige')
   }
-  if (!(user.associationId instanceof ObjectId)) {
-    throw new Error('Brugerens foreningsreference er ugyldig')
-  }
   if (!Object.values(ROLES).includes(user.role)) {
     throw new Error('Brugerens rolle er ugyldig')
+  }
+  if (user.role === ROLES.SUPER_ADMIN ? user.associationId !== null : !(user.associationId instanceof ObjectId)) {
+    throw new Error('Brugerens foreningsreference er ugyldig')
   }
 
   const authenticatedUser: AuthenticatedUser = {
@@ -422,7 +435,7 @@ export async function authenticateUser(
     lastName: user.lastName,
     userName: user.userName,
     role: user.role,
-    associationId: user.associationId.toHexString(),
+    associationId: user.associationId instanceof ObjectId ? user.associationId.toHexString() : null,
   }
 
   return {

@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
 import { clearAuthSession, getCurrentUser } from '../services/auth.service'
 
-async function setRole(role: 'associationAdmin' | 'propManager' | 'searchUser') {
+async function setRole(role: 'associationAdmin' | 'propManager' | 'searchUser' | 'superAdmin') {
   sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
     user: {
       userId: '0123456789abcdef01234567', firstName: 'Ada', lastName: 'Lovelace',
       userName: 'ada', email: 'ada@example.dk', emailVerified: true, role,
-      associationId: 'fedcba9876543210fedcba98', associationName: 'Teater',
+      associationId: role === 'superAdmin' ? null : 'fedcba9876543210fedcba98',
+      associationName: role === 'superAdmin' ? null : 'Teater',
     },
   }), { status: 200 })))
   await getCurrentUser()
@@ -25,6 +26,7 @@ async function mountAt(path: string) {
       { path: '/login', name: 'login', component },
       { path: '/associations', name: 'associations', component, meta: { requiresAuth: true } },
       { path: '/profile', name: 'profile', component, meta: { requiresAuth: true } },
+      { path: '/platform', name: 'platform-administration', component, meta: { requiresAuth: true } },
       { path: '/admin', name: 'admin', component, meta: { requiresAuth: true } },
       { path: '/admin/props/new', name: 'admin-prop-create', component, meta: { requiresAuth: true } },
       { path: '/admin/props/:propId', name: 'admin-prop-detail', component, meta: { requiresAuth: true } },
@@ -72,10 +74,30 @@ describe('site navigation', () => {
     expect(nav.get('a[href="/associations"]').text()).toBe('Teaterforeninger')
   })
 
+  it('shows the platform administration link only for superadmins', async () => {
+    await setRole('superAdmin')
+    const { wrapper, router } = await mountAt('/platform')
+    const nav = wrapper.get('[aria-label="Hovednavigation"]')
+    expect(nav.get('[aria-current="page"]').text()).toBe('Platformadministration')
+    expect(nav.get('a[href="/platform"]').text()).toBe('Platformadministration')
+    expect(nav.find('a[href="/admin"]').exists()).toBe(false)
+
+    await router.push('/profile')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('a[href="/platform"]').exists()).toBe(true)
+    wrapper.unmount()
+
+    await setRole('searchUser')
+    const ordinary = await mountAt('/profile')
+    expect(ordinary.wrapper.find('a[href="/platform"]').exists()).toBe(false)
+    ordinary.wrapper.unmount()
+  })
+
   it.each([
     ['associationAdmin', true],
     ['propManager', true],
     ['searchUser', false],
+    ['superAdmin', false],
   ] as const)('shows the admin link according to the %s role', async (role, visible) => {
     await setRole(role)
     const { wrapper } = await mountAt('/profile')

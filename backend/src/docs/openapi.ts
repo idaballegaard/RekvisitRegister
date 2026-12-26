@@ -7,6 +7,118 @@ export const openApiDocument = {
   },
   servers: [{ url: '/', description: 'Samme server som Swagger UI' }],
   paths: {
+    '/platform/associations': {
+      get: {
+        summary: 'Hent alle foreninger til platformadministration',
+        description: 'Returnerer aktive og deaktiverede foreninger med kontaktoplysninger og status. Kun superadmins har adgang.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Foreningsoversigt uden cache.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+        },
+      },
+      post: {
+        summary: 'Opret en forening',
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object',
+          required: ['name', 'contactPerson'],
+          properties: {
+            name: { type: 'string', maxLength: 120 },
+            contactPerson: {
+              type: 'object', required: ['name', 'email', 'phone'],
+              properties: {
+                name: { type: 'string', maxLength: 120 },
+                email: { type: 'string', format: 'email' },
+                phone: { type: 'string', maxLength: 50 },
+              },
+            },
+          },
+        } } } },
+        responses: {
+          '201': { description: 'Foreningen er oprettet.' },
+          '400': { description: 'Ugyldige foreningsoplysninger.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+        },
+      },
+    },
+    '/platform/associations/{associationId}/status': {
+      patch: {
+        summary: 'Deaktiver eller genaktiver en forening',
+        description: 'Bevarer foreningens historik og tilknyttede data. Deaktiverede foreningers rekvisitter skjules fra offentlig søgning, og nye lån kan ikke anmodes.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'associationId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['active', 'disabled'] } },
+        } } } },
+        responses: {
+          '200': { description: 'Foreningens status er opdateret.' },
+          '400': { description: 'Ugyldig status.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+          '404': { description: 'Foreningen blev ikke fundet.' },
+        },
+      },
+    },
+    '/platform/associations/{associationId}/admins': {
+      post: {
+        summary: 'Opret og invitér en foreningsansvarlig',
+        description: 'Opretter en bruger med rollen associationAdmin til den angivne aktive forening og sender et invitationslink.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'associationId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['firstName', 'lastName', 'userName', 'email'],
+          properties: {
+            firstName: { type: 'string', maxLength: 120 },
+            lastName: { type: 'string', maxLength: 120 },
+            userName: { type: 'string', minLength: 3, maxLength: 32 },
+            email: { type: 'string', format: 'email' },
+          },
+        } } } },
+        responses: {
+          '201': { description: 'Foreningsansvarlig oprettet og invitation sendt.' },
+          '400': { description: 'Ugyldige brugeroplysninger.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+          '404': { description: 'Foreningen blev ikke fundet.' },
+          '409': { description: 'Foreningen er deaktiveret, brugernavnet er allerede i brug, eller e-mailen tilhører en anden almindelig konto.' },
+          '503': { description: 'E-mailinvitation kunne ikke sendes.' },
+        },
+      },
+    },
+    '/platform/users': {
+      get: {
+        summary: 'Hent alle brugere til platformadministration',
+        description: 'Returnerer brugerens navn, e-mail, rolle, forening og kontostatus. Adgangskoder, tokens og beskeder returneres ikke.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Brugeroversigt uden cache.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+        },
+      },
+    },
+    '/platform/users/{userId}/status': {
+      patch: {
+        summary: 'Spær eller genaktiver en bruger',
+        description: 'Spærring bevarer brugerens historik og tilbagekalder adgang på næste API-kald. Den sidste aktive superadmin kan ikke spærres.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'userId', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['status'], properties: { status: { type: 'string', enum: ['active', 'disabled'] } },
+        } } } },
+        responses: {
+          '200': { description: 'Brugerens status er opdateret.' },
+          '400': { description: 'Ugyldig status.' },
+          '401': { description: 'Login er påkrævet.' },
+          '403': { description: 'Kun superadmins har adgang.' },
+          '404': { description: 'Brugeren blev ikke fundet.' },
+          '409': { description: 'Den sidste aktive superadmin kan ikke spærres.' },
+        },
+      },
+    },
     '/messages/conversations': {
       get: {
         summary: 'Hent personlige samtaler',
@@ -560,15 +672,16 @@ export const openApiDocument = {
     '/auth/forgot-password': {
       post: {
         summary: 'Anmod om et link til nulstilling af adgangskode',
-        description: 'Svarteksten afslører ikke, om e-mailadressen findes i systemet.',
+        description: 'Brugernavn og e-mail skal matche samme konto. Svarteksten afslører ikke, om kontoen findes i systemet.',
         requestBody: {
           required: true,
           content: {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['email'],
+                required: ['userName', 'email'],
                 properties: {
+                  userName: { type: 'string', minLength: 3, maxLength: 32 },
                   email: { type: 'string', format: 'email', maxLength: 254 },
                 },
               },
@@ -576,8 +689,8 @@ export const openApiDocument = {
           },
         },
         responses: {
-          '202': { description: 'Hvis adressen findes, sendes et nulstillingslink.' },
-          '400': { description: 'E-mailadressen mangler eller er ugyldig.' },
+          '202': { description: 'Hvis brugernavn og e-mail matcher, sendes et nulstillingslink.' },
+          '400': { description: 'Brugernavn eller e-mail mangler eller er ugyldig.' },
           '429': { description: 'For mange forsøg.' },
           '503': { description: 'Mailafsendelse er ikke konfigureret eller tilgængelig.' },
         },
@@ -1172,7 +1285,7 @@ export const openApiDocument = {
           '400': { description: 'Brugeroplysningerne er ugyldige.' },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
           '403': { description: 'Kun foreningsansvarlige må administrere brugere.' },
-          '409': { description: 'Brugernavnet eller e-mailadressen er allerede i brug.' },
+          '409': { description: 'Brugernavnet er allerede i brug, eller e-mailen tilhører en anden almindelig konto.' },
           '503': { description: 'E-mailinvitationen kunne ikke sendes.' },
         },
       },
@@ -1655,7 +1768,7 @@ export const openApiDocument = {
           '200': { description: 'E-mailadressen blev opdateret.' },
           '400': { description: 'E-mail mangler eller er ugyldig.' },
           '401': { description: 'Bearer-token mangler eller er ugyldigt.' },
-          '409': { description: 'E-mailadressen er allerede knyttet til en anden bruger.' },
+          '409': { description: 'E-mailadressen er allerede knyttet til en anden konto af samme type.' },
           '404': { description: 'Brugeren findes ikke længere.' },
         },
       },
@@ -1722,7 +1835,7 @@ export const openApiDocument = {
           email: { type: 'string', format: 'email', example: 'ada@example.dk' },
           role: {
             type: 'string',
-            enum: ['associationAdmin', 'propManager', 'searchUser'],
+            enum: ['associationAdmin', 'propManager', 'searchUser', 'superAdmin'],
           },
           AssociationUser: {
             type: 'object',
@@ -1747,8 +1860,8 @@ export const openApiDocument = {
               createdAt: { type: 'string', format: 'date-time' },
             },
           },
-          associationId: { type: 'string', example: 'fedcba9876543210fedcba98' },
-          associationName: { type: 'string', example: 'Skarntyden' },
+          associationId: { type: 'string', nullable: true, example: 'fedcba9876543210fedcba98' },
+          associationName: { type: 'string', nullable: true, example: 'Skarntyden' },
         },
       },
       AssociationProfile: {

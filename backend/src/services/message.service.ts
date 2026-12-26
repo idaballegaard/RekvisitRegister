@@ -20,10 +20,14 @@ async function people(ids: ObjectId[]) {
     { _id: { $in: ids } },
     { projection: { firstName: 1, lastName: 1, role: 1, associationId: 1 } },
   ).toArray()
+  const associationUsers = users.map((user) => {
+    if (!(user.associationId instanceof ObjectId)) throw new Error('Beskedbrugerens foreningsreference er ugyldig.')
+    return { user, associationId: user.associationId }
+  })
   const associations = await getDatabase().collection<AssociationDocument>('associations')
-    .find({ _id: { $in: users.map((user) => user.associationId) } }, { projection: { name: 1 } }).toArray()
-  return new Map(users.map((user) => {
-    const association = associations.find((item) => item._id.equals(user.associationId))
+    .find({ _id: { $in: associationUsers.map(({ associationId }) => associationId) } }, { projection: { name: 1 } }).toArray()
+  return new Map(associationUsers.map(({ user, associationId }) => {
+    const association = associations.find((item) => item._id.equals(associationId))
     if (!association) throw new Error('Beskedbrugerens forening blev ikke fundet.')
     return [user._id.toHexString(), {
       id: user._id.toHexString(), name: `${user.firstName} ${user.lastName}`,

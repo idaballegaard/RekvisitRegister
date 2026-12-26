@@ -32,8 +32,52 @@ import { getPublicPropDetailById } from '../controllers/public-prop-detail.contr
 import { completeCurrentAssociationProject, reactivateCurrentAssociationProject, getCurrentAssociationProject, getCurrentAssociationProjects, patchCurrentAssociationProject, postCurrentAssociationProject } from '../controllers/project.controller.ts'
 import { deleteCurrentProjectProp, getCurrentProjectProps, postCurrentProjectProp, postProjectPropReservation } from '../controllers/project-prop.controller.ts'
 import { getConversation, getConversations, getMessage, getMessageRecipients, getMessages, getUnreadMessageCount, postMessage, searchConversations } from '../controllers/message.controller.ts'
+import {
+  getPlatformAssociationsHandler,
+  getPlatformUsersHandler,
+  patchPlatformAssociationStatus,
+  patchPlatformUserStatus,
+  postPlatformAssociation,
+  postPlatformAssociationAdmin,
+} from '../controllers/platform-administration.controller.ts'
 
 const associationRouter = Router()
+associationRouter.get(
+  '/platform/associations',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PLATFORM),
+  getPlatformAssociationsHandler,
+)
+associationRouter.post(
+  '/platform/associations',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PLATFORM),
+  postPlatformAssociation,
+)
+associationRouter.patch(
+  '/platform/associations/:associationId/status',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PLATFORM),
+  patchPlatformAssociationStatus,
+)
+associationRouter.post(
+  '/platform/associations/:associationId/admins',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PLATFORM),
+  postPlatformAssociationAdmin,
+)
+associationRouter.get(
+  '/platform/users',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PLATFORM),
+  getPlatformUsersHandler,
+)
+associationRouter.patch(
+  '/platform/users/:userId/status',
+  requireAuthentication,
+  requirePermission(PERMISSIONS.MANAGE_PLATFORM),
+  patchPlatformUserStatus,
+)
 associationRouter.get('/messages/recipients', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getMessageRecipients)
 associationRouter.get('/messages/unread-count', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getUnreadMessageCount)
 associationRouter.get('/messages/conversations', requireAuthentication, requirePermission(PERMISSIONS.USE_MESSAGES), getConversations)

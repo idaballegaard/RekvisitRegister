@@ -16,6 +16,7 @@ const activeSection = computed(() => {
   if (route.name === 'home' || route.name === 'search-prop-detail') return 'home'
   if (route.name === 'associations') return 'associations'
   if (route.name === 'profile') return 'profile'
+  if (route.name === 'platform-administration') return 'platform'
   if (route.name === 'admin' || route.name === 'admin-prop-create' || route.name === 'admin-prop-detail') {
     return 'admin'
   }
@@ -144,6 +145,18 @@ onBeforeUnmount(() => {
           @click="closeMenu"
         >
           Adminpanel
+        </RouterLink>
+        <RouterLink
+          v-if="currentUserRole === 'superAdmin'"
+          :to="{ name: 'platform-administration' }"
+          :aria-current="activeSection === 'platform' ? 'page' : undefined"
+          class="inline-flex min-h-[56px] items-center border-b-[3px] text-lg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand max-[700px]:min-h-11 max-[700px]:px-3"
+          :class="activeSection === 'platform' && !profileMenuOpen
+            ? 'border-brand font-bold text-brand'
+            : 'border-transparent text-gray-medium hover:text-brand'"
+          @click="closeMenu"
+        >
+          Platformadministration
         </RouterLink>
         <div ref="profileMenu" class="relative">
           <button

@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express'
-import { getAuthenticatedUser } from '../middleware/auth.middleware.ts'
+import { getAuthenticatedAssociationId, getAuthenticatedUser } from '../middleware/auth.middleware.ts'
 import {
   getPropReservations,
   InvalidReservationInputError,
@@ -18,7 +18,7 @@ function routeParam(value: string | string[] | undefined): string {
 export const getCurrentPropReservations: RequestHandler = async (request, response, next) => {
   try {
     const reservations = await getPropReservations(
-      getAuthenticatedUser(request).associationId,
+      getAuthenticatedAssociationId(request),
       routeParam(request.params.propId),
     )
     response.json({ reservations })
@@ -36,7 +36,7 @@ export const postCurrentPropReservation: RequestHandler = async (request, respon
     const user = getAuthenticatedUser(request)
     const input = validateReservationDateInput(request.body)
     const reservation = await reservePropPeriod(
-      user.associationId,
+      getAuthenticatedAssociationId(request),
       routeParam(request.params.propId),
       user.userId,
       input,
@@ -66,7 +66,7 @@ export const postCurrentPropReservation: RequestHandler = async (request, respon
 export const deleteCurrentPropReservation: RequestHandler = async (request, response, next) => {
   try {
     await removePropReservation(
-      getAuthenticatedUser(request).associationId,
+      getAuthenticatedAssociationId(request),
       routeParam(request.params.propId),
       routeParam(request.params.reservationId),
     )

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import router from '../router'
 import { clearAuthSession } from '../services/auth.service'
 
@@ -7,6 +7,7 @@ describe('router authentication guard', () => {
     clearAuthSession()
     await router.push('/')
   })
+  afterEach(() => vi.unstubAllGlobals())
 
   it('redirects to login when the home page has no access token', async () => {
     await router.push('/')
@@ -95,5 +96,48 @@ describe('router authentication guard', () => {
     await router.push('/profile')
 
     expect(router.currentRoute.value.name).toBe('profile')
+  })
+
+  it('allows platform administration only for superadmins', async () => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      user: {
+        userId: '0123456789abcdef01234567',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        userName: 'ada',
+        email: 'ada@example.dk',
+        emailVerified: true,
+        role: 'superAdmin',
+        associationId: null,
+        associationName: null,
+      },
+    }))))
+
+    await router.push('/platform')
+    expect(router.currentRoute.value.name).toBe('platform-administration')
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      user: {
+        userId: '0123456789abcdef01234567',
+        firstName: 'Ada',
+        lastName: 'Lovelace',
+        userName: 'ada',
+        email: 'ada@example.dk',
+        emailVerified: true,
+        role: 'searchUser',
+        associationId: 'fedcba9876543210fedcba98',
+        associationName: 'Teater',
+      },
+    }))))
+    await router.push('/profile')
+    await router.push('/platform')
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
+  it('redirects unauthenticated platform access to login', async () => {
+    await router.push('/platform')
+    expect(router.currentRoute.value.name).toBe('login')
+    expect(router.currentRoute.value.query.redirect).toBe('/platform')
   })
 })

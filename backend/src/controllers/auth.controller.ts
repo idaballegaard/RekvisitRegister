@@ -86,17 +86,20 @@ export const getCurrentUser: RequestHandler = async (request, response) => {
     response.status(404).json({ error: 'Brugeren blev ikke fundet.' })
     return
   }
-  if (!(user.associationId instanceof ObjectId)) {
-    throw new Error('Brugerens foreningsreference er ugyldig')
-  }
   if (typeof user.email !== 'string' || !isValidEmail(user.email)) {
     throw new Error('Brugerens e-mail mangler eller er ugyldig')
   }
 
-  const association = await findAssociationById(user.associationId)
-  if (!association) {
-    response.status(404).json({ error: 'Brugerens forening blev ikke fundet' })
-    return
+  const isSuperAdmin = authenticatedUser.role === 'superAdmin' && user.associationId === null
+  let associationName: string | null = null
+  if (!isSuperAdmin) {
+    if (!(user.associationId instanceof ObjectId)) throw new Error('Brugerens foreningsreference er ugyldig')
+    const association = await findAssociationById(user.associationId)
+    if (!association) {
+      response.status(404).json({ error: 'Brugerens forening blev ikke fundet' })
+      return
+    }
+    associationName = association.name
   }
 
   response.json({
@@ -108,8 +111,8 @@ export const getCurrentUser: RequestHandler = async (request, response) => {
       email: user.email,
       emailVerified: Boolean(user.emailVerifiedAt),
       role: user.role,
-      associationId: user.associationId.toHexString(),
-      associationName: association.name,
+      associationId: user.associationId instanceof ObjectId ? user.associationId.toHexString() : null,
+      associationName,
     },
   })
 }
@@ -136,7 +139,7 @@ export const patchProfile: RequestHandler = async (request, response, next) => {
     })
   } catch (error) {
     if (error instanceof EmailAlreadyInUseError) {
-      response.status(409).json({ error: 'E-mailadressen er allerede knyttet til en anden bruger.' })
+      response.status(409).json({ error: 'E-mailadressen er allerede knyttet til en anden konto af samme type.' })
       return
     }
     if (error instanceof ProfileUserNotFoundError) {
@@ -208,9 +211,9 @@ export const postForgotPassword: RequestHandler = async (request, response, next
   }
 
   try {
-    await requestPasswordReset(input.email)
+    await requestPasswordReset(input.userName, input.email)
     response.status(202).json({
-      message: 'Hvis e-mailadressen findes, sender vi et link til nulstilling.',
+      message: 'Hvis brugernavn og e-mailadresse matcher en konto, sender vi et link til nulstilling.',
     })
   } catch (error) {
     if (error instanceof PasswordResetDeliveryError) {

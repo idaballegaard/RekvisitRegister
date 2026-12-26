@@ -32,7 +32,7 @@ test('creates an administrator for an existing association without compromising 
     const user = await getDatabase().collection<UserDocument>('users').findOne({ userName: 'ada.l' })
     assert.ok(user)
     assert.equal(user.role, ROLES.ASSOCIATION_ADMIN)
-    assert.ok(user.associationId.equals(associationId))
+    assert.ok(user.associationId instanceof ObjectId && user.associationId.equals(associationId))
     assert.equal(user.email, 'ada@example.dk')
     assert.equal(user.firstName, 'Ada')
     assert.notEqual(user.passwordHash, input.password)

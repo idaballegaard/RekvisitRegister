@@ -51,7 +51,7 @@ describe('authenticateUser', () => {
       lastName: user.lastName,
       userName: user.userName,
       role: user.role,
-      associationId: user.associationId.toHexString(),
+      associationId: user.associationId!.toHexString(),
     })
     assert.equal('passwordHash' in result.user, false)
     assert.deepEqual(await verifyAccessToken(result.accessToken, signingKey), result.user)

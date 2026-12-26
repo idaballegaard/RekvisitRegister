@@ -94,6 +94,11 @@ export async function requestPropLoan(
     if (!prop || !(prop.associationId instanceof ObjectId)) {
       throw new LoanRequestNotFoundError()
     }
+    const ownerAssociation = await database.collection('associations').findOne(
+      { _id: prop.associationId, disabledAt: { $in: [null] } },
+      { session, projection: { _id: 1 } },
+    )
+    if (!ownerAssociation) throw new LoanRequestNotFoundError()
     if (prop.associationId.equals(borrowerId)) {
       throw new LoanRequestConflictError('Du kan ikke anmode om lån af en rekvisit fra din egen forening.')
     }

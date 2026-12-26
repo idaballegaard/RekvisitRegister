@@ -1,5 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { hasAccessToken } from '../services/auth.service'
+import {
+  currentUserRole,
+  getCurrentUser,
+  hasAccessToken,
+  UnauthorizedError,
+} from '../services/auth.service'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -55,6 +60,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/platform',
+      name: 'platform-administration',
+      component: () => import('../views/PlatformAdministrationView.vue'),
+      meta: { requiresAuth: true, platformAdminOnly: true },
+    },
+    {
       path: '/admin/props/new',
       name: 'admin-prop-create',
       component: () => import('../views/admin/PropCreateView.vue'),
@@ -78,6 +89,16 @@ const router = createRouter({
 router.beforeEach((to) => {
   if (to.meta.requiresAuth && !hasAccessToken()) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  if (to.meta.platformAdminOnly) {
+    return getCurrentUser()
+      .then((user) => user.role === 'superAdmin' ? true : { name: 'home' })
+      .catch((error: unknown) => {
+        if (error instanceof UnauthorizedError) {
+          return { name: 'login', query: { redirect: to.fullPath } }
+        }
+        return currentUserRole.value === 'superAdmin' ? true : { name: 'home' }
+      })
   }
   return true
 })
