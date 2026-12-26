@@ -72,6 +72,8 @@ Indloggede brugere kan åbne **Teaterforeninger** i navigationen eller **Find di
 
 På forsiden opdateres rekvisitsøgningen automatisk, når brugeren har angivet et søgeord eller valgt en forening. Søgningen afventer en kort skrivepause og, hvis der angives datoer, en gyldig fra- og til-dato. En besked forklarer, hvis søgningen afventer en gyldig datoperiode. Knappen **Søg** kan fortsat bruges til at søge med det samme, og **Nulstil** vender tilbage til de seneste rekvisitter.
 
+Hvis login er udløbet under en søgning, sendes brugeren til login. Et forsinket svar fra en tidligere session logger ikke en ny session ud.
+
 Hvis en lagerreference er ugyldig eller peger på en manglende eller ugyldig adresse, vises de øvrige oplysninger fortsat, og oversigten advarer ved den berørte forening. Backend logger forenings-id og lageradresse-id, når det findes, så dataene kan rettes.
 
 Ugyldige kontaktoplysninger skjules, mens eventuelle gyldige kontaktfelter og den øvrige oversigt fortsat vises. Den berørte forening markeres med en advarsel, og backend logger foreningens id. En forening uden kontaktperson vises fortsat med “Ikke oplyst”.

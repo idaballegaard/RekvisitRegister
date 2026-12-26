@@ -11,7 +11,7 @@ import {
   type AssociationDirectoryEntry,
   type PublicPropSearchResult,
 } from '../services/association.service'
-import { UnauthorizedError } from '../services/auth.service'
+import { hasAccessToken, UnauthorizedError } from '../services/auth.service'
 
 const router = useRouter()
 const searchQuery = ref('')
@@ -40,6 +40,8 @@ const isSearchScheduled = ref(false)
 const SEARCH_DELAY_MS = 500
 let searchRequestId = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+let isUnmounted = false
+const searchControllers = new Set<AbortController>()
 
 const dateValidationError = computed(() => {
   if (fromDateEditing.value || toDateEditing.value) {
@@ -123,7 +125,9 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  isUnmounted = true
   cancelScheduledSearch()
+  for (const controller of searchControllers) controller.abort()
   searchRequestId++
 })
 
@@ -141,6 +145,8 @@ async function submitSearch(): Promise<void> {
   }
 
   const requestId = ++searchRequestId
+  const controller = new AbortController()
+  searchControllers.add(controller)
   hasSearched.value = true
   isSearching.value = true
   results.value = []
@@ -149,20 +155,26 @@ async function submitSearch(): Promise<void> {
       ...(searchQuery.value ? { q: searchQuery.value } : {}),
       ...(associationId.value ? { associationId: associationId.value } : {}),
       ...(fromDate.value ? { fromDate: fromDate.value, toDate: toDate.value } : {}),
-    })
+    }, controller.signal)
     if (requestId === searchRequestId) {
       results.value = searchResults
     }
   } catch (error) {
+    if (isUnmounted) return
+    if (error instanceof UnauthorizedError && !hasAccessToken()) {
+      await router.replace({ name: 'login', query: { redirect: '/' } })
+      return
+    }
     if (requestId !== searchRequestId) return
     if (error instanceof UnauthorizedError) {
-      await router.replace({ name: 'login', query: { redirect: '/' } })
+      searchError.value = 'Din session er ændret. Prøv at søge igen.'
       return
     }
     searchError.value = error instanceof Error
       ? error.message
       : 'Søgningen kunne ikke gennemføres.'
   } finally {
+    searchControllers.delete(controller)
     if (requestId === searchRequestId) {
       isSearching.value = false
     }

@@ -1,4 +1,4 @@
-import { clearAuthSession, UnauthorizedError } from './auth.service'
+import { clearAuthSession, getAccessToken, UnauthorizedError } from './auth.service'
 
 export class PublicPropLoanConflictError extends Error {}
 
@@ -794,31 +794,44 @@ export async function getAssociationOverview(): Promise<{ associations: Associat
 
 export async function searchPublicProps(
   input: PublicPropSearchInput,
+  signal?: AbortSignal,
 ): Promise<PublicPropSearchResult[]> {
   const params = new URLSearchParams()
   if (input.q) params.set('q', input.q)
   if (input.associationId) params.set('associationId', input.associationId)
   if (input.fromDate) params.set('fromDate', input.fromDate)
   if (input.toDate) params.set('toDate', input.toDate)
-  return requestPublicPropResults(`/api/props/search?${params.toString()}`)
+  return requestPublicPropResults(`/api/props/search?${params.toString()}`, signal)
 }
 
 export async function getRecentPublicProps(): Promise<PublicPropSearchResult[]> {
   return requestPublicPropResults('/api/props/recent')
 }
 
-async function requestPublicPropResults(path: string): Promise<PublicPropSearchResult[]> {
-  const accessToken = sessionStorage.getItem('rekvisit-register.access-token')
+async function requestPublicPropResults(path: string, signal?: AbortSignal): Promise<PublicPropSearchResult[]> {
+  const accessToken = getAccessToken()
   if (!accessToken) {
     throw new UnauthorizedError('Du er ikke logget ind.')
   }
   let response: Response
   try {
     response = await fetch(path, {
+      ...(signal ? { signal } : {}),
       headers: { Authorization: `Bearer ${accessToken}` },
     })
   } catch {
+    if (signal?.aborted) throw new DOMException('Søgningen blev annulleret.', 'AbortError')
     throw new Error('Kunne ikke kontakte serveren. Kontrollér, at backend kører.')
+  }
+
+  if (signal?.aborted) throw new DOMException('Søgningen blev annulleret.', 'AbortError')
+  if (response.status === 401) {
+    const currentToken = getAccessToken()
+    if (currentToken && currentToken !== accessToken) {
+      throw new Error('Din session er ændret. Prøv at søge igen.')
+    }
+    if (currentToken === accessToken) clearAuthSession()
+    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
   }
 
   let body: unknown
@@ -828,10 +841,6 @@ async function requestPublicPropResults(path: string): Promise<PublicPropSearchR
     throw new Error('Serveren returnerede et ugyldigt svar.')
   }
 
-  if (response.status === 401) {
-    clearAuthSession()
-    throw new UnauthorizedError('Dit login er udløbet. Log ind igen.')
-  }
   if (!response.ok) {
     if (
       typeof body === 'object'

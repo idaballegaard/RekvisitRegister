@@ -129,7 +129,7 @@ describe('HomeView', () => {
       associationId: 'fedcba9876543210fedcba98',
       fromDate: '2026-12-01',
       toDate: '2026-12-31',
-    })
+    }, expect.any(AbortSignal))
     expect(wrapper.get('h3').text()).toBe('Bordlampe')
     expect(wrapper.text()).toContain('Skarntyden')
     expect(wrapper.text()).toContain('1 rekvisit fundet')
@@ -251,12 +251,12 @@ describe('HomeView', () => {
     expect(searchPublicPropsMock).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(1)
     expect(searchPublicPropsMock).toHaveBeenCalledOnce()
-    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'stol' })
+    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'stol' }, expect.any(AbortSignal))
 
     await wrapper.get('input[type="search"]').setValue('lampe')
     await wrapper.get('form').trigger('submit')
     expect(searchPublicPropsMock).toHaveBeenCalledTimes(2)
-    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'lampe' })
+    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'lampe' }, expect.any(AbortSignal))
     await vi.advanceTimersByTimeAsync(500)
     expect(searchPublicPropsMock).toHaveBeenCalledTimes(2)
     wrapper.unmount()
@@ -273,7 +273,7 @@ describe('HomeView', () => {
     await wrapper.get('#association-filter').trigger('click')
     await wrapper.get('[role="option"]:nth-child(2)').trigger('click')
     await vi.advanceTimersByTimeAsync(500)
-    expect(searchPublicPropsMock).toHaveBeenCalledWith({ associationId: 'fedcba9876543210fedcba98' })
+    expect(searchPublicPropsMock).toHaveBeenCalledWith({ associationId: 'fedcba9876543210fedcba98' }, expect.any(AbortSignal))
 
     await wrapper.get('#association-filter').trigger('click')
     await wrapper.get('[role="option"]:nth-child(1)').trigger('click')
@@ -312,7 +312,7 @@ describe('HomeView', () => {
     expect(searchPublicPropsMock).toHaveBeenCalledOnce()
     expect(searchPublicPropsMock).toHaveBeenCalledWith({
       q: 'stol', fromDate: '2026-12-10', toDate: '2026-12-12',
-    })
+    }, expect.any(AbortSignal))
     wrapper.unmount()
   })
 
@@ -359,7 +359,7 @@ describe('HomeView', () => {
     expect(wrapper.text()).not.toContain('Gammelt resultat')
     expect(wrapper.text()).toContain('Søger efter rekvisitter')
     await vi.advanceTimersByTimeAsync(500)
-    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'lampe' })
+    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'lampe' }, expect.any(AbortSignal))
     expect(wrapper.text()).toContain('Ingen rekvisitter matcher søgningen.')
     wrapper.unmount()
   })
@@ -368,6 +368,7 @@ describe('HomeView', () => {
     new Error('Gammel søgefejl'),
     new UnauthorizedError('Udløbet session'),
   ])('ignores a previous search failure after filters change: $message', async (error) => {
+    sessionStorage.setItem('rekvisit-register.access-token', 'test-token')
     let rejectFirst!: (reason: Error) => void
     searchPublicPropsMock
       .mockReturnValueOnce(new Promise((_resolve, reject) => { rejectFirst = reject }))
@@ -385,7 +386,7 @@ describe('HomeView', () => {
     expect(routerReplace).not.toHaveBeenCalled()
     expect(wrapper.text()).toContain('Søger efter rekvisitter')
     await vi.advanceTimersByTimeAsync(500)
-    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'lampe' })
+    expect(searchPublicPropsMock).toHaveBeenLastCalledWith({ q: 'lampe' }, expect.any(AbortSignal))
     wrapper.unmount()
   })
 
@@ -412,7 +413,7 @@ describe('HomeView', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(searchPublicPropsMock).toHaveBeenCalledWith({ q: 'ukendt' })
+    expect(searchPublicPropsMock).toHaveBeenCalledWith({ q: 'ukendt' }, expect.any(AbortSignal))
     expect(wrapper.get('[role="status"]').text()).toBe('Ingen rekvisitter matcher søgningen.')
   })
 
