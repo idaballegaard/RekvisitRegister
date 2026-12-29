@@ -121,7 +121,7 @@ async function findPublicProps(search: ValidatedSearchInput, recent: boolean): P
     match.$or = [
       { name: { $regex: escapedQuery, $options: 'i' } },
       { description: { $regex: escapedQuery, $options: 'i' } },
-      { tags: { $regex: escapedQuery, $options: 'i' } },
+      { tags: { $regex: `^${escapedQuery}\\z`, $options: 'i' } },
     ]
   }
 

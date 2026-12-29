@@ -244,14 +244,65 @@ test('public search treats regular-expression syntax as literal text', async () 
   assert.deepEqual(await response.json(), { results: [] })
 })
 
-test('public search matches tags partially without case sensitivity', async () => {
-  const response = await fetch(`${baseUrl}/props/search?q=OAK-GRA`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  })
+test('public search matches whole tags case-insensitively while retaining partial name and description matches', async () => {
+  const [tablewareId, tagId, nameId, descriptionId, specialTagId, newlineTagId] = [
+    new ObjectId(), new ObjectId(), new ObjectId(), new ObjectId(), new ObjectId(), new ObjectId(),
+  ]
+  assert.ok(tablewareId && tagId && nameId && descriptionId && specialTagId && newlineTagId)
+  const ids = [tablewareId, tagId, nameId, descriptionId, specialTagId, newlineTagId]
+  try {
+    await getDatabase().collection('prop').insertMany([
+      createProp(tablewareId, associationId, { name: 'Kop', description: 'En kop', tags: ['borddækning'] }),
+      createProp(tagId, associationId, { name: 'Plade', description: 'En plade', tags: ['Bord', 'scene'] }),
+      createProp(nameId, associationId, { name: 'Spisebord', description: 'Et møbel', tags: [] }),
+      createProp(descriptionId, associationId, { name: 'Dug', description: 'En dug til bordet', tags: [] }),
+      createProp(specialTagId, associationId, { name: 'Vase', description: 'En vase', tags: ['scene.*'] }),
+      createProp(newlineTagId, associationId, { name: 'Ske', description: 'En ske', tags: ['bord\n'] }),
+    ])
 
-  assert.equal(response.status, 200)
-  const body = await response.json() as { results: Array<{ id: string }> }
-  assert.deepEqual(body.results.map(({ id }) => id), [propIds.available.toHexString()])
+    const tagSearchCases: Array<[string, ObjectId[]]> = [
+      ['bord', [tagId, nameId, descriptionId]],
+      ['BORDDÆKNING', [tablewareId]],
+      ['dækning', []],
+      ['scene.*', [specialTagId]],
+      ['scene.', []],
+      ['OAK-GRAIN', [propIds.available]],
+      ['OAK-GRA', []],
+    ]
+    for (const [query, expected] of tagSearchCases) {
+      const response = await fetch(`${baseUrl}/props/search?q=${encodeURIComponent(query)}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+      assert.equal(response.status, 200, query)
+      const body = await response.json() as { results: Array<{ id: string }> }
+      assert.deepEqual(
+        body.results.map(({ id }) => id).sort(),
+        expected.map((id) => id.toHexString()).sort(),
+        query,
+      )
+    }
+
+    const filterCases: Array<[ObjectId, ObjectId[]]> = [
+      [associationId, [propIds.available]],
+      [otherAssociationId, []],
+    ]
+    for (const [ownerId, expected] of filterCases) {
+      const params = new URLSearchParams({
+        q: 'OAK-GRAIN',
+        associationId: ownerId.toHexString(),
+        fromDate: '2027-01-12',
+        toDate: '2027-01-12',
+      })
+      const response = await fetch(`${baseUrl}/props/search?${params}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+      assert.equal(response.status, 200)
+      const body = await response.json() as { results: Array<{ id: string }> }
+      assert.deepEqual(body.results.map(({ id }) => id), expected.map((id) => id.toHexString()))
+    }
+  } finally {
+    await getDatabase().collection('prop').deleteMany({ _id: { $in: ids } })
+  }
 })
 
 test('public search requires authentication', async () => {
