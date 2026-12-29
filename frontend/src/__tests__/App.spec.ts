@@ -780,6 +780,8 @@ describe('AdminView', () => {
     const wrapper = mount(PropDetailView, { props: { mode: 'create' } })
     await vi.waitFor(() => expect(wrapper.find('#prop-create-images').exists()).toBe(true))
     const input = wrapper.get<HTMLInputElement>('#prop-create-images')
+    expect(input.element.multiple).toBe(true)
+    expect(wrapper.get('#prop-create-images-help').text()).toContain('Vælg flere billeder ad gangen')
     const files = [
       new File(['first'], 'first.png', { type: 'image/png' }),
       new File(['second'], 'second.jpg', { type: 'image/jpeg' }),
@@ -787,6 +789,7 @@ describe('AdminView', () => {
     Object.defineProperty(input.element, 'files', { configurable: true, value: files })
     await input.trigger('change')
     expect(wrapper.get('[aria-label="Valgte billeder"]').text()).toContain('first.png')
+    expect(wrapper.get('[aria-label="Valgte billeder"]').text()).toContain('second.jpg')
     expect(fetchMock).toHaveBeenCalledTimes(2)
     await wrapper.get('form').trigger('submit')
     await vi.waitFor(() => expect(routerPush).toHaveBeenCalledWith({

@@ -32,8 +32,10 @@ const { isSaving, createdPropId, selectedImages, selectImages, removeSelectedIma
           Tilføj billeder
         </label>
         <p id="prop-create-images-help" class="text-sm text-gray-medium">
-          JPEG, PNG eller WebP. Højst 5 MB pr. billede og 10 billeder. Billederne uploades,
-          når rekvisitten oprettes.
+          Vælg flere billeder ad gangen, eller tilføj dem i flere omgange. På computer kan du
+          holde Ctrl (Windows) eller Kommando (Mac) nede for at vælge flere filer.
+          JPEG, PNG eller WebP. Højst 5 MB pr. billede og 10 billeder i alt.
+          Billederne uploades, når rekvisitten oprettes.
         </p>
         <p v-if="selectedImages.length >= 10" class="text-sm text-gray-medium">
           Du har valgt 10 billeder.

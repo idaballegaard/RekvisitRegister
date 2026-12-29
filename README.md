@@ -133,7 +133,9 @@ databasen og billedmappen; en databasebackup indeholder ikke billedfilerne.
 
 Foreningsansvarlige og rekvisitansvarlige kan oprette en rekvisit via **Egne
 rekvisitter → Tilføj rekvisit**. Foreningen skal først have mindst én lageradresse. Billeder kan vælges
-under oprettelsen og uploades, når rekvisitten er oprettet. Hvis en upload fejler,
+under oprettelsen, enten flere på én gang eller i flere omgange, og uploades, når
+rekvisitten er oprettet. På computer kan flere filer vælges med Ctrl (Windows)
+eller Kommando (Mac). Hvis en upload fejler,
 er rekvisitten stadig gemt; kontrollér billederne på detaljesiden og tilføj eventuelt
 manglende billeder via **Redigér**. Billeder kan også tilføjes senere.
 

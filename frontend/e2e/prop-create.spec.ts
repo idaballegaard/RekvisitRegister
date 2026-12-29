@@ -7,9 +7,9 @@ test('creates a prop and opens its detail page', async ({ page }) => {
   })
   const locationId = '6afebf6344bf850bfc30a250'
   const propId = '6b002a5c3c49f74ff7188de8'
-  const imageId = '1234567890abcdef12345678'
+  const imageIds = ['1234567890abcdef12345678', 'abcdef123456789012345678']
   let created: Record<string, unknown> | undefined
-  let uploaded = false
+  const uploads: Buffer[] = []
   await page.route('**/api/auth/me', (route) => route.fulfill({
     json: {
       user: {
@@ -20,6 +20,8 @@ test('creates a prop and opens its detail page', async ({ page }) => {
       },
     },
   }))
+  await page.route('**/api/messages/unread-count', (route) => route.fulfill({ json: { count: 0 } }))
+  await page.route('**/api/associations/current/projects', (route) => route.fulfill({ json: { projects: [] } }))
   await page.route('**/api/associations/current', (route) => route.fulfill({
     json: {
       association: {
@@ -37,11 +39,15 @@ test('creates a prop and opens its detail page', async ({ page }) => {
     }
   })
   await page.route(`**/api/associations/current/props/${propId}/images`, async (route) => {
-    uploaded = true
-    if (created) created.imageIds = [imageId]
+    const body = route.request().postDataBuffer()
+    if (!body) throw new Error('Billedindhold mangler')
+    uploads.push(body)
+    const imageId = imageIds[uploads.length - 1]
+    if (!imageId) throw new Error('For mange billeduploads')
+    if (created) created.imageIds = imageIds.slice(0, uploads.length)
     await route.fulfill({ status: 201, json: { imageId } })
   })
-  await page.route(`**/api/associations/current/props/${propId}/images/${imageId}`, (route) => route.fulfill({
+  await page.route(`**/api/associations/current/props/${propId}/images/*`, (route) => route.fulfill({
     contentType: 'image/svg+xml',
     body: '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>',
   }))
@@ -79,18 +85,24 @@ test('creates a prop and opens its detail page', async ({ page }) => {
   await from.press('Tab')
   await to.fill('')
   await to.press('Tab')
-  await page.getByLabel('Tilføj billeder').setInputFiles({
-    name: 'rekvisit.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from('image'),
-  })
+  const imageInput = page.getByLabel('Tilføj billeder')
+  await expect(imageInput).toHaveAttribute('multiple', '')
+  await expect(page.getByText('Vælg flere billeder ad gangen', { exact: false })).toBeVisible()
+  await imageInput.setInputFiles([
+    { name: 'rekvisit.png', mimeType: 'image/png', buffer: Buffer.from('first image') },
+    { name: 'rekvisit-2.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('second image') },
+  ])
   await expect(page.getByLabel('Valgte billeder')).toContainText('rekvisit.png')
-  expect(uploaded).toBe(false)
+  await expect(page.getByLabel('Valgte billeder')).toContainText('rekvisit-2.jpg')
+  expect(uploads).toHaveLength(0)
   await page.getByRole('button', { name: 'Opret rekvisit' }).click()
   await expect(page).toHaveURL(new RegExp(`/admin/props/${propId}$`))
   await expect(page.getByRole('heading', { name: 'En ny rekvisit' })).toBeVisible()
-  expect(uploaded).toBe(true)
+  expect(uploads.map((file) => file.toString())).toEqual(['first image', 'second image'])
   await expect(page.getByRole('img', { name: 'Billede af En ny rekvisit' })).toBeVisible()
+  await expect(page.getByText('1 / 2', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Næste' }).click()
+  await expect(page.getByText('2 / 2', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Redigér' }).click()
   await expect(page.getByLabel('Tilføj billede')).toBeAttached()
 })
