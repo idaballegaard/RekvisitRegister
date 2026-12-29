@@ -11,7 +11,10 @@ const route = useRoute()
     <SiteNavbar v-if="route.meta.requiresAuth || route.name === 'home'" />
     <div class="flex flex-1 flex-col">
       <RouterView v-slot="{ Component, route: renderedRoute }">
-        <KeepAlive include="HomeView">
+        <KeepAlive
+          v-if="renderedRoute.name === 'home' || renderedRoute.name === 'search-prop-detail'"
+          include="HomeView"
+        >
           <component
             v-if="renderedRoute.name === 'home'"
             :is="Component"

@@ -74,6 +74,8 @@ Indloggede brugere kan åbne **Teaterforeninger** i navigationen eller **Find di
 
 På forsiden opdateres rekvisitsøgningen automatisk, når brugeren har angivet et søgeord eller valgt en forening. Søgeord kan højst være 100 tegn. Søgningen afventer en kort skrivepause og, hvis der angives datoer, en gyldig fra- og til-dato. En besked forklarer, hvis søgningen afventer en gyldig datoperiode. Knappen **Søg** kan fortsat bruges til at søge med det samme, og **Nulstil** vender tilbage til de seneste rekvisitter.
 
+Søgningen bevares, når brugeren åbner en rekvisits detaljeside og vender tilbage til forsiden. Ved navigation til andre sider eller logout nulstilles søgningen.
+
 Søgeordet matches uden forskel på store og små bogstaver. Det kan matche en del af rekvisittens navn eller beskrivelse, men skal svare til et helt tag for at give et tagmatch. For eksempel matcher “bord” ikke tagget “borddækning”.
 
 Hvis login er udløbet under en søgning, sendes brugeren til login. Et forsinket svar fra en tidligere session logger ikke en ny session ud.
@@ -138,6 +140,8 @@ rekvisitten er oprettet. På computer kan flere filer vælges med Ctrl (Windows)
 eller Kommando (Mac). Hvis en upload fejler,
 er rekvisitten stadig gemt; kontrollér billederne på detaljesiden og tilføj eventuelt
 manglende billeder via **Redigér**. Billeder kan også tilføjes senere.
+
+Feltet **Tilgængelig** bestemmer, om rekvisitten vises for andre foreninger, som kan anmode om lån. Reservationer og godkendte lån afgør særskilt, om den er ledig i en bestemt periode.
 
 Under **Brugere** kan foreningsansvarlige invitere rekvisitansvarlige og søgebrugere.
 Den inviterede får et engangslink, der udløber efter 24 timer, og vælger selv sin

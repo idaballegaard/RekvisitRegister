@@ -58,6 +58,11 @@ test('creates a prop and opens its detail page', async ({ page }) => {
   await page.goto('/admin?tab=props')
   await page.getByRole('button', { name: 'Tilføj rekvisit' }).click()
   await expect(page).toHaveURL(/\/admin\/props\/new$/)
+  const availability = page.getByRole('checkbox', { name: 'Tilgængelig' })
+  await expect(availability).toBeChecked()
+  await expect(availability).toHaveAccessibleDescription(
+    'Gør rekvisitten synlig for andre foreninger, så de kan anmode om lån. Reservationer og godkendte lån afgør, om den er ledig i en bestemt periode.',
+  )
   await page.getByLabel('Navn', { exact: true }).fill('En ny rekvisit')
   await page.getByLabel('Beskrivelse').fill('En beskrivelse')
   await page.getByLabel('Højde').fill('20')
@@ -104,5 +109,8 @@ test('creates a prop and opens its detail page', async ({ page }) => {
   await page.getByRole('button', { name: 'Næste' }).click()
   await expect(page.getByText('2 / 2', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Redigér' }).click()
+  await expect(page.getByRole('checkbox', { name: 'Tilgængelig' })).toHaveAccessibleDescription(
+    'Gør rekvisitten synlig for andre foreninger, så de kan anmode om lån. Reservationer og godkendte lån afgør, om den er ledig i en bestemt periode.',
+  )
   await expect(page.getByLabel('Tilføj billede')).toBeAttached()
 })

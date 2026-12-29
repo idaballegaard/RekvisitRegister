@@ -160,10 +160,15 @@ const {
         />
       </div>
     </div>
-    <label class="flex items-center gap-3 text-base">
-      <input v-model="editForm.availability" type="checkbox" class="size-4 accent-brand" />
-      Tilgængelig
-    </label>
+    <div class="grid gap-2">
+      <label class="flex items-center gap-3 text-base">
+        <input v-model="editForm.availability" type="checkbox" class="size-4 accent-brand" aria-describedby="prop-availability-help" />
+        Tilgængelig
+      </label>
+      <p id="prop-availability-help" class="text-sm text-gray-medium">
+        Gør rekvisitten synlig for andre foreninger, så de kan anmode om lån. Reservationer og godkendte lån afgør, om den er ledig i en bestemt periode.
+      </p>
+    </div>
     </fieldset>
     <ReservationFields :state="state" />
     <p v-if="saveErrorMessage" class="text-base text-brand" role="alert">

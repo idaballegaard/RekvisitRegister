@@ -70,6 +70,119 @@ async function fillLoan(page: Page): Promise<void> {
   await page.getByLabel('Besked til ejerforeningen').fill('Til vores forestilling')
 }
 
+async function loginForNavigationTest(page: Page): Promise<void> {
+  await setupSearch(page)
+  await page.route('**/api/auth/login', (route) => route.fulfill({
+    json: {
+      tokenType: 'Bearer', expiresIn: 3600, accessToken: 'login-token',
+      user: {
+        userId: '0123456789abcdef01234568', firstName: 'Ada', lastName: 'Lovelace',
+        userName: 'ada', role: 'associationAdmin', associationId: 'fedcba9876543210fedcba98',
+      },
+    },
+  }))
+  await page.route('**/api/associations/overview', (route) => route.fulfill({
+    json: { associations: [], currentAssociationId: 'fedcba9876543210fedcba98' },
+  }))
+  await page.route('**/api/associations/current', (route) => route.fulfill({
+    json: { association: { name: 'Låner', contactPerson: null, storageLocations: [] } },
+  }))
+  await page.route('**/api/messages/unread-count', (route) => route.fulfill({ json: { count: 0 } }))
+  await page.route(`**/api/props/${propId}`, (route) => route.fulfill({ json: { prop } }))
+  await page.goto('/login')
+  await page.getByLabel('Brugernavn').fill('ada')
+  await page.getByLabel('Adgangskode', { exact: true }).fill('test-password')
+  await page.getByRole('button', { name: 'Log ind', exact: true }).click()
+  await expect(page.getByLabel('Hvad leder du efter?')).toBeVisible()
+}
+
+async function searchWithFilters(page: Page): Promise<void> {
+  await page.getByLabel('Hvad leder du efter?').fill('stol')
+  await page.getByRole('combobox', { name: 'Forening' }).click()
+  await page.getByRole('option', { name: 'Skarntyden' }).click()
+  await page.locator('#from-date').fill('10.12.2026')
+  await page.locator('#from-date').press('Tab')
+  await page.locator('#to-date').fill('12.12.2026')
+  await page.locator('#to-date').press('Tab')
+  await page.getByRole('button', { name: 'Søg', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Åbn rekvisit Træstol' })).toBeVisible()
+}
+
+async function expectSearchCleared(page: Page): Promise<void> {
+  await expect(page.getByLabel('Hvad leder du efter?')).toHaveValue('')
+  await expect(page.getByRole('combobox', { name: 'Forening' })).toContainText('Alle foreninger')
+  await expect(page.locator('#from-date')).toHaveValue('')
+  await expect(page.locator('#to-date')).toHaveValue('')
+  await expect(page.getByRole('heading', { name: 'Udforsk rekvisitter' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Åbn rekvisit Træstol' })).toHaveCount(0)
+}
+
+test('preserves search filters and results only when returning directly from a prop', async ({ page }) => {
+  await loginForNavigationTest(page)
+  await searchWithFilters(page)
+  await page.getByRole('button', { name: 'Åbn rekvisit Træstol' }).click()
+  await expect(page.getByRole('heading', { name: 'Træstol' })).toBeVisible()
+  await page.getByRole('button', { name: 'Tilbage til forsiden' }).click()
+  await expect(page.getByLabel('Hvad leder du efter?')).toHaveValue('stol')
+  await expect(page.getByRole('combobox', { name: 'Forening' })).toContainText('Skarntyden')
+  await expect(page.locator('#from-date')).toHaveValue('10.12.2026')
+  await expect(page.locator('#to-date')).toHaveValue('12.12.2026')
+  await expect(page.getByRole('button', { name: 'Åbn rekvisit Træstol' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Åbn rekvisit Træstol' }).click()
+  await page.getByRole('link', { name: 'Teaterforeninger' }).click()
+  await expect(page.getByRole('heading', { name: 'Teaterforeninger' })).toBeVisible()
+  await page.getByRole('link', { name: 'Rekvisitter', exact: true }).click()
+  await expectSearchCleared(page)
+})
+
+for (const destination of ['Teaterforeninger', 'Adminpanel']) {
+  test(`clears search after visiting ${destination} and going back`, async ({ page }) => {
+    await loginForNavigationTest(page)
+    await searchWithFilters(page)
+    await page.getByRole('link', { name: destination, exact: true }).click()
+    await expect(page.getByRole('heading', { name: destination, exact: true })).toBeVisible()
+    await page.goBack()
+    await expectSearchCleared(page)
+  })
+}
+
+test('cancels a scheduled search when leaving the homepage', async ({ page }) => {
+  await loginForNavigationTest(page)
+  let searchRequests = 0
+  await page.route('**/api/props/search?*', (route) => {
+    searchRequests++
+    return route.fulfill({ json: { results: [] } })
+  })
+  await page.getByLabel('Hvad leder du efter?').fill('stol')
+  await page.getByRole('link', { name: 'Teaterforeninger' }).click()
+  await expect(page.getByRole('heading', { name: 'Teaterforeninger' })).toBeVisible()
+  await page.clock.runFor(1000)
+  expect(searchRequests).toBe(0)
+  await page.getByRole('link', { name: 'Rekvisitter', exact: true }).click()
+  await expectSearchCleared(page)
+  await page.clock.runFor(1000)
+  expect(searchRequests).toBe(0)
+})
+
+for (const fromDetail of [false, true]) {
+  test(`clears search after logout ${fromDetail ? 'from a prop' : 'from the homepage'}`, async ({ page }) => {
+    await loginForNavigationTest(page)
+    await searchWithFilters(page)
+    if (fromDetail) {
+      await page.getByRole('button', { name: 'Åbn rekvisit Træstol' }).click()
+      await expect(page.getByRole('heading', { name: 'Træstol' })).toBeVisible()
+    }
+    await page.getByRole('button', { name: 'Profil', exact: true }).click()
+    await page.getByRole('button', { name: 'Log ud' }).click()
+    await expect(page.getByRole('heading', { name: 'Velkommen tilbage' })).toBeVisible()
+    await page.getByLabel('Brugernavn').fill('ada')
+    await page.getByLabel('Adgangskode', { exact: true }).fill('test-password')
+    await page.getByRole('button', { name: 'Log ind', exact: true }).click()
+    await expectSearchCleared(page)
+  })
+}
+
 for (const width of [1440, 390]) {
   test(`opens and navigates full-size images at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
